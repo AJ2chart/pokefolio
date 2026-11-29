@@ -2934,6 +2934,13 @@ function openNews(){
 }
 setTimeout(()=>Promise.all([collReady,flagsReady]).then(()=>{if(SHARED_TOKEN)return;if(!LS.get('pf_tour',0)&&!collection.length&&!user){flagSet('pf_news',NEWS_ID);tourStart()}else{flagSet('pf_tour',1);if((+LS.get('pf_news',0)||0)<NEWS_ID&&!document.getElementById('ov'))openNews()}}),1400);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+// An update made by an older version (up to 2026.11.29-152) stored the new page and its scripts, not styles.css (unknown to it):
+// offline, the page would open without styles until the browser updates the worker. Once online, this page stores its own missing files.
+if(window.caches&&navigator.serviceWorker)addEventListener('load',()=>setTimeout(async()=>{try{if(!navigator.onLine)return;
+  const k=(await caches.keys()).find(n=>n.startsWith('gleamvault-'));if(!k)return;const c=await caches.open(k);
+  for(const el of document.querySelectorAll('script[src],link[rel="stylesheet"][href]')){const u=new URL(el.src||el.href,location.href);
+    if(u.origin!==location.origin||!u.search.startsWith('?v=')||await c.match(u.href))continue;const r=await fetch(u.href);if(r.ok)await c.put(u.href,r)}
+}catch(e){logErr('cache files: '+(e?.message||e),'sw')}},1500));
 /* ============ updates: the app opens from the cache, so it checks itself whether a newer version is online ============
    - newer version → discreet bar « Update » (one tap reloads), checked at launch, on return to the foreground, every 6 h;
    - back in the foreground after 5+ min away with nothing open or being typed → updated automatically;
