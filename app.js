@@ -2953,9 +2953,9 @@ async function checkUpdate(force){
 }
 async function applyUpdate(){
   // the service worker serves the cached page: store the new one there first, so the reload shows it right away.
-  // Its code files (app.js?v=…, boot.js?v=…) go in first: the cached page must never point to a file that is not there (offline).
+  // Its code and styles files (app.js, i18n.js, icons.js, boot.js, styles.css ?v=…) go in first: the cached page must never point to a file that is not there (offline).
   try{if(updReady&&window.caches){const k=(await caches.keys()).find(n=>n.startsWith('gleamvault-'));if(k){const c=await caches.open(k);
-    const srcs=[...updReady.matchAll(/<script src="([^"]+)"/g)].map(m=>new URL(m[1],location.href).href);
+    const srcs=[...updReady.matchAll(/<(?:script src|link rel="stylesheet" href)="([^":]+)"/g)].map(m=>new URL(m[1],location.href).href);   // code and styles (app files only)
     for(const u of srcs){const r=await fetch(u);if(!r.ok)throw new Error('script '+r.status);await c.put(u,r)}
     await c.put(new URL('index.html',location.href).href,new Response(updReady,{headers:{'content-type':'text/html; charset=utf-8'}}))}}}catch(e){logErr(e.message,'update')}
   try{sessionStorage.setItem('pf_updreload','1')}catch(e){}

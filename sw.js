@@ -2,13 +2,15 @@
 // The page opens at once from the cache and is refreshed in the background: an update shows on the next launch
 // (the network was awaited at every launch before, several seconds on a poor connection). First launch: network.
 // The libraries and font served by CDNs are kept too, so the app works offline and does not wait for them.
-// The app's code is in versioned files (app.js?v=…, boot.js?v=…, named in the page): a cached page is only replaced once
-// the files it names are cached, so an offline launch never finds a page without its code.
-const CACHE = 'gleamvault-v11';
+// The app's code and styles are in versioned files (app.js, boot.js, i18n.js, icons.js, styles.css ?v=…, named in the page by
+// <script src> and <link rel="stylesheet">): a cached page is only replaced once the files it names are cached, so an offline
+// launch never finds a page without its code or its styles.
+const CACHE = 'gleamvault-v12';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const LIBS = /^https:\/\/(cdn\.jsdelivr\.net\/npm\/(@supabase\/supabase-js@2[\d.]*\/|tesseract\.js@5[\d.]*\/dist\/tesseract\.min\.js)|cdnjs\.cloudflare\.com\/ajax\/libs\/Chart\.js\/|fonts\.googleapis\.com\/css2|fonts\.gstatic\.com\/)/;
 
-const scriptsOf = html => [...html.matchAll(/<script src="([^"]+)"/g)].map(m => new URL(m[1], self.registration.scope).href);
+// the app's own files only (relative address): the Google font, also a <link rel="stylesheet">, is left to the LIBS rule
+const scriptsOf = html => [...html.matchAll(/<(?:script src|link rel="stylesheet" href)="([^":]+)"/g)].map(m => new URL(m[1], self.registration.scope).href);
 async function cacheScripts(c, html) {
   for (const u of scriptsOf(html)) {
     if (await c.match(u)) continue;
@@ -23,7 +25,7 @@ async function storePage(res) {          // fresh page: its code files first, th
   await c.put('./index.html', res);
   // older versions of the code files are no longer named by the page
   const keep = new Set(scriptsOf(html));
-  for (const k of await c.keys()) { const u = new URL(k.url); if (u.origin === self.location.origin && /\.js$/.test(u.pathname) && u.search && !keep.has(k.url)) await c.delete(k); }
+  for (const k of await c.keys()) { const u = new URL(k.url); if (u.origin === self.location.origin && /\.(js|css)$/.test(u.pathname) && u.search && !keep.has(k.url)) await c.delete(k); }
 }
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(async c => {
@@ -64,7 +66,7 @@ self.addEventListener('fetch', e => {
       return;
     }
     if (url.pathname.includes('/hashes/')) return; // fingerprint tables: kept by the app itself (IndexedDB, 24 h)
-    if (/\.js$/.test(url.pathname) && url.search) {   // versioned code file: never changes, kept once fetched
+    if (/\.(js|css)$/.test(url.pathname) && url.search) {   // versioned code / styles file: never changes, kept once fetched
       e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => { if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(req, copy))); } return res; })));
       return;
     }
