@@ -21,8 +21,8 @@ Notes complètes, historique des décisions et schéma des connexions : document
 - Vérification de syntaxe : `node --check app.js`.
 
 ## Publier une version
-1. Remplacer la version partout dans `index.html` (meta `app-version`, commentaire `APP_VERSION = '…'`, `?v=` de `app.js` et `boot.js`) : format `AAAA.MM.JJ-NNN`, numéro suivant.
-2. `MIN_VERSION` (meta `app-min-version`) : seulement pour un changement critique (format de synchro), sinon ne pas toucher.
+1. `node tools/bump.mjs` : passe au numéro suivant (format `AAAA.MM.JJ-NNN`, date du jour) partout dans `index.html` (meta `app-version`, commentaire `APP_VERSION = '…'`, `?v=` de `styles.css`, `boot.js`, `i18n.js`, `icons.js`, `app.js`). Il affiche ce qu'il change et refuse, sans rien modifier, si une version est incohérente. Un nouveau fichier de code ou de styles : l'ajouter à `FILES` dans `tools/bump.mjs` et `tests/version_t.py`.
+2. `MIN_VERSION` (meta `app-min-version`) : jamais touchée par `bump.mjs` ; à changer à la main seulement pour un changement critique (format de synchro).
 3. Lancer les tests (ci-dessous), commit `v-NNN: …` en français, puis demander l'accord avant `git push`.
 
 ## Tests (dans `tests/`, toujours dans le dépôt, jamais seulement dans /tmp)
