@@ -90,7 +90,7 @@ def run(cur_patch_css=None, cur_patch_js=None):
             pg.goto(base + '/index.html#collection')
             pg.wait_for_function('!document.getElementById("splash")', timeout=30000)
             pg.wait_for_function('typeof collSettled==="undefined"||collSettled', timeout=20000)
-            pg.add_style_tag(content='*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important;scrollbar-width:none!important}*::-webkit-scrollbar{display:none!important}')
+            pg.add_style_tag(content='*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important;scrollbar-width:none!important;scroll-snap-type:none!important;scroll-behavior:auto!important}*::-webkit-scrollbar{display:none!important}')
             if side == 'cur' and cur_patch_css: pg.add_style_tag(content=cur_patch_css)
             return ctx, pg
         for vw, vh, theme, lang, safe in COMBOS:

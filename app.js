@@ -28,11 +28,7 @@ const AUTO_REFRESH = 20*3600*1000;   // prices change once a day at the sources:
 const saveData=()=>!!(navigator.connection&&navigator.connection.saveData);
 const INDEX_MAX_AGE=7*864e5;   // the card list is downloaded again at least once a week, and sooner if the sets changed
 const LANG_NAMES={fr:'Français',en:'English',ja:'日本語'};
-const FLAGS = {
-  fr:'<svg viewBox="0 0 3 2" preserveAspectRatio="xMidYMid slice"><rect width="1" height="2" fill="#002395"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#ed2939"/></svg>',
-  ja:'<svg viewBox="0 0 3 2" preserveAspectRatio="xMidYMid slice"><rect width="3" height="2" fill="#fff"/><circle cx="1.5" cy="1" r=".6" fill="#bc002d"/></svg>',
-  en:'<svg viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice"><rect width="60" height="30" fill="#012169"/><path d="M0 0l60 30M60 0L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0l60 30M60 0L0 30" stroke="#C8102E" stroke-width="2.4"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#C8102E" stroke-width="6"/></svg>'
-};
+// FLAGS: drawing in icons.js
 const CONDITIONS = ['MT','NM','EX','GD','LP','PL','PO'];
 const VARIANTS = ['normal','reverse','holo','firstEdition','foil'];
 /* ============ games: Pokémon (TCGdex) and Magic (Scryfall). A card's game comes from its id: Magic ids start with "mg:" ============ */
@@ -849,8 +845,7 @@ function openSignup(prefill){
   m.querySelector('#uGoIn').onclick=()=>openLogin(f.email.value.trim());
 }
 const PWD_MIN=8;
-const EYE='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
-const EYE_OFF='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7c2 0 3.8.7 5.2 1.6M22 12s-3.6 7-10 7c-2 0-3.8-.7-5.2-1.6"/><path d="M3 3l18 18"/></svg>';
+// EYE, EYE_OFF: drawings in icons.js
 function pwdField(name,ac){return `<span class="pwdwrap"><input type="password" name="${name}" autocomplete="${ac}" ${ac==='new-password'?`minlength="${PWD_MIN}"`:''}><button type="button" class="pwdeye" aria-label="${t('show_pwd')}" title="${t('show_pwd')}">${EYE}</button></span>`}
 function bindPwdToggles(root){root.querySelectorAll('.pwdeye').forEach(b=>b.onclick=()=>{const i=b.previousElementSibling,show=i.type==='password';i.type=show?'text':'password';b.innerHTML=show?EYE_OFF:EYE;b.title=b.ariaLabel=t(show?'hide_pwd':'show_pwd');i.focus()})}
 function openForgot(prefill){
@@ -924,13 +919,7 @@ navigator.serviceWorker?.addEventListener('message',ev=>{const u=ev.data&&ev.dat
 const VIEWS=['collection','add','wishlist','evolution','data'];
 // a shared wishlist link (?w=token) opens a read-only page instead of the app
 const SHARED_TOKEN=(new URLSearchParams(location.search).get('w')||'').replace(/[^a-f0-9]/gi,'').slice(0,64)||null;
-const TAB_ICONS={
-  collection:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>',
-  add:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>',
-  wishlist:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
-  evolution:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16"/><path d="M5 15l4-4 3 3 6-7"/><path d="M15 7h3v3"/></svg>',
-  data:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'
-};
+// TAB_ICONS: drawing in icons.js
 let view='collection';
 let cgShown=0,cgObs=null;
 function route(){const prev=view;view=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'collection';if(prev!==view)cgShown=0;render();if(prev!==view){const mm=document.getElementById('main');if(mm)mm.scrollTop=0;window.scrollTo(0,0)}}
@@ -1084,11 +1073,21 @@ function entryTile(e,opts={}){
   const good=opts.wish?ch<=0:ch>=0;
   const nCopies=opts.wish?1:copiesOf(e);
   return `<div class="tile ${opts.remove?'has-x':''} ${nCopies>1?'has-count':''}" data-uid="${e.uid}">
-    ${nCopies>1?`<span class="badge" title="${esc(t('copies',{n:nCopies}))}">${nCopies}</span>`:''}<span class="lbadge">${FLAGS[e.lang]}</span>${multiGame()&&!gvActive()?`<span class="tgame">${gdot(gameOf(e))}</span>`:''}${opts.bell?`<button class="wbtn bbtn ${e.alert?'on':''} ${e.alert?.hit?'hit':''}" data-bell="${e.uid}" aria-label="${esc(t('alert_cfg'))}" title="${esc(e.alert?(e.alert.dir==='below'?'≤ ':'≥ ')+fmtEur(e.alert.price):t('alert_cfg'))}">${BELL}</button>`:''}${opts.remove?`<button class="wbtn xbtn" data-x="${e.uid}" aria-label="${esc(t('wish_remove'))}" title="${esc(t('wish_remove'))}">${XICON}</button>`:''}
+    ${nCopies>1?`<span class="badge" title="${esc(t('copies',{n:nCopies}))}">${nCopies}</span>`:''}<span class="lbadge">${FLAGS[e.lang]}</span>${
+        multiGame()&&!gvActive()?`<span class="tgame">${gdot(gameOf(e))}</span>`:''}${opts.bell?`<button class="wbtn bbtn ${e.alert?'on':''} ${
+        e.alert?.hit?'hit':''}" data-bell="${e.uid}" aria-label="${esc(t('alert_cfg'))}" title="${
+        esc(e.alert?(e.alert.dir==='below'?'≤ ':'≥ ')+fmtEur(e.alert.price):t('alert_cfg'))}">${BELL}</button>`:''}${
+        opts.remove?`<button class="wbtn xbtn" data-x="${e.uid}" aria-label="${esc(t('wish_remove'))}" title="${esc(t('wish_remove'))}">${XICON}</button>`:''}
     <div class="img">${imgTag(e.image,e.setId,e.localId,e.name,'low','',e.lang)}${e.grade?.co?`<span class="gbadge">${esc(gradeStr(e))}</span>`:''}</div>
     <div class="nm" title="${esc(e.name)}">${opts.wish?`<button class="prio ${e.prio?'on':''}" data-prio="${e.uid}" aria-pressed="${!!e.prio}" aria-label="${esc(t('prio'))}" title="${esc(t('prio'))}">${e.prio?'★':'☆'}</button>`:''}${e.alert&&!opts.bell?`<span title="${t('alert')}">🔔 </span>`:''}${esc(e.name)}</div>
     <div class="meta">${e.manualCard?`<span class="man-tag">${t('man_tag')}</span> `:''}${esc(e.setName||'')}${e.setName?' · ':''}${esc(numLabel(e.localId,e.official))}${e.variant&&e.variant!=='normal'?' · '+t('v_'+e.variant):''}</div>
-    <div class="row"><span class="price">${(()=>{const ck=!(e.manual>0)&&!(e.myPrice?.v>0)&&priceCheck(e);return ck&&!ck.alt?`<span class="pchk" title="${esc(t('chk_tip'))}">⚠ ${t('chk_short')}</span>`:v!=null?fmtEur(!opts.wish&&(e.qty||1)>1?v*e.qty:v)+(!opts.wish&&(e.qty||1)>1&&!settings.hidePrices?` <span class="muted small">· ×${e.qty}</span>`:'')+(ck||(gameOf(e)!=='op'&&!(e.manual>0)&&!(e.myPrice?.v>0)&&tcpOnly(e))?` <span class="pchk-src" title="${esc(t(ck?'chk_tcp_tip':'tcp_only_tip'))}">TCGP</span>`:''):'<span class="muted small">'+t('price_unavailable')+'</span>'})()}${opts.wish&&(e.qty||1)>1?` <span class="muted small">×${e.qty}</span>`:''}</span><span class="small ${good?'pos':'neg'}" ${opts.wish&&ch!=null?`title="${esc(t('since_added'))}"`:''}>${ch!=null&&Math.abs(ch)>=0.05?fmtPct(ch):''}</span></div>
+    <div class="row"><span class="price">${
+        (()=>{const ck=!(e.manual>0)&&!(e.myPrice?.v>0)&&priceCheck(e);return ck&&!ck.alt?`<span class="pchk" title="${esc(t('chk_tip'))}">⚠ ${
+        t('chk_short')}</span>`:v!=null?fmtEur(!opts.wish&&(e.qty||1)>1?v*e.qty:v)+(!opts.wish&&(e.qty||1)>1&&!settings.hidePrices?` <span class="muted small">· ×${
+        e.qty}</span>`:'')+(ck||(gameOf(e)!=='op'&&!(e.manual>0)&&!(e.myPrice?.v>0)&&tcpOnly(e))?` <span class="pchk-src" title="${
+        esc(t(ck?'chk_tcp_tip':'tcp_only_tip'))}">TCGP</span>`:''):'<span class="muted small">'+t('price_unavailable')+'</span>'})()}${
+        opts.wish&&(e.qty||1)>1?` <span class="muted small">×${e.qty}</span>`:''}</span><span class="small ${good?'pos':'neg'}" ${
+        opts.wish&&ch!=null?`title="${esc(t('since_added'))}"`:''}>${ch!=null&&Math.abs(ch)>=0.05?fmtPct(ch):''}</span></div>
   </div>`;
 }
 /* ============ wishlist sharing: public link (Supabase table shared_wishlists, see supabase/share.sql) ============ */
@@ -1104,7 +1103,7 @@ async function sharePush(prices){
   const{data,error}=await sb.from('shared_wishlists').upsert(row,{onConflict:'user_id'}).select('token,show_prices').single();
   if(error)throw error;return data;
 }
-const SHARE_LOGO=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#14213D"/><g transform="translate(251 266) scale(1.15) translate(-251 -266)"><g transform="rotate(-16 256 280)"><rect x="166" y="140" width="180" height="252" rx="20" fill="#2B4170"/></g><g transform="rotate(-4 256 280)"><rect x="166" y="140" width="180" height="252" rx="20" fill="#41639E"/></g><g transform="rotate(10 256 280)"><rect x="166" y="140" width="180" height="252" rx="20" fill="#F6F2EA"/><rect x="180" y="154" width="152" height="224" rx="12" fill="none" stroke="#14213D" stroke-opacity="0.15" stroke-width="3"/><g class="star"><g transform="translate(256 214)"><polygon points="0,-30 7.64,-10.52 28.53,-9.27 12.36,4.02 17.63,24.27 0,13 -17.63,24.27 -12.36,4.02 -28.53,-9.27 -7.64,-10.52" fill="#F5A524" stroke="#F5A524" stroke-width="6" stroke-linejoin="round"/></g></g><polyline points="196,342 224,312 252,330 306,276" fill="none" stroke="#14213D" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><polyline points="280,276 306,276 306,302" fill="none" stroke="#14213D" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/></g></g><g class="sp1"><g transform="translate(408 118)"><path d="M0,-34 C4,-10 10,-4 34,0 C10,4 4,10 0,34 C-4,10 -10,4 -34,0 C-10,-4 -4,-10 0,-34 Z" fill="#F5A524"/></g></g><g class="sp2"><g transform="translate(446 170)"><path d="M0,-15 C2,-4 4,-2 15,0 C4,2 2,4 0,15 C-2,4 -4,2 -15,0 C-4,-2 -2,-4 0,-15 Z" fill="#F6F2EA"/></g></g><g class="dial"><g transform="translate(372 396)"><circle r="54" fill="#F5A524" stroke="#14213D" stroke-width="10"/><circle r="34" fill="#14213D"/><g stroke="#F5A524" stroke-width="7" stroke-linecap="round"><line x1="0" y1="0" x2="0" y2="-22"/><line x1="0" y1="0" x2="19" y2="11"/><line x1="0" y1="0" x2="-19" y2="11"/></g><circle r="8" fill="#F5A524"/><g fill="#14213D"><circle cx="0" cy="-44" r="3.5"/><circle cx="44" cy="0" r="3.5"/><circle cx="0" cy="44" r="3.5"/><circle cx="-44" cy="0" r="3.5"/></g></g></g></svg>`;
+// SHARE_LOGO: drawing in icons.js
 // share image: drawn on a canvas (1080 px wide, portrait), 8 cards max then "+N"
 function loadImg(srcs){return new Promise(res=>{let i=0;const next=()=>{if(i>=srcs.length)return res(null);const im=new Image();im.crossOrigin='anonymous';im.onload=()=>res(im);im.onerror=next;im.src=srcs[i++]};next()})}
 const wishSorted=()=>collection.filter(e=>e.status==='wish').sort((a,b)=>(b.prio?1:0)-(a.prio?1:0)||(entryValue(b)||0)-(entryValue(a)||0));
@@ -1380,7 +1379,11 @@ function viewAddMagic(m){
   <div class="add-top">${gamePicker()}<div class="seg langseg" role="group" aria-label="${esc(t('card_lang'))}">${GAMES.mg.langs.map(l=>`<button data-ml="${l}" class="${l===lang?'on':''}">${FLAGS[l]} ${LANG_NAMES[l]}</button>`).join('')}</div></div>
   <div class="cfilters afilters">
     <div class="cf-row">
-      <div class="searchbox scanbox">${SRCH}<input maxlength="100" type="text" class="bigsearch" id="mq" placeholder="${esc(t('mg_ph'))}" value="${esc(S.q)}" autocomplete="off" enterkeyhint="search"><button type="button" class="sclear" aria-label="${esc(t('clear_search'))}" title="${esc(t('clear_search'))}" hidden><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><label class="scanic" title="${esc(t('scan_btn'))}" aria-label="${esc(t('scan_btn'))}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg><input type="file" id="mScan" accept="image/*" hidden></label></div>
+      <div class="searchbox scanbox">${SRCH}<input maxlength="100" type="text" class="bigsearch" id="mq" placeholder="${esc(t('mg_ph'))}" value="${
+          esc(S.q)}" autocomplete="off" enterkeyhint="search"><button type="button" class="sclear" aria-label="${esc(t('clear_search'))}" title="${
+          esc(t('clear_search'))}" hidden><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><label class="scanic" title="${
+          esc(t('scan_btn'))}" aria-label="${
+          esc(t('scan_btn'))}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg><input type="file" id="mScan" accept="image/*" hidden></label></div>
       <button type="button" class="btn cf-toggle ${mgOpen?'on':''}" id="mfToggle" aria-expanded="${mgOpen}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="cf-count" id="mfCount"></span></button>
     </div>
     <div class="cf-panel ${mgOpen?'open':''}" id="mfPanel">
@@ -1414,7 +1417,12 @@ function viewAddMagic(m){
     if(!S.res){res.innerHTML=`<p class="muted"><span class="spin"></span></p>`;return}
     if(!S.res.length){res.innerHTML=`<div class="empty small"><p>${t('mg_none')}</p>${nF()?`<button class="btn" id="mNoF">${t('nr_clear')}</button>`:''}</div>`;const nf=res.querySelector('#mNoF');if(nf)nf.onclick=()=>{S.set='';S.rar='';S.special=false;S.sort='new';render()};return}
     const rl=S.rlang||lang;
-    res.innerHTML=`${rl!==lang?`<div class="man-ban"><span><span class="lflag">${FLAGS[rl]}</span>${t('mg_fallback')}</span></div>`:S.via?`<p class="muted small" style="margin:0 0 6px">${S.via.length===1?t('mg_via',{n:esc(S.via[0])}):t('mg_via_n',{q:esc(S.q.trim()),n:esc(S.via.slice(0,3).join(', '))+(S.via.length>3?' '+t('mg_via_more',{n:S.via.length-3}):'')})}</p>`:''}<p class="muted small">${t('results',{n:S.total||S.res.length})}</p><div class="grid" id="sgrid">${S.res.map(x=>resultTile(tileOf(x),rl)).join('')}</div>${S.next?`<div style="text-align:center;margin:14px 0"><button class="btn" id="mMore">${t('mg_more')}</button></div>`:''}`;
+    res.innerHTML=`${rl!==lang?`<div class="man-ban"><span><span class="lflag">${FLAGS[rl]}</span>${
+        t('mg_fallback')}</span></div>`:S.via?`<p class="muted small" style="margin:0 0 6px">${
+        S.via.length===1?t('mg_via',{n:esc(S.via[0])}):t('mg_via_n',{q:esc(S.q.trim()),
+        n:esc(S.via.slice(0,3).join(', '))+(S.via.length>3?' '+t('mg_via_more',{n:S.via.length-3}):'')})}</p>`:''}<p class="muted small">${
+        t('results',{n:S.total||S.res.length})}</p><div class="grid" id="sgrid">${S.res.map(x=>resultTile(tileOf(x),rl)).join('')}</div>${
+        S.next?`<div style="text-align:center;margin:14px 0"><button class="btn" id="mMore">${t('mg_more')}</button></div>`:''}`;
     bindTiles(res.querySelector('#sgrid'),rl);
     const mm=res.querySelector('#mMore');if(mm)mm.onclick=async()=>{mm.disabled=true;mm.innerHTML='<span class="spin"></span>';try{const r=await scryJSON(S.next);S.res.push(...r.data);S.next=r.has_more?r.next_page:null}catch(_){toast(t('err_net'))}draw()};
   };
@@ -1517,7 +1525,11 @@ function viewAddOp(m){
   <div class="add-top">${gamePicker()}<div class="seg langseg" role="group" aria-label="${esc(t('card_lang'))}">${GAMES.op.langs.map(l=>`<button data-ol="${l}" class="${l===lang?'on':''}">${FLAGS[l]} ${LANG_NAMES[l]}</button>`).join('')}</div></div>
   <div class="cfilters afilters">
     <div class="cf-row">
-      <div class="searchbox scanbox">${SRCH}<input maxlength="100" type="text" class="bigsearch" id="oq" placeholder="${esc(t('op_ph'))}" value="${esc(S.q)}" autocomplete="off" enterkeyhint="search"><button type="button" class="sclear" aria-label="${esc(t('clear_search'))}" title="${esc(t('clear_search'))}" hidden><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><label class="scanic" title="${esc(t('scan_title'))}" aria-label="${esc(t('scan_title'))}">${CAM}<input type="file" accept="image/*" capture="environment" id="oScan" hidden></label></div>
+      <div class="searchbox scanbox">${SRCH}<input maxlength="100" type="text" class="bigsearch" id="oq" placeholder="${esc(t('op_ph'))}" value="${
+          esc(S.q)}" autocomplete="off" enterkeyhint="search"><button type="button" class="sclear" aria-label="${esc(t('clear_search'))}" title="${
+          esc(t('clear_search'))}" hidden><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><label class="scanic" title="${
+          esc(t('scan_title'))}" aria-label="${esc(t('scan_title'))}">${
+          CAM}<input type="file" accept="image/*" capture="environment" id="oScan" hidden></label></div>
       <button type="button" class="btn cf-toggle ${opOpen?'on':''}" id="ofToggle" aria-expanded="${opOpen}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="cf-count" id="ofCount"></span></button>
     </div>
     <div class="cf-panel ${opOpen?'open':''}" id="ofPanel">
@@ -1626,7 +1638,11 @@ function viewAdd(m){
   <div class="add-top">${gamePicker()}<div class="seg langseg" id="langSeg" role="group" aria-label="${esc(t('card_lang'))}">${['fr','en','ja'].map(l=>`<button data-l="${l}" class="${l===lang?'on':''}">${FLAGS[l]} ${LANG_NAMES[l]}</button>`).join('')}</div></div>
   <div class="cfilters afilters">
     <div class="cf-row">
-      <div class="searchbox scanbox">${SRCH}<input maxlength="100" type="text" class="bigsearch" id="sq" aria-label="${t('search_ph')}" placeholder="${t('search_ph')}" value="${esc(search.q)}" autocomplete="off" enterkeyhint="search"><button type="button" class="sclear" aria-label="${esc(t('clear_search'))}" title="${esc(t('clear_search'))}" hidden><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><label class="scanic" id="scanLbl" title="${esc(t('scan_btn'))}" aria-label="${esc(t('scan_btn'))}">${CAM}<input type="file" id="scanInput" accept="image/*" hidden></label></div>
+      <div class="searchbox scanbox">${SRCH}<input maxlength="100" type="text" class="bigsearch" id="sq" aria-label="${
+          t('search_ph')}" placeholder="${t('search_ph')}" value="${
+          esc(search.q)}" autocomplete="off" enterkeyhint="search"><button type="button" class="sclear" aria-label="${esc(t('clear_search'))}" title="${
+          esc(t('clear_search'))}" hidden><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><label class="scanic" id="scanLbl" title="${
+          esc(t('scan_btn'))}" aria-label="${esc(t('scan_btn'))}">${CAM}<input type="file" id="scanInput" accept="image/*" hidden></label></div>
       <button type="button" class="btn cf-toggle ${afOpen?'on':''}" id="afToggle" aria-expanded="${afOpen}" aria-label="${t('filters')}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="cf-lbl">${t('filters')}</span><span class="cf-count" id="afCount"></span></button>
     </div>
     <div class="cf-panel ${afOpen?'open':''}" id="afPanel">
@@ -1691,7 +1707,12 @@ let ocrWorker=null,ocrLang=null;
 let chartP=null;
 function loadChart(){return window.Chart?Promise.resolve():chartP||(chartP=loadScript(LIBS.chart.src,LIBS.chart.sri).catch(e=>{chartP=null;throw e}))}
 // libraries from CDNs: exact version + integrity hash (tools/sri.json, computed by a GitHub job): an altered file is refused
-const LIBS={sb:{src:"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js",sri:"sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ"},ocr:{src:"https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js",sri:"sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F"},chart:{src:"https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js",sri:"sha384-bs/nf9FbdNouRbMiFcrcZfLXYPKiPaGVGplVbv7dLGECccEXDW+S3zjqSKR5ZEaD"}};
+const LIBS={sb:{src:"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js",
+    sri:"sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ"},
+    ocr:{src:"https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js",
+    sri:"sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F"},
+    chart:{src:"https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js",
+    sri:"sha384-bs/nf9FbdNouRbMiFcrcZfLXYPKiPaGVGplVbv7dLGECccEXDW+S3zjqSKR5ZEaD"}};
 function loadScript(src,sri){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;if(sri){s.integrity=sri;s.crossOrigin='anonymous'}s.onload=res;s.onerror=()=>rej(new Error('script'));document.head.appendChild(s)})}
 async function getOcr(lang){
   if(!window.Tesseract)await loadScript(LIBS.ocr.src,LIBS.ocr.sri);
@@ -1758,7 +1779,10 @@ function showRec(box,rec,info,onPick){
   if(!rec||!rec.length)return false;
   const items=rec.map(r=>({...r,...(info(r.id)||{})})).filter(x=>x.n);
   if(!items.length)return false;
-  box.insertAdjacentHTML('beforeend',`<div class="rec"><b>${t('scan_rec_t')}</b><p class="muted small">${t('scan_rec_d')}</p><div class="rec-grid">${items.map(x=>`<button type="button" class="rec-c" data-rec="${esc(x.id)}">${imgTag(x.i,x.st,x.l,x.n,'low','',x.lang)}<span class="rec-n">${esc(x.n)}</span><small>${esc(x.sn||'')}${x.l?' · '+esc(x.l):''}</small>${x.s==null?'':`<em class="rec-s ${x.s<=REC_SURE?'hi':''}">${t(x.s<=REC_SURE?'scan_rec_hi':x.s<=36?'scan_rec_mid':'scan_rec_lo')}</em>`}</button>`).join('')}</div></div>`);
+  box.insertAdjacentHTML('beforeend',`<div class="rec"><b>${t('scan_rec_t')}</b><p class="muted small">${t('scan_rec_d')}</p><div class="rec-grid">${
+      items.map(x=>`<button type="button" class="rec-c" data-rec="${esc(x.id)}">${imgTag(x.i,x.st,x.l,x.n,'low','',x.lang)}<span class="rec-n">${
+      esc(x.n)}</span><small>${esc(x.sn||'')}${x.l?' · '+esc(x.l):''}</small>${x.s==null?'':`<em class="rec-s ${x.s<=REC_SURE?'hi':''}">${
+      t(x.s<=REC_SURE?'scan_rec_hi':x.s<=36?'scan_rec_mid':'scan_rec_lo')}</em>`}</button>`).join('')}</div></div>`);
   box.querySelectorAll('[data-rec]').forEach(b=>b.onclick=()=>onPick(b.dataset.rec));
   return true;
 }
@@ -1932,7 +1956,9 @@ function resultTile({c,st},lang){return `
     <div class="tile" data-id="${esc(c.id)}">
       ${(()=>{const n=ownedCount(c.id,lang);return n?`<span class="badge" title="${esc(t('owned_n',{n}))}">${n}</span>`:''})()}
       <button class="wbtn ${inWishlist(c.id,lang)?'on':''}" data-wish="${esc(c.id)}" aria-label="${esc(t('quick_wish'))}" title="${esc(t('quick_wish'))}">${HEART}</button>
-      <div class="img">${imgTag(c.i,c.s,c.l,c.n,'low','',lang)}<button class="qadd" data-qadd="${esc(c.id)}" aria-label="${esc(t('qa_title'))}" title="${esc(t('qa_title'))}"><svg class="qa-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg><svg class="qa-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4 8-9"/></svg></button></div>
+      <div class="img">${imgTag(c.i,c.s,c.l,c.n,'low','',lang)}<button class="qadd" data-qadd="${esc(c.id)}" aria-label="${
+          esc(t('qa_title'))}" title="${
+          esc(t('qa_title'))}"><svg class="qa-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg><svg class="qa-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4 8-9"/></svg></button></div>
       <div class="nm" title="${esc(c.n)}">${esc(c.n)}</div>
       <div class="meta">${esc(st?.n||c.s)} · ${esc(numLabel(c.l,st?.off))}</div>
       ${c.tag?`<div class="meta mg-tag" title="${esc(c.tag)}">✦ ${esc(c.tag)}</div>`:isReprintSet(c.s)?`<div class="meta" style="color:var(--accent-ink)" title="${t('reprint')}">♻ ${t('reprint_short')}</div>`:isSecret(c,st)?`<div class="meta" style="color:var(--accent-ink)" title="${esc(t('secret_hint'))}">★ ${t('secret')}</div>`:''}
@@ -2149,7 +2175,10 @@ function sparkSvg(vals){
   const pts=vals.map((v,i)=>[2+i*(W-4)/(vals.length-1),H-6-(v-mn)/r*(H-14)]);
   const line=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
   const up=vals[vals.length-1]>=vals[0],c=up?'var(--ok)':'var(--ko)',gid='sg'+Math.random().toString(36).slice(2,7);
-  return `<svg class="spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${up?'#3ecf8e':'#ff5d5d'}" stop-opacity=".32"/><stop offset="1" stop-color="${up?'#3ecf8e':'#ff5d5d'}" stop-opacity="0"/></linearGradient></defs><path d="${line} L${pts[pts.length-1][0].toFixed(1)} ${H} L2 ${H}Z" fill="url(#${gid})"/><path d="${line}" fill="none" stroke="${c}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+  return `<svg class="spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs><linearGradient id="${
+      gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${up?'#3ecf8e':'#ff5d5d'}" stop-opacity=".32"/><stop offset="1" stop-color="${
+      up?'#3ecf8e':'#ff5d5d'}" stop-opacity="0"/></linearGradient></defs><path d="${line} L${pts[pts.length-1][0].toFixed(1)} ${H} L2 ${H}Z" fill="url(#${
+      gid})"/><path d="${line}" fill="none" stroke="${c}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 const pickSeg=(name,opts,val)=>`<input type="hidden" name="${name}" value="${esc(val)}"><div class="sh-seg" role="radiogroup">${opts.map(([v,l])=>`<button type="button" data-pick="${name}" data-val="${esc(v)}" class="${v===val?'on':''}" role="radio" aria-checked="${v===val}">${l}</button>`).join('')}</div>`;
 const pickPills=(name,val)=>`<input type="hidden" name="${name}" value="${esc(val)}"><div class="sh-pills" role="radiogroup">${CONDITIONS.map(c=>`<button type="button" data-pick="${name}" data-val="${c}" class="${c===val?'on':''}" role="radio" aria-checked="${c===val}" title="${esc(t('c_'+c))}">${c}</button>`).join('')}</div><div class="sh-cdesc">${esc(condDesc(val))}</div>`;
@@ -2214,8 +2243,18 @@ async function openSheet(lang,id,opts={}){
     const p=priceFor(st.variant),my=myOf();
     const pnum=printedNum(card.setId,card.localId,card.off,lang);
     const buying=!!wishE()&&!copies().length;
-    const sold=buying?`<a class="sh-sold buy" target="_blank" rel="noopener" href="${esc(ebayUrl((lang==='en'&&card.nameEn)||card.name,pnum,card.setName,'',lang,card.setId,false,gameOf(id),id))}"><span class="sh-sold-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg></span><span class="sh-sold-t"><b>${t('buy_t')}</b><small>${t('buy_d')}</small></span><em>${t('sold_see')} ↗</em></a><div class="sh-sold-alt buyalt"><a target="_blank" rel="noopener" href="${esc(ebayUrl((lang==='en'&&card.nameEn)||card.name,pnum,card.setName,'',lang,card.setId,true,gameOf(id),id))}">${t('buy_sold')} ↗</a> · <a target="_blank" rel="noopener" href="${esc(cmUrl(card.nameEn||card.name,card.setName,gameOf(id),d?.mgcm))}">Cardmarket ↗</a></div>`
-    :`<a class="sh-sold" target="_blank" rel="noopener" href="${esc(ebayUrl((lang==='en'&&card.nameEn)||card.name,pnum,card.setName,'',lang,card.setId,true,gameOf(id),id))}"><span class="sh-sold-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span><span class="sh-sold-t"><b>${t('sold_t')}</b><small>${t('sold_d')}</small></span><em>${t('sold_see')} ↗</em></a><div class="sh-sold-alt">${t('sold_login')} · <a target="_blank" rel="noopener" href="https://130point.com/sales/?q=${encodeURIComponent(lang==='ja'?['pokemon japanese',card.setId,num].join(' '):['pokemon',card.name,pnum].join(' '))}">${t('sold_alt')} ↗</a></div>`;
+    const sold=buying?`<a class="sh-sold buy" target="_blank" rel="noopener" href="${
+        esc(ebayUrl((lang==='en'&&card.nameEn)||card.name,pnum,card.setName,'',lang,card.setId,false,gameOf(id),id))}"><span class="sh-sold-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg></span><span class="sh-sold-t"><b>${
+        t('buy_t')}</b><small>${t('buy_d')}</small></span><em>${
+        t('sold_see')} ↗</em></a><div class="sh-sold-alt buyalt"><a target="_blank" rel="noopener" href="${
+        esc(ebayUrl((lang==='en'&&card.nameEn)||card.name,pnum,card.setName,'',lang,card.setId,true,gameOf(id),id))}">${
+        t('buy_sold')} ↗</a> · <a target="_blank" rel="noopener" href="${
+        esc(cmUrl(card.nameEn||card.name,card.setName,gameOf(id),d?.mgcm))}">Cardmarket ↗</a></div>`
+    :`<a class="sh-sold" target="_blank" rel="noopener" href="${
+        esc(ebayUrl((lang==='en'&&card.nameEn)||card.name,pnum,card.setName,'',lang,card.setId,true,gameOf(id),id))}"><span class="sh-sold-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span><span class="sh-sold-t"><b>${
+        t('sold_t')}</b><small>${t('sold_d')}</small></span><em>${t('sold_see')} ↗</em></a><div class="sh-sold-alt">${
+        t('sold_login')} · <a target="_blank" rel="noopener" href="https://130point.com/sales/?q=${encodeURIComponent(lang==='ja'?['pokemon japanese',
+        card.setId,num].join(' '):['pokemon',card.name,pnum].join(' '))}">${t('sold_alt')} ↗</a></div>`;
     const links=`<div class="sh-links"><a target="_blank" rel="noopener" href="${esc(ebayUrl((lang==='en'&&card.nameEn)||card.name,pnum,card.setName,'',lang,card.setId,true,gameOf(id),id))}">eBay ↗</a><a target="_blank" rel="noopener" href="${esc(cmUrl(card.nameEn||card.name,card.setName,gameOf(id),d?.mgcm))}">Cardmarket ↗</a></div>`;
     const own=copies().find(x=>x.variant===st.variant)||wishE();
     const det=`<details class="sh-pdet"${st.detOpen?' open':''}><summary><span>${t('price_detail')}</span>${links}</summary><div class="sh-pdet-in">${d?pricesBlock(d,st.variant):''}</div></details>`;
@@ -2430,7 +2469,16 @@ function viewWish(m){
   const deals=list.map(e=>({e,d:wishDeal(e)})).filter(x=>x.d).sort((a,b)=>(b.e.prio?1:0)-(a.e.prio?1:0)||a.d.pct-b.d.pct);
   const total=list.reduce((s,e)=>s+(entryValue(e)||0)*e.qty,0);
   m.innerHTML=`<div class="wish-head"><h1>${t('wish_title')}</h1>${list.length?`<button type="button" class="btn btn-sm" id="wShare"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>${t('share')}</button>`:''}</div>${gameChip()}
-  ${list.length?`<div class="stat wbudget money"><div class="lbl">${t('wish_budget')}</div><div class="val">${fmtEur(total)}</div><div class="sub">${t('wish_count',{n:list.reduce((a,e)=>a+(e.qty||1),0)})}</div></div>${deals.length&&!settings.hidePrices?`<div class="deals"><div class="deals-h"><span>🏷 ${t('deals_title',{n:deals.length})}<button class="deals-cfg" id="dealCfg" aria-label="${esc(t('deal_cfg')+' · '+t('deal_rule',{p:settings.dealPct||5}))}" title="${esc(t('deal_rule',{p:settings.dealPct||5}))}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></span></div><div class="deals-row">${deals.map(({e,d})=>`<button class="deal" data-open="${e.uid}"><span class="deal-im">${imgTag(e.image,e.setId,e.localId,'','low','',e.lang)}</span><span class="deal-t"><b>${e.prio?'★ ':''}${esc(e.name)}</b><span>${fmtEur(entryValue(e))} · <em class="pos">${d.hit?t('deal_hit'):fmtPct(d.pct)}</em></span></span></button>`).join('')}</div></div>`:''}<div class="grid">${list.map(e=>entryTile(e,{remove:true,bell:true,wish:true})).join('')}</div>`:`<div class="empty">${t('wish_empty')}</div>`}`;
+  ${list.length?`<div class="stat wbudget money"><div class="lbl">${t('wish_budget')}</div><div class="val">${fmtEur(total)}</div><div class="sub">${
+      t('wish_count',{n:list.reduce((a,e)=>a+(e.qty||1),0)})}</div></div>${
+      deals.length&&!settings.hidePrices?`<div class="deals"><div class="deals-h"><span>🏷 ${
+      t('deals_title',{n:deals.length})}<button class="deals-cfg" id="dealCfg" aria-label="${
+      esc(t('deal_cfg')+' · '+t('deal_rule',{p:settings.dealPct||5}))}" title="${esc(t('deal_rule',{p:settings.dealPct||5}))}">${
+      GEAR}</button></span></div><div class="deals-row">${deals.map(({e,d})=>`<button class="deal" data-open="${e.uid}"><span class="deal-im">${
+      imgTag(e.image,e.setId,e.localId,'','low','',e.lang)}</span><span class="deal-t"><b>${e.prio?'★ ':''}${esc(e.name)}</b><span>${
+      fmtEur(entryValue(e))} · <em class="pos">${
+      d.hit?t('deal_hit'):fmtPct(d.pct)}</em></span></span></button>`).join('')}</div></div>`:''}<div class="grid">${list.map(e=>entryTile(e,{remove:true,
+      bell:true,wish:true})).join('')}</div>`:`<div class="empty">${t('wish_empty')}</div>`}`;
   m.querySelectorAll('[data-uid]').forEach(el=>el.onclick=()=>openEntry(el.dataset.uid));
   m.querySelectorAll('[data-bell]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();openAlertSheet(b.dataset.bell)});
   m.querySelectorAll('.deal[data-open]').forEach(b=>b.onclick=()=>openEntry(b.dataset.open));
@@ -2545,21 +2593,7 @@ function openChoice(title,desc,opts,cur,onPick){
     <div class="ch-list">${opts.map(([v,l])=>`<button type="button" class="ch-opt ${String(v)===String(cur)?'on':''}" data-v="${esc(String(v))}"><span>${l}</span>${String(v)===String(cur)?'<b>✓</b>':''}</button>`).join('')}</div></div>`,'sm');
   m.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{closeModal();onPick(b.dataset.v)});
 }
-const SICON={
-  lang:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9M12 3C9.5 5.6 8.2 8.6 8.2 12s1.3 6.4 3.8 9"/>',
-  theme:'<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>',
-  pill:'<circle cx="12" cy="12" r="8"/><path d="M10 9.5c.6-1 3.5-1.2 3.5.8 0 1.6-2.6 1.4-2.6 1.4s2.9-.1 2.9 1.9c0 2-3.2 1.9-3.9.7"/>',
-  safe:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
-  deal:'<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
-  notif:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>',
-  exp:'<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
-  imp:'<path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
-  csv:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/>',
-  tour:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
-  reload:'<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
-  manual:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 12h6M12 9v6"/>',
-  noimg:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 8M3 3l18 18"/>'
-};
+// SICON: drawing in icons.js
 function viewData(m){
   const ico=(k,c)=>`<span class="s-ic s-${c}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${SICON[k]}</svg></span>`;
   const line=(k,c,title,desc,right,id,tag='button')=>`<${tag} ${tag==='button'?'type="button"':''} class="s-row" ${id?`id="${id}"`:''}>${ico(k,c)}<span class="s-t"><span>${title}</span>${desc?`<small>${desc}</small>`:''}</span>${right}</${tag}>`;
