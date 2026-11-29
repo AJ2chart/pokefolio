@@ -51,7 +51,7 @@ DUMP = r"""()=>{
     .replace(/\s(src|data-c|data-ok)="[^"]*"/g,m=>m.replace(/\?v=[^"&]*/g,''));
   const P=['display','position','color','background-color','background-image','font-size','font-weight','font-family','line-height','opacity','border-top-color','border-top-width','border-radius','box-shadow','text-align','visibility','z-index','transform','overflow-x','white-space'];
   const box=[];let i=0;
-  for(const e of document.body.querySelectorAll('*')){if(e.closest('#splash'))continue;const r=e.getBoundingClientRect(),cs=getComputedStyle(e);
+  for(const e of document.body.querySelectorAll('*')){if(e.closest('#splash')||/^(SCRIPT|STYLE|LINK|META|NOSCRIPT|TEMPLATE)$/.test(e.tagName))continue;const r=e.getBoundingClientRect(),cs=getComputedStyle(e);
     box.push(i+++' '+e.tagName+(e.id?'#'+e.id:'')+'.'+(typeof e.className==='string'?e.className.trim().split(/\s+/).join('.'):'')+' '+[r.x,r.y,r.width,r.height].map(v=>Math.round(v*10)/10).join(',')+' '+P.map(p=>cs.getPropertyValue(p)).join('|'))}
   for(const p of ['::before','::after'])for(const e of document.body.querySelectorAll('*')){const cs=getComputedStyle(e,p);if(cs.content&&cs.content!=='none'&&cs.content!=='normal')box.push(p+' '+e.tagName+(e.id?'#'+e.id:'')+' '+cs.content+'|'+cs.color+'|'+cs.backgroundColor+'|'+cs.width+'|'+cs.height)}
   return {html,box};
@@ -71,9 +71,10 @@ def run(cur_patch_css=None, cur_patch_js=None):
             def router(route):
                 u = route.request.url
                 if u.startswith(base):
-                    if side == 'cur' and cur_patch_js and '/app.js' in u:
+                    if side == 'cur' and cur_patch_js and any(f'/{f}.js' in u for f in ('app', 'i18n', 'icons')):
                         r = route.fetch(); body = r.text()
-                        for a, z in cur_patch_js: assert a in body, a; body = body.replace(a, z, 1)
+                        for a, z in cur_patch_js:
+                            if a in body: body = body.replace(a, z, 1)
                         return route.fulfill(response=r, body=body)
                     return route.abort() if '/hashes/' in u else route.continue_()
                 if 'api.tcgdex.net' in u: return tcgdex(route)

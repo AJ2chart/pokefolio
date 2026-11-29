@@ -53,6 +53,9 @@ class Suite:
     def __init__(self, pw, patch=None, quiet=False):
         self.b = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
         self.patch, self.quiet, self.fails = patch or {}, quiet, []
+        code = ''.join(open(f'{ROOT}/{f}', encoding='utf-8').read() for f in ('app.js', 'i18n.js', 'icons.js') if os.path.exists(f'{ROOT}/{f}'))
+        for x, _ in self.patch.get('js', []):
+            if x not in code: self.fails.append('run: sabotage not found in the code files: ' + x[:70])
 
     def check(self, ok, what):
         if not self.quiet: print(('OK   ' if ok else 'FAIL ') + what, flush=True)
@@ -71,11 +74,10 @@ class Suite:
         def router(route):
             u = route.request.url
             if u.startswith(ORIGIN):
-                if '/app.js' in u and self.patch.get('js'):
+                if self.patch.get('js') and re.search(r'/(app|i18n|icons)\.js', u):   # code files (texts in i18n.js, drawings in icons.js)
                     r = route.fetch(); body = r.text()
                     for a, z in self.patch['js']:
-                        assert a in body, 'sabotage not found in app.js: ' + a[:70]
-                        body = body.replace(a, z, 1)
+                        if a in body: body = body.replace(a, z, 1)
                     return route.fulfill(response=r, body=body)
                 if '/hashes/' in u and not self.patch.get('hashes'): return route.abort()   # no picture fingerprints: tests stay deterministic
                 return route.continue_()

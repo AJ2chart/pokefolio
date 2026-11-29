@@ -119,10 +119,10 @@ def run(selftest_patch=None, combos=None, datasets=('normal',), slow_only=False,
             def router(route):
                 u = route.request.url
                 if u.startswith('http://127.0.0.1'):
-                    if selftest_patch and '/app.js' in u:
+                    if selftest_patch and re.search(r'/(app|i18n|icons)\.js', u):   # code files (texts in i18n.js, drawings in icons.js)
                         r = route.fetch(); body = r.text()
                         for a, z in selftest_patch.get('js', []):
-                            assert a in body, 'selftest patch not found: ' + a[:60]; body = body.replace(a, z, 1)
+                            if a in body: body = body.replace(a, z, 1)
                         return route.fulfill(response=r, body=body)
                     return route.continue_()
                 if 'api.tcgdex.net' in u: return tcgdex(route)
@@ -260,6 +260,8 @@ if SELFTEST:
     }
     bad = 0
     for cat, patch in [(c, x) for c, x in CASES.items() if '--only' not in ARGS or c == ARGS[ARGS.index('--only') + 1]]:
+        code = ''.join(open(f'{ROOT}/{f}', encoding='utf-8').read() for f in ('app.js', 'i18n.js', 'icons.js') if __import__('os').path.exists(f'{ROOT}/{f}'))
+        for x, _ in patch.get('js', []): assert x in code, 'selftest patch not found: ' + x[:60]
         got = run(patch, combos=[] if patch.get('timing') else [(412, 915, 'phone')], variants=[('dark', 'fr', cat == 'safe')])
         hit = [i for i in got if i[1] == patch.get('cat', cat) and (cat != 'lonesign' or 'lone sign' in i[2])]
         print(('caught ' if hit else 'MISSED ') + f'{cat:10} ' + (hit[0][2][:110] if hit else ''))
