@@ -29,6 +29,13 @@ Notes complètes, historique des décisions et schéma des connexions : document
 - `python3 tests/controle_beton.py` : contrôle complet (≈ 22 min). `--quick` pour itérer, `--selftest` pour vérifier que chaque détecteur attrape un vrai bug, `--only <détecteur>`.
 - `node tests/push_t.mjs` : notifications de prix côté serveur.
 - `python3 tests/v150_t.py [--slow]` : non-régression v-150.
+- Suites ciblées (module partagé `tests/commun.py` ; chacune accepte `--slow` = processeur ×6, `--selftest` = réintroduit de vrais bugs qui doivent tous être détectés, `--only <partie>`) :
+  - `python3 tests/a11y_t.py [--quick]` : accessibilité (noms, alt, langue, fenêtres, contrastes AA, zones de toucher, identifiants, drapeaux).
+  - `python3 tests/pentest_t.py` : test d'intrusion (sauvegarde / stockage / adresses / wishlist partagée piégés, liens dangereux, stockage plein, export tableur, fichiers démesurés).
+  - `python3 tests/coll_t.py` : collection dans IndexedDB (migration, grosse collection, copies concurrentes, arrière-plan, IndexedDB absent / en panne / muet / lent, drapeaux « déjà vu »).
+  - `python3 tests/scanfail_t.py` : scan avec un faux lecteur de texte (photo ratée et réussie, 3 jeux × 3 tailles).
+  - `python3 tests/auth_t.py` : fenêtres de compte avec un faux serveur Supabase (réussite, erreur, coupure, pas de réponse ; mise en page).
+- Prérequis : module Python `playwright` (`pip install playwright`) ; le navigateur utilisé est `/usr/bin/google-chrome`.
 - Tout bug trouvé laisse un test permanent qui le reproduit (vérifié en échec sur l'ancienne version).
 
 ## Contrôle béton

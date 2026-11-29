@@ -268,6 +268,8 @@ const idb = {
    when the app goes to the background. If IndexedDB is unavailable or fails, the app stays on localStorage as before. */
 const COLL_MIRROR_MAX=2e6;            // characters (localStorage counts 2 bytes each: ~4 MB)
 let collTs=0,collIdb=!!window.indexedDB,collTimer=null,collDirty=false;
+// markers in localStorage are a bonus: a full localStorage (big collection) must not make the app give up IndexedDB
+const lsMark=(k,v)=>{try{localStorage.setItem(k,v)}catch(_){}};
 function persistColl(now){if(collStuck){toast(t('coll_stuck_save'));return}collDirty=true;clearTimeout(collTimer);if(now)return persistCollNow();collTimer=setTimeout(persistCollNow,150)}
 async function persistCollNow(){
   clearTimeout(collTimer);collTimer=null;if(!collDirty)return;collDirty=false;
@@ -276,7 +278,7 @@ async function persistCollNow(){
       else{localStorage.removeItem('pf_collection');localStorage.removeItem('pf_coll_ls');localStorage.setItem('pf_coll_big','1')}
       if(mirror)localStorage.removeItem('pf_coll_big')}
   catch(e){if(collIdb)try{localStorage.removeItem('pf_collection');localStorage.removeItem('pf_coll_ls')}catch(_){}}   // without IndexedDB, keep the last copy that fit
-  if(collIdb){try{await idb.setS('pf_collection',{ts,data});if(localStorage.getItem('pf_coll_idb')!=='1')localStorage.setItem('pf_coll_idb','1');return}catch(e){collIdb=false}}
+  if(collIdb){try{await idb.setS('pf_collection',{ts,data});if(localStorage.getItem('pf_coll_idb')!=='1')lsMark('pf_coll_idb','1');return}catch(e){collIdb=false}}
   if(!mirror)toast('Storage error');
 }
 addEventListener('pagehide',()=>{if(collDirty)persistCollNow()});
@@ -289,14 +291,14 @@ async function loadCollStore(){
     const lsForeign=raw!==null&&(!meta||meta.len!==raw.length);          // written by an older version / by hand
     const lsNewer=raw!==null&&meta&&rec&&meta.ts>rec.ts;                   // IndexedDB write did not finish last time
     if(collTimedOut)return;   // too late: the session already runs on the local copy
-    if(rec&&Array.isArray(rec.data)&&!lsForeign&&!lsNewer){if(rec.ts!==meta?.ts||raw===null)collection=cleanList(rec.data);collTs=rec.ts;localStorage.setItem('pf_coll_idb','1');return}
+    if(rec&&Array.isArray(rec.data)&&!lsForeign&&!lsNewer){if(rec.ts!==meta?.ts||raw===null)collection=cleanList(rec.data);collTs=rec.ts;lsMark('pf_coll_idb','1');return}
     if(raw===null&&!rec)return;                                            // nothing stored yet
     // first launch with IndexedDB (or the copy is newer): move the localStorage copy over, then read it back to check it
     const ts=collTs=Math.max(Date.now(),(rec?.ts||0)+1);
     await idb.setS('pf_collection',{ts,data:collection});
     const back=await idb.getS('pf_collection');
     if(!back||JSON.stringify(back.data)!==raw&&JSON.stringify(back.data)!==JSON.stringify(collection))throw new Error('verify');
-    localStorage.setItem('pf_coll_ls',JSON.stringify({ts,len:(raw||'').length}));localStorage.setItem('pf_coll_idb','1');
+    lsMark('pf_coll_ls',JSON.stringify({ts,len:(raw||'').length}));lsMark('pf_coll_idb','1');
     try{navigator.storage?.persist?.()}catch(_){}
   }catch(e){collIdb=false}
 }
@@ -1112,7 +1114,7 @@ function viewCollection(m){
   ${owned.length?`
   <div class="cfilters">
     <div class="cf-row">
-      <label class="searchbox"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input maxlength="100" type="text" id="cq" placeholder="${t('filter_collection')}" value="${esc(cfilter.q)}"></label>
+      <label class="searchbox"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input maxlength="100" type="text" id="cq" aria-label="${t('filter_collection')}" placeholder="${t('filter_collection')}" value="${esc(cfilter.q)}"></label>
       <button type="button" class="btn cf-toggle ${cfOpen?'on':''}" id="cfToggle" aria-expanded="${cfOpen}" aria-label="${t('filters')}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="cf-lbl">${t('filters')}</span><span class="cf-count" id="cfCount"></span></button>
     </div>
     <div class="cf-panel ${cfOpen?'open':''}" id="cfPanel">
@@ -2409,12 +2411,13 @@ async function openSheet(lang,id,opts={}){
     const cs=copies(),w=wishE(),nOwn=cs.reduce((a,x)=>a+(x.qty||1),0);
     const tot=cs.reduce((a,x)=>{const v=entryValue(x);return v!=null?a+v*(x.qty||1):a},0);
     const scroller=document.getElementById('ov'),keep=scroller?scroller.scrollTop:0;
-    m.innerHTML=`<button class="iconbtn mclose" id="mclose" aria-label="close">✕</button>
+    m.setAttribute('aria-labelledby','shName');   // the window is announced by the card name
+    m.innerHTML=`<button class="iconbtn mclose" id="mclose" aria-label="${t('close')}">✕</button>
     <div class="sh ${compact?'compact':''}">
       <div class="sh-hero"><div class="sh-imgw">${imgTag(card.image,card.setId,card.localId,card.name,'high','cimg sh-img',lang)}<button type="button" class="sh-zoom" aria-label="${esc(t('fs_open'))}" title="${esc(t('fs_open'))}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 4h5v5M9 20H4v-5M20 4l-6 6M4 20l6-6"/></svg></button></div></div>
       <div class="sh-main">
         <div class="sh-head"><div class="sh-hinfo">
-        <h1 class="sh-name">${esc(card.name)} <span class="sh-flag">${FLAGS[lang]}</span></h1>
+        <h1 class="sh-name" id="shName">${esc(card.name)} <span class="sh-flag">${FLAGS[lang]}</span></h1>
         <div class="sh-chips"><span class="sh-chip">${esc(card.setName)}</span><span class="sh-chip">${esc(num)}</span>${card.rarity?`<span class="sh-chip ${plainRarity.test(card.rarity)?'':'r'}">${plainRarity.test(card.rarity)?'':'★ '}${esc(card.rarity)}</span>`:''}${isReprintSet(card.setId)?`<span class="sh-chip r">♻ ${t('reprint_short')}</span>`:''}${any?.manualCard?`<span class="sh-chip man">✎ ${t('man_tag')}</span>`:''}</div>
         ${card.illu?`<div class="sh-illu">${t('illustrator')} : ${esc(card.illu)}</div>`:''}
         </div></div>
@@ -2662,7 +2665,7 @@ function viewData(m){
   const ico=(k,c)=>`<span class="s-ic s-${c}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${SICON[k]}</svg></span>`;
   const line=(k,c,title,desc,right,id,tag='button')=>`<${tag} ${tag==='button'?'type="button"':''} class="s-row" ${id?`id="${id}"`:''}>${ico(k,c)}<span class="s-t"><span>${title}</span>${desc?`<small>${desc}</small>`:''}</span>${right}</${tag}>`;
   const chev='<span class="s-chev">›</span>',val=v=>`<span class="s-val">${v}</span>`;
-  const sw=(on,id)=>`<span class="s-sw ${on?'on':''}" id="${id}" role="switch" aria-checked="${on}"></span>`;
+  const sw=(on,id,label)=>`<span class="s-sw ${on?'on':''}" id="${id}" role="switch" aria-checked="${on}" aria-label="${esc(label)}"></span>`;
   const nCards=collection.filter(e=>e.status!=='wish').reduce((a,e)=>a+(e.qty||1),0);
   const notifOK='Notification' in window,notifOn=notifOK&&Notification.permission==='granted'&&settings.notif!==false;
   const pillL={s:t('pill_s'),m:t('pill_m'),l:t('pill_l')};
@@ -2677,13 +2680,13 @@ function viewData(m){
     ${line('lang','blue',t('lang_label'),'',val(settings.lang==='en'?'English':'Français')+chev,'sLang')}
     <div class="s-row">${ico('theme','violet')}<span class="s-t"><span>${t('theme_label')}</span></span><span class="s-mseg">${['dark','light'].map(v=>`<button type="button" data-tv="${v}" class="${settings.theme===v?'on':''}">${t('theme_'+v)}</button>`).join('')}</span></div>
     ${line('pill','gold',t('pill_short'),'',val(pillL[settings.pill||'m'])+chev,'sPill')}
-    ${line('safe','green',t('priv_t'),t('safe_short'),sw(!!settings.hidePrices,'sSafeSw'),'sSafe')}
+    ${line('safe','green',t('priv_t'),t('safe_short'),sw(!!settings.hidePrices,'sSafeSw',t('priv_t')),'sSafe')}
   </div>
 
   <div class="s-gl">${t('sec_wishalerts')}</div>
   <div class="s-grp">
     ${line('deal','green',t('deal_cfg'),t('deal_short'),val('≥ '+(settings.dealPct||5)+' %')+chev,'sDeal')}
-    ${line('notif','gold',t('notif_t'),!notifOK?t('notif_off'):pushOn()&&notifOn?t('push_short_on'):user&&pushSupported()?t('push_short'):t('notif_short_guest'),notifOK?sw(notifOn,'sNotifSw'):'','sNotif')}
+    ${line('notif','gold',t('notif_t'),!notifOK?t('notif_off'):pushOn()&&notifOn?t('push_short_on'):user&&pushSupported()?t('push_short'):t('notif_short_guest'),notifOK?sw(notifOn,'sNotifSw',t('notif_t')):'','sNotif')}
     ${pushOn()&&notifOn?line('notif','gold',t('push_test'),'',chev,'sPushTest'):''}
   </div>
 
