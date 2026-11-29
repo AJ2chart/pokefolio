@@ -39,6 +39,7 @@ Décisions : `docs/decisions.md` (à lire avant un chantier). Notes détaillées
 3. Lancer les tests (ci-dessous), commit `v-NNN: …` en français, puis demander l'accord avant `git push`.
 
 ## Tests (dans `tests/`, toujours dans le dépôt, jamais seulement dans /tmp)
+- `bash tests/tout.sh [--ref <dossier>] [--slow] [--selftest]` : lance **toutes** les suites ci-dessous l'une après l'autre (≈ 35 min ; ≈ 1 h 30 avec `--slow --selftest`), sorties complètes dans `$OUT` (défaut `/tmp/gv-tests`), bilan avec toutes les alertes.
 - `python3 tests/controle_beton.py` : contrôle complet (≈ 22 min). `--quick` pour itérer, `--selftest` pour vérifier que chaque détecteur attrape un vrai bug, `--only <détecteur>`.
 - `node tests/push_t.mjs` : notifications de prix côté serveur.
 - `python3 tests/v150_t.py [--slow]` : non-régression v-150.

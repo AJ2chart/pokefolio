@@ -3,7 +3,7 @@
 # (3) the picture of the screen, pixel by pixel. Used for code tidying (moving texts, icons, CSS to other files).
 #   git worktree add /tmp/ref <commit>   then   python3 tests/rendu_t.py --ref /tmp/ref [--quick] [--selftest]
 # --selftest: changes one CSS colour, one text and one picture on the current side: each must be caught.
-import functools, http.server, io, json, sys, threading, time
+import functools, http.server, io, json, re, sys, threading, time
 from PIL import Image, ImageChops
 from commun import CHART_STUB, entry, tcgdex, card_pictures, ARGS
 from playwright.sync_api import sync_playwright
@@ -75,6 +75,9 @@ def run(cur_patch_css=None, cur_patch_js=None):
                         r = route.fetch(); body = r.text()
                         for a, z in cur_patch_js:
                             if a in body: body = body.replace(a, z, 1)
+                        return route.fulfill(response=r, body=body)
+                    if u.split('?')[0].split('#')[0].endswith('/index.html'):   # the version number shown in Settings differs by design: same neutral number on both sides
+                        r = route.fetch(); body = re.sub(r'\d{4}\.\d{2}\.\d{2}-\d{3,}', '2000.01.01-000', r.text())
                         return route.fulfill(response=r, body=body)
                     return route.abort() if '/hashes/' in u else route.continue_()
                 if 'api.tcgdex.net' in u: return tcgdex(route)
