@@ -2,15 +2,24 @@
 
 Gleamvault (ex-Pokéfolio) : app web installable (PWA) pour suivre sa collection de cartes à collectionner (Pokémon, Magic, One Piece) — recherche, prix, scan, wishlist, comptes synchronisés. En ligne sur https://aj2chart.github.io/pokefolio/ (GitHub Pages, branche `main`).
 
-Notes complètes, historique des décisions et schéma des connexions : documents du Projet claude.ai « Gleamvault » (`claude/pokefolio-notes.md`, `claude/pokefolio-architecture.md`) et page de notes https://claude.ai/artifact/GTX48nTMYfvcTdkUkd9y5a. Les relire avant un chantier.
+Décisions : `docs/decisions.md` (à lire avant un chantier). Notes détaillées et schéma des connexions : documents du Projet claude.ai « Gleamvault » et page de notes https://claude.ai/artifact/GTX48nTMYfvcTdkUkd9y5a — inaccessibles depuis Claude Code : ce qui compte pour développer doit être dans ce fichier ou dans `docs/`.
 
-## Façon de travailler (demandée par l'utilisateur)
-- Répondre en français, simplement : l'utilisateur n'est pas développeur.
-- **Au début de chaque réponse, donner le temps estimé** pour traiter la demande.
+<!-- DÉBUT bloc commun « Façon de travailler » — identique dans Gleamvault, Carnet d'aube et Trad Journal : le modifier partout à la fois -->
+## Façon de travailler (demandée par l'utilisateur, valable sur tous ses projets)
+- Répondre en français, simplement : l'utilisateur n'est pas développeur. Interface, commentaires et messages de commit en français.
+- **Au début de chaque réponse, donner le temps estimé** pour traiter la demande (mise à jour, build, Contrôle béton…).
 - **Ne jamais lancer une commande sans l'avoir expliquée avant en mots simples** (ce qu'elle fait, sur quoi, si elle modifie quelque chose). Pas de commandes « au pif ».
-- **Ne jamais publier sans l'accord explicite de l'utilisateur** : `git push` sur `main` met l'app en ligne pour tout le monde.
+- **Ne jamais publier sans l'accord explicite de l'utilisateur** : pas de `git push` sur la branche principale, de PR fusionnée ni de nouvelle version sans son « oui ».
 - D'autres sessions Claude modifient aussi le dépôt : toujours `git pull` avant de travailler.
+- Les tests vont dans le dépôt (dossier `tests/`), jamais seulement dans un dossier temporaire.
+- **Décisions** : lire `docs/decisions.md` avant un chantier ; y ajouter une ligne datée pour chaque choix tranché par l'utilisateur (le quoi et le pourquoi, en une phrase).
+- **Contrôle béton** (skill `controle-beton` du compte) après une grosse évolution : zéro alerte tolérée, tout bug laisse un test permanent, rapport jamais tronqué. Relever spontanément toute nouvelle règle utile au Contrôle béton.
+- Mobile : un champ de saisie ne doit jamais être recouvert par le clavier ; l'anticiper dès la conception et le vérifier avant de livrer.
 - Vérifier et optimiser le code de temps en temps si sa taille ou sa complexité ralentit le travail.
+<!-- FIN bloc commun -->
+
+## Propre à Gleamvault
+- `git push` sur `main` met l'app en ligne pour tout le monde.
 
 ## Le code
 - `index.html` : page + CSS (aucun script : la politique de sécurité CSP l'interdit ; jamais d'attribut `on…=`, utiliser `data-err` / `data-act` ou `addEventListener`).
