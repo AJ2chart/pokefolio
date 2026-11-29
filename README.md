@@ -15,14 +15,14 @@ Suivi de collection de cartes à collectionner (Pokémon, Magic: The Gathering, 
 - Compte gratuit pour synchroniser sa collection entre appareils (Supabase), ou usage sans compte sur un seul appareil
 
 ## Structure
-- `index.html` : la page (HTML et CSS) ; `app.js` : le code de l'application ; `boot.js` : démarrage (police, écran d'accueil)
+- `index.html` : la page ; `styles.css` : les styles ; `i18n.js` : les textes FR/EN (une clé par ligne) ; `icons.js` : les dessins SVG ; `app.js` : le code de l'application ; `boot.js` : démarrage (police, écran d'accueil)
 - `sw.js`, `manifest.webmanifest`, `icons/` : app installable (PWA)
 - `supabase/schema.sql` : table et règles d'accès des comptes
 - `supabase/share.sql` : wishlists partagées par lien (lecture par jeton uniquement)
 - `supabase/delete_account.sql` : suppression de son compte depuis l'app
 - `supabase/push.sql` : notifications de prix (appareils abonnés) et historique des prix
 - `supabase/functions/notify-prices/` : fonction serveur des notifications ; éditer `src/`, puis `node tools/build-push.mjs` génère `index.ts`
-- `tests/` : tests automatiques (Chrome sans écran, sans internet : les sources sont simulées). `python3 tests/controle_beton.py` = Contrôle béton complet (5 onglets, fiches et panneaux × petit téléphone / téléphone / PC × sombre / clair × FR / EN × Mode Safe, données extrêmes, appareil ralenti ×6) ; `--selftest` vérifie que chaque détecteur attrape un vrai bug réintroduit ; `node tests/push_t.mjs` = notifications de prix (serveur) ; `python3 tests/v150_t.py [--slow]` = non-régression v-150
-- `tools/` : empreintes des cartes pour le scan (`hash-cards.mjs`, `phash.mjs`) et des bibliothèques (`sri.mjs`) ; `.github/workflows/` : tâches automatiques (empreintes, maintien de Supabase éveillé)
+- `tests/` : tests automatiques (Chrome sans écran, sans internet : les sources sont simulées). `python3 tests/controle_beton.py` = Contrôle béton complet (5 onglets, fiches et panneaux × petit téléphone / téléphone / PC × sombre / clair × FR / EN × Mode Safe, données extrêmes, appareil ralenti ×6) ; `--selftest` vérifie que chaque détecteur attrape un vrai bug réintroduit ; `node tests/push_t.mjs` = notifications de prix (serveur) ; `python3 tests/v150_t.py [--slow]` = non-régression v-150 ; suites ciblées `a11y_t`, `pentest_t`, `coll_t`, `scanfail_t`, `auth_t`, `i18n_t`, `css_t`, `sw_t`, `version_t`, et `rendu_t --ref <dossier>` (rien n'a changé à l'écran par rapport à une version de référence)
+- `tools/` : nouvelle version partout (`bump.mjs`), empreintes des cartes pour le scan (`hash-cards.mjs`, `phash.mjs`) et des bibliothèques (`sri.mjs`) ; `.github/workflows/` : tâches automatiques (empreintes, maintien de Supabase éveillé)
 
 Les images et noms des cartes sont © The Pokémon Company / Nintendo / Creatures / GAME FREAK. Projet de fan non officiel, non affilié.

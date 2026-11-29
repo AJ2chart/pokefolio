@@ -2,7 +2,7 @@
 
 Gleamvault (ex-Pokéfolio) : app web installable (PWA) pour suivre sa collection de cartes à collectionner (Pokémon, Magic, One Piece) — recherche, prix, scan, wishlist, comptes synchronisés. En ligne sur https://aj2chart.github.io/pokefolio/ (GitHub Pages, branche `main`).
 
-Notes complètes, historique des décisions et schéma des connexions : documents du Projet claude.ai « Gleamvault » (`claude/pokefolio-notes.md`, `claude/pokefolio-architecture.md`) et page de notes https://claude.ai/artifact/GTX48nTMYfvcTdkUkd9y5a. Les relire avant un chantier.
+Notes complètes, historique des décisions et schéma des connexions : documents du Projet claude.ai « Gleamvault » (`claude/pokefolio-notes.md`, `claude/pokefolio-architecture.md`) et page de notes https://claude.ai/artifact/GTX48nTMYfvcTdkUkd9y5a. Les relire avant un chantier (une session Claude Code dans le cloud n'a pas accès aux documents du Projet : demander à l'utilisateur de les coller).
 
 ## Façon de travailler (demandée par l'utilisateur)
 - Répondre en français, simplement : l'utilisateur n'est pas développeur.
@@ -13,12 +13,16 @@ Notes complètes, historique des décisions et schéma des connexions : document
 - Vérifier et optimiser le code de temps en temps si sa taille ou sa complexité ralentit le travail.
 
 ## Le code
-- `index.html` : page + CSS (aucun script : la politique de sécurité CSP l'interdit ; jamais d'attribut `on…=`, utiliser `data-err` / `data-act` ou `addEventListener`).
-- `app.js` : toute l'application. `boot.js` : démarrage (police, écran de lancement). `sw.js` : service worker (cache `gleamvault-vNN`, à incrémenter si `sw.js`, les icônes ou le manifeste changent).
+- `index.html` : la page seule (ni script ni bloc `<style>` : la politique de sécurité CSP interdit tout script en ligne ; jamais d'attribut `on…=`, utiliser `data-err` / `data-act` ou `addEventListener`).
+- `styles.css` : tous les styles, chargés dans le `<head>` avant `boot.js` (la page n'est jamais affichée sans style).
+- `i18n.js` : tous les textes FR/EN (objet `I18N`), chargé avant `app.js`.
+- `icons.js` : les dessins SVG (drapeaux, onglets, icônes des Réglages, mot de passe, roue des bonnes affaires, logo de partage), chargé avant `app.js`.
+- `app.js` : toute l'application. `boot.js` : démarrage (police, écran de lancement). `sw.js` : service worker (cache `gleamvault-vNN`, à incrémenter si `sw.js`, les icônes, le manifeste ou la liste des fichiers changent ; il garde les fichiers versionnés `?v=` de la page, `.js` et `.css`).
+- Règles d'écriture : un texte = une clé par ligne dans `i18n.js`, en FR et en EN, dans le même ordre (`tests/i18n_t.py`) ; une règle CSS par ligne au minimum ; pas de nouvelle ligne de plus de ~200 caractères (couper un gabarit après un `${`, jamais au milieu du HTML, sinon le rendu change). Restent plus longues : des textes de `i18n.js`, quelques règles de `styles.css`, deux tracés de `icons.js`, et ≈ 250 lignes anciennes de `app.js` (toutes sous 500).
 - `supabase/*.sql` : tables et règles d'accès (lancées à la main par l'utilisateur dans Supabase). `supabase/functions/notify-prices/` : éditer `src/`, puis `node tools/build-push.mjs` génère `index.ts` (à coller dans Supabase par l'utilisateur).
 - Noms internes à ne pas changer (données des utilisateurs) : clés `pf_*`, base IndexedDB `pokefolio`, table `user_data`.
 - Supabase : seule la clé publique est dans le code ; ne jamais y mettre de clé secrète.
-- Vérification de syntaxe : `node --check app.js`.
+- Vérification de syntaxe : `node --check` sur `app.js`, `boot.js`, `i18n.js`, `icons.js`, `sw.js`.
 
 ## Publier une version
 1. `node tools/bump.mjs` : passe au numéro suivant (format `AAAA.MM.JJ-NNN`, date du jour) partout dans `index.html` (meta `app-version`, commentaire `APP_VERSION = '…'`, `?v=` de `styles.css`, `boot.js`, `i18n.js`, `icons.js`, `app.js`). Il affiche ce qu'il change et refuse, sans rien modifier, si une version est incohérente. Un nouveau fichier de code ou de styles : l'ajouter à `FILES` dans `tools/bump.mjs` et `tests/version_t.py`.
@@ -35,6 +39,12 @@ Notes complètes, historique des décisions et schéma des connexions : document
   - `python3 tests/coll_t.py` : collection dans IndexedDB (migration, grosse collection, copies concurrentes, arrière-plan, IndexedDB absent / en panne / muet / lent, drapeaux « déjà vu »).
   - `python3 tests/scanfail_t.py` : scan avec un faux lecteur de texte (photo ratée et réussie, 3 jeux × 3 tailles).
   - `python3 tests/auth_t.py` : fenêtres de compte avec un faux serveur Supabase (réussite, erreur, coupure, pas de réponse ; mise en page).
+- Fichiers et versions (depuis le rangement du 29 nov.) :
+  - `python3 tests/rendu_t.py --ref <dossier>` : rien n'a changé à l'écran entre une version de référence (ex. `git worktree add /tmp/ref <commit>`) et l'actuelle (HTML, mise en page, pixels ; 8 combinaisons × 17 écrans). Indispensable pour tout rangement de code.
+  - `python3 tests/i18n_t.py` : textes FR/EN complets, même ordre, une clé par ligne, toute clé de `t('…')` existe.
+  - `python3 tests/css_t.py` : `styles.css` chargé dans le `<head>`, jamais de page sans style, une règle par ligne, CSP.
+  - `python3 tests/sw_t.py` : vrai service worker, ouverture hors ligne avec styles après installation et mises à jour.
+  - `python3 tests/version_t.py` : même version partout, `tools/bump.mjs` correct.
 - Prérequis : module Python `playwright` (`pip install playwright`) ; le navigateur utilisé est `/usr/bin/google-chrome`.
 - Tout bug trouvé laisse un test permanent qui le reproduit (vérifié en échec sur l'ancienne version).
 
