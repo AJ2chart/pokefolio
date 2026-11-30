@@ -5,6 +5,8 @@
 #        message existant) ; seule une actualisation qui a rapporté au moins un prix compte ; 320 px sans débordement.
 # graph: Valeur avec 0 / 1 / 2 points ou moins de 3 jours → « Le graphique se remplit jour après jour… » sans variation ;
 #        période plus longue que l'historique → « Depuis le 26 nov. : » ; Historique de la fiche avec 0 / 1 / 2 relevés ; Mode Safe.
+# info : pastilles « i » de Valeur (valeur estimée, coût d'achat) : ouverture / fermeture, une seule ouverte, nom du bouton,
+#        zone de toucher ≥ 24 px, explication de 3 lignes max sans montant, 320 / 412 / 1366 × sombre / clair × FR / EN.
 import time, datetime
 from commun import Suite, main, entry
 
@@ -19,6 +21,7 @@ SIDE = """()=>{const se=document.scrollingElement,vis=e=>{const q=e.getBoundingC
 def body(s, only):
     if only in (None, 'prix'): prix(s)
     if only in (None, 'graph'): graph(s)
+    if only in (None, 'info'): info(s)
 
 def ms(dt): return int(dt.timestamp() * 1000)
 
@@ -213,7 +216,60 @@ def graph(s):
                 s.check(not pg.evaluate(SIDE), f'{where}: rien ne dépasse')
                 ctx.close()
 
+def info(s):
+    STATE = """()=>{const r={};for(const k of ['val','cost']){const b=document.querySelector(`[data-evinfo="${k}"]`),x=document.getElementById('evInfo_'+k);
+      if(!b){r[k]=null;continue}const q=b.getBoundingClientRect(),cs=x&&getComputedStyle(x),lh=cs?parseFloat(cs.lineHeight):1;
+      r[k]={exp:b.getAttribute('aria-expanded'),name:b.getAttribute('aria-label'),ctl:b.getAttribute('aria-controls'),w:q.width,h:q.height,
+        open:!!x&&!x.hidden&&x.getBoundingClientRect().height>0,txt:x?x.textContent.trim():null,
+        lines:x&&!x.hidden?Math.round((x.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom))/lh):0}}return r}"""
+    MONEY = "/\\d\\s?€|€\\s?\\d/"
+    coll = [entry(1, buy=5), entry(2, buy=3), entry(3)]
+    for vw, vh in ((320, 640), (412, 915), (1366, 800)):
+        for theme in ('dark', 'light'):
+            for lang in ('fr', 'en'):
+                where = f'info {vw} {theme} {lang}'
+                ctx, pg = s.page(vw, vh, settings={'lang': lang, 'theme': theme, 'pricesAt': 9e12}, coll=coll, hash='evolution')
+                T = lambda k: pg.evaluate('k=>t(k)', k)
+                pg.wait_for_selector('.ev-hero')
+                st = pg.evaluate(STATE)
+                ok = st['val'] and st['cost']
+                s.check(bool(ok), f'{where}: pastilles « i » à côté de la valeur et du coût')
+                if not ok: ctx.close(); continue
+                for k in ('val', 'cost'):
+                    x = st[k]
+                    s.check(x['name'] == T(f'info_{k}_l') and x['ctl'] == f'evInfo_{k}', f'{where} | {k}: bouton nommé « {x["name"]} »')
+                    s.check(x['w'] >= 24 and x['h'] >= 24, f'{where} | {k}: zone de toucher ≥ 24 px ({x["w"]:.0f}×{x["h"]:.0f})')
+                    s.check(x['exp'] == 'false' and not x['open'], f'{where} | {k}: repliée au départ')
+                pg.click('[data-evinfo="val"]'); st = pg.evaluate(STATE)
+                s.check(st['val']['exp'] == 'true' and st['val']['open'] and st['val']['txt'] == T('info_val') and not st['cost']['open'],
+                        f'{where}: un toucher ouvre l\'explication de la valeur')
+                s.check(1 <= st['val']['lines'] <= 3, f'{where} | val: 3 lignes au plus ({st["val"]["lines"]})')
+                s.check(not pg.evaluate(SIDE), f'{where} | val ouverte: rien ne dépasse')
+                pg.click('[data-evinfo="cost"]'); st = pg.evaluate(STATE)
+                s.check(st['cost']['open'] and st['cost']['txt'] == T('info_cost') and not st['val']['open'] and st['val']['exp'] == 'false',
+                        f'{where}: ouvrir le coût referme la valeur (une seule ouverte)')
+                s.check(1 <= st['cost']['lines'] <= 3, f'{where} | cost: 3 lignes au plus ({st["cost"]["lines"]})')
+                s.check(not pg.evaluate(SIDE), f'{where} | cost ouverte: rien ne dépasse')
+                pg.click('[data-evinfo="cost"]'); st = pg.evaluate(STATE)
+                s.check(not st['cost']['open'] and st['cost']['exp'] == 'false', f'{where}: un 2ᵉ toucher referme')
+                s.check(not pg.evaluate(f"{MONEY}.test(t('info_val')+t('info_cost'))"), f'{where}: explications sans montant (Mode Safe)')
+                s.errors(pg, where)
+                ctx.close()
+    # no purchase price at all: no cost line, so no cost « i »
+    ctx, pg = s.page(412, 915, settings={'pricesAt': 9e12}, coll=[entry(1), entry(2)], hash='evolution')
+    pg.wait_for_selector('.ev-hero')
+    st = pg.evaluate(STATE)
+    s.check(st['val'] is not None and st['cost'] is None, 'info: sans prix d\'achat, seule la pastille de la valeur')
+    s.errors(pg, 'info: sans prix d\'achat')
+    ctx.close()
+
 SABOTAGES = {
+    'info-sans-effet': {'js': [(".forEach(x=>x.hidden=x.id!=='evInfo_'+evInfo)", '.forEach(x=>x)')], 'only': 'info'},
+    'info-deux': {'js': [("x.hidden=x.id!=='evInfo_'+evInfo", "x.hidden=x.hidden&&x.id!=='evInfo_'+evInfo")], 'only': 'info'},
+    'info-sans-nom': {'js': [('aria-controls="evInfo_${k}" aria-label="${l}"', 'aria-controls="evInfo_${k}"')], 'only': 'info'},
+    'info-petit': {'css': '.ev-hero .info-i{width:16px!important;height:16px!important}', 'only': 'info'},
+    'info-long': {'css': '.ev-info{font-size:19px!important}', 'only': 'info'},
+    'info-cout': {'js': [("${fmtEur(tt.cost)}${evInfoBtn('cost')}", '${fmtEur(tt.cost)}')], 'only': 'info'},
     'graph-3-jours': {'js': [('/864e5<2;', '/864e5<0;')], 'only': 'graph'},
     'graph-depuis': {'js': [("const since=evoPer!=='all'&&", 'const since=false&&')], 'only': 'graph'},
     'graph-message': {'js': [("t(young?'evo_empty':'ev_no_period')", "t('ev_no_period')")], 'only': 'graph'},

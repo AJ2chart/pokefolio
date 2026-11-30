@@ -2525,7 +2525,11 @@ function viewWish(m){
 }
 
 /* ============ view: evolution ============ */
-let evoPer='30',evoMov='up',evoRep='set',evoMore=false;
+let evoPer='30',evoMov='up',evoRep='set',evoMore=false,evInfo='';   // evInfo: open explanation ('val', 'cost' or none)
+// « i » next to the value / the cost: a short folded explanation, without amounts (fine in Safe mode)
+const evInfoBtn=k=>{const l=esc(t('info_'+k+'_l'));
+  return `<button type="button" class="info-i" data-evinfo="${k}" aria-expanded="${evInfo===k}" aria-controls="evInfo_${k}" aria-label="${l}" title="${l}">i</button>`};
+const evInfoBox=k=>`<div class="ev-info" id="evInfo_${k}" ${evInfo===k?'':'hidden'}>${t('info_'+k)}</div>`;
 const REP_COLORS=['#ffcb05','#8b7bff','#3ecf8e','#5ec8ff','#ff7ac3','#59617a'];
 function viewEvo(m){
   const owned=collection.filter(e=>e.status!=='wish'&&inView(e));
@@ -2564,10 +2568,11 @@ function viewEvo(m){
   const thumb=e=>`<span class="ev-th">${imgTag(e.image,e.setId,e.localId,'','low','',e.lang)}</span>`;
   m.innerHTML=`${gameChip()}
   <div class="ev-hero">
-    <div class="ev-lbl">${t('ev_value')} <button class="iconbtn ev-ref hide-m" id="refreshBtn" title="${esc(t('refresh'))}" aria-label="${esc(t('refresh'))}">↻</button></div>
+    <div class="ev-lbl">${t('ev_value')}${evInfoBtn('val')} <button class="iconbtn ev-ref hide-m" id="refreshBtn" title="${esc(t('refresh'))}" aria-label="${esc(t('refresh'))}">↻</button></div>
     <div class="ev-big">${fmtEur(tt.value)}</div>${pricesAgeTag(false)}
     ${tt.withCost?`<div class="ev-gain ${tt.gain>=0?'pos':'neg'}">${tt.gain>=0?'▲ +':'▼ '}${fmtEur(tt.gain)} <span>(${fmtPct(tt.gainPct)})</span></div>`:''}
-    <div class="ev-cost">${tt.withCost?`${t('stat_cost')} ${fmtEur(tt.cost)} · `:''}${t('n_cards',{n:tt.count})}</div>
+    <div class="ev-cost">${tt.withCost?`${t('stat_cost')} ${fmtEur(tt.cost)}${evInfoBtn('cost')} · `:''}${t('n_cards',{n:tt.count})}</div>
+    ${evInfoBox('val')}${tt.withCost?evInfoBox('cost'):''}
     ${(()=>{const sp=priceSuspects(owned),n=sp.filter(e=>!priceCheck(e).alt).length,a=sp.length-n;return sp.length?`<button class="ev-chk" id="evChk">⚠ ${n?t('chk_val',{n}):''}${n&&a?' · ':''}${a?t('chk_val_alt',{n:a}):''} <span>${t('see_all')} ›</span></button>`:''})()}
   </div>
   ${!young&&snaps.length>1?`<div class="ev-chart"><canvas id="evo"></canvas></div>`:`<div class="ev-nochart">${t(young?'evo_empty':'ev_no_period')}</div>`}
@@ -2599,6 +2604,9 @@ function viewEvo(m){
   ${wl.length?`<a class="ev-wl" href="#wishlist"><span class="ev-wl-ic">${HEART}</span><div><b>${t('nav_wish')}</b><span>${t('wish_count',{n:wl.reduce((a,e)=>a+(e.qty||1),0)})}${wDeals?' · '+t('ev_deals',{n:wDeals}):''}</span></div><em>${fmtEur(wBudget)}</em><span class="muted">›</span></a>`:''}`;
   const rb=m.querySelector('#refreshBtn');if(rb)rb.onclick=()=>refreshPrices();
   bindPricesAge(m);
+  m.querySelectorAll('[data-evinfo]').forEach(b=>b.onclick=()=>{evInfo=evInfo===b.dataset.evinfo?'':b.dataset.evinfo;   // one open at a time
+    m.querySelectorAll('[data-evinfo]').forEach(x=>x.setAttribute('aria-expanded',x.dataset.evinfo===evInfo));
+    m.querySelectorAll('.ev-info').forEach(x=>x.hidden=x.id!=='evInfo_'+evInfo)});
   const ck=m.querySelector('#evChk');if(ck)ck.onclick=openSuspectList;
   m.querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>openEntry(el.dataset.open));
   m.querySelector('#evAll').onclick=()=>{settings.sort='value';saveSettings()};

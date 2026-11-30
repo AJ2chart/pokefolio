@@ -472,6 +472,10 @@ html[data-shared] #nav,html[data-shared] #tabbar,html[data-shared] #privBtn,html
 .ev-gain{font-weight:700;font-size:16px}
 .ev-gain span{font-weight:600;font-size:14px;opacity:.9}
 .ev-cost{font-size:13px;color:var(--muted);margin-top:4px}
+.ev-hero .info-i{width:24px;height:24px;margin-left:6px;vertical-align:middle;text-transform:none;letter-spacing:normal}
+.ev-lbl .info-i{margin-left:-4px}
+[data-theme=light] .ev-hero .info-i[aria-expanded=true]{color:#975a00}
+.ev-info{max-width:560px;margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--card2);color:var(--muted);font-size:12.5px;line-height:1.45}
 .ev-chart{position:relative;height:190px;margin:14px -4px 8px}
 .ev-nochart{margin:14px 0 8px;padding:28px 16px;border:1px dashed var(--line);border-radius:14px;text-align:center;color:var(--muted);font-size:13.5px}
 .ev-seg{display:flex;gap:6px}
