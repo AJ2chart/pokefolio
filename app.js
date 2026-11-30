@@ -57,7 +57,7 @@ const LS = {
 };
 // settings are only identifiers, numbers and switches: anything else (damaged or tampered storage, old format) is dropped
 const SET_ENUM={lang:['fr','en'],cardLang:['fr','en','ja'],theme:['dark','light'],game:['pk','mg','op'],gameView:['all','pk','mg','op'],mgLang:['fr','en']};
-const SET_NUM=['dealPct','lastSync','lastRefresh','lastBackup','backupLater'];
+const SET_NUM=['dealPct','lastSync','lastRefresh','pricesAt','lastBackup','backupLater'];
 const BAD_KEYS=new Set(['__proto__','constructor','prototype']);
 function cleanSettings(s){
   const o={};if(!s||typeof s!=='object'||Array.isArray(s))return o;
@@ -141,6 +141,31 @@ const fmtEur=v=>settings.hidePrices?'':v==null||isNaN(v)?'—':nf(settings.lang,
 const fmtUsd=v=>settings.hidePrices?'':v==null||isNaN(v)?'—':new Intl.NumberFormat(settings.lang==='fr'?'fr-FR':'en-US',{style:'currency',currency:'USD'}).format(v);
 const fmtPct=v=>settings.hidePrices||v==null||!isFinite(v)?'':(v>=0?'+':'')+v.toFixed(1).replace('.',settings.lang==='fr'?',':'.')+' %';
 const fmtDate=d=>d?new Date(d).toLocaleDateString(settings.lang==='fr'?'fr-FR':'en-GB',{day:'numeric',month:'short',year:'numeric'}):'—';
+// "Prix du jour · 9 h 12" / "Prix d'hier" / "Prix du 27 nov." : last refresh that brought at least one price (pricesAt;
+// lastRefresh for versions that did not record it). Not an amount: shown in Safe mode too. old = over 48 h or never.
+function pricesAge(){
+  if(!collection.some(e=>!e.manualCard))return null;   // only hand-made cards: no market price to date
+  const ts=settings.pricesAt||settings.lastRefresh||0;
+  if(!ts)return{txt:t('pa_never'),old:true};
+  const d=new Date(ts),now=new Date(),loc=settings.lang==='fr'?'fr-FR':'en-GB';
+  const day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime(),diff=Math.round((day(now)-day(d))/864e5);
+  const hm=settings.lang==='fr'?`${d.getHours()} h ${String(d.getMinutes()).padStart(2,'0')}`:
+    d.toLocaleTimeString(loc,{hour:'2-digit',minute:'2-digit'});
+  const dd=d.toLocaleDateString(loc,{day:'numeric',month:'short',...(d.getFullYear()!==now.getFullYear()?{year:'numeric'}:{})});
+  return{txt:diff<=0?t('pa_today',{h:hm}):diff===1?t('pa_yday'):t('pa_date',{d:dd}),old:Date.now()-ts>48*3600e3};
+}
+// old prices: a touch refreshes them (a span with a button role inside the Collection summary, which is a link)
+function pricesAgeTag(inLink){
+  const a=pricesAge();if(!a)return'';
+  if(!a.old)return`<span class="p-age">${a.txt}</span>`;
+  const at=`class="p-age old" data-pa title="${esc(t('refresh'))}" aria-label="${esc(a.txt+' · '+t('refresh'))}"`;
+  const tx=`${a.txt} <span aria-hidden="true">↻</span>`;
+  return inLink?`<span ${at} role="button" tabindex="0">${tx}</span>`:`<button type="button" ${at}>${tx}</button>`;
+}
+function bindPricesAge(m){
+  m.querySelectorAll('[data-pa]').forEach(b=>{const go=e=>{e.preventDefault();e.stopPropagation();refreshPrices()};
+    b.onclick=go;b.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')go(e)}});
+}
 const today=()=>new Date().toISOString().slice(0,10);
 const img=(u,q='low')=>u?`${u}/${q}.webp`:'';
 function uid(){return Math.random().toString(36).slice(2,10)+Date.now().toString(36)}   // hoisted: cleanEntry uses it while the stored collection is read, above
@@ -534,7 +559,7 @@ async function refreshPrices(silent){
     }
   }
   await Promise.all(Array.from({length:6},worker));
-  settings.lastRefresh=Date.now();saveSettings();saveCollection();
+  settings.lastRefresh=Date.now();if(keys.length>failed)settings.pricesAt=Date.now();saveSettings();saveCollection();
   try{const moves=owned().map(e=>{const[a,sa]=before.get(e.uid)||[null,''],b=entryValue(e);return{n:e.name,s:(e.setName||'')+' · '+(e.localId||''),a,b,sa,sb:valSrc(e),d:((b||0)-(a||0))*(e.qty||1)}}).filter(x=>Math.abs(x.d)>=0.01).sort((x,y)=>Math.abs(y.d)-Math.abs(x.d)).slice(0,8);
     const log=LS.get('pf_rlog',[]);log.unshift({ts:Date.now(),a:total0,b:totals(owned()).value,n:keys.length,f:failed,m:moves});LS.set('pf_rlog',log.slice(0,10))}catch(_){}
   refreshing=false;
@@ -987,9 +1012,9 @@ function viewCollection(m){
   const gainCls=tt.gain>=0?'pos':'neg';
   const sets=[...new Map(owned.map(e=>[e.lang+':'+e.setId,{k:e.setId,n:e.setName}])).values()];
   m.innerHTML=`
-  ${owned.length&&settings.hidePrices?`<div class="sumbar safe"><span class="safe-tx">🛡 ${t('safe_banner')}</span><button class="btn btn-sm" id="safeOff">${t('safe_off_short')}</button></div>`:''}
+  ${owned.length&&settings.hidePrices?`<div class="sumbar safe"><span class="safe-l"><span class="safe-tx">🛡 ${t('safe_banner')}</span>${pricesAgeTag(false)}</span><button class="btn btn-sm" id="safeOff">${t('safe_off_short')}</button></div>`:''}
   ${owned.length&&!settings.hidePrices?`<a class="sumbar sb-b" href="#evolution">
-    <span class="sb-v"><span class="muted sb-lab">${t('stat_value')}</span> <b>${fmtEur(tt.value)}</b></span>
+    <span class="sb-v"><span class="muted sb-lab">${t('stat_value')}</span> <b>${fmtEur(tt.value)}</b>${pricesAgeTag(true)}</span>
     ${tt.withCost?`<span class="sb-g ${gainCls}">${(settings.hidePrices?'':tt.gain>=0?'+':'')+fmtEur(tt.gain)} <span class="small">(${fmtPct(tt.gainPct)})</span></span>`:''}
     ${(()=>{const n=priceSuspects(owned).length;return n?`<span class="sb-chk" id="sbChk" role="button" tabindex="0" title="${esc(t('chk_pill_tip',{n}))}">⚠ ${n}<span class="sb-chk-l"> ${t('chk_pill_l')}</span></span>`:''})()}
     <span class="sb-go">${t('see_value')} <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
@@ -1015,6 +1040,7 @@ function viewCollection(m){
   <p class="credit">${t(gamesUsed().has('mg')?'credit_short_mg':'credit_short')}${gamesUsed().has('op')?' · '+t('credit_op'):''} · <a href="#data">${t('about_more')}</a></p>`;
   const sc=m.querySelector('#sbChk');if(sc){const go=e=>{e.preventDefault();e.stopPropagation();openSuspectList()};sc.onclick=go;sc.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')go(e)}}
   const so=m.querySelector('#safeOff');if(so)so.onclick=()=>setPriv(false);
+  bindPricesAge(m);
   bindAlerts(m,e=>e.status!=='wish');bindManualBanner(m);
   m.querySelectorAll('details.fold').forEach(d=>d.addEventListener('toggle',()=>{settings.fold={...(settings.fold||{}),[d.dataset.k]:d.open};saveSettings()}));
   m.querySelectorAll('.alerts [data-open]').forEach(el=>el.onclick=()=>openEntry(el.dataset.open));
@@ -2502,7 +2528,9 @@ const REP_COLORS=['#ffcb05','#8b7bff','#3ecf8e','#5ec8ff','#ff7ac3','#59617a'];
 function viewEvo(m){
   const owned=collection.filter(e=>e.status!=='wish'&&inView(e));
   const tt=totals(owned);
-  if(owned.length&&settings.hidePrices){m.innerHTML=`<h1>${t('evo_title')}</h1><div class="empty"><p style="font-size:28px;margin:0 0 6px">🛡</p><p>${t('safe_value')}</p><button class="btn primary" id="safeOff">${t('priv_show')}</button></div>`;m.querySelector('#safeOff').onclick=()=>setPriv(false);return}
+  if(owned.length&&settings.hidePrices){m.innerHTML=`<h1>${t('evo_title')}</h1><div class="empty"><p style="font-size:28px;margin:0 0 6px">🛡</p><p>${t('safe_value')}</p>
+    <div class="ev-safe-age">${pricesAgeTag(false)}</div><button class="btn primary" id="safeOff">${t('priv_show')}</button></div>`;
+    m.querySelector('#safeOff').onclick=()=>setPriv(false);bindPricesAge(m);return}
   if(!owned.length){m.innerHTML=`<h1>${t('evo_title')}</h1>${gameChip()}<div class="empty"><p>${t('empty_collection')}</p><a class="btn primary" href="#add">＋ ${t('go_add')}</a></div>`;return}
   // chart period
   const days={'7':7,'30':30,'365':365,all:1e5}[evoPer];
@@ -2530,7 +2558,7 @@ function viewEvo(m){
   m.innerHTML=`${gameChip()}
   <div class="ev-hero">
     <div class="ev-lbl">${t('ev_value')} <button class="iconbtn ev-ref hide-m" id="refreshBtn" title="${esc(t('refresh'))}" aria-label="${esc(t('refresh'))}">↻</button></div>
-    <div class="ev-big">${fmtEur(tt.value)}</div>
+    <div class="ev-big">${fmtEur(tt.value)}</div>${pricesAgeTag(false)}
     ${tt.withCost?`<div class="ev-gain ${tt.gain>=0?'pos':'neg'}">${tt.gain>=0?'▲ +':'▼ '}${fmtEur(tt.gain)} <span>(${fmtPct(tt.gainPct)})</span></div>`:''}
     <div class="ev-cost">${tt.withCost?`${t('stat_cost')} ${fmtEur(tt.cost)} · `:''}${t('n_cards',{n:tt.count})}</div>
     ${(()=>{const sp=priceSuspects(owned),n=sp.filter(e=>!priceCheck(e).alt).length,a=sp.length-n;return sp.length?`<button class="ev-chk" id="evChk">⚠ ${n?t('chk_val',{n}):''}${n&&a?' · ':''}${a?t('chk_val_alt',{n:a}):''} <span>${t('see_all')} ›</span></button>`:''})()}
@@ -2563,6 +2591,7 @@ function viewEvo(m){
 
   ${wl.length?`<a class="ev-wl" href="#wishlist"><span class="ev-wl-ic">${HEART}</span><div><b>${t('nav_wish')}</b><span>${t('wish_count',{n:wl.reduce((a,e)=>a+(e.qty||1),0)})}${wDeals?' · '+t('ev_deals',{n:wDeals}):''}</span></div><em>${fmtEur(wBudget)}</em><span class="muted">›</span></a>`:''}`;
   const rb=m.querySelector('#refreshBtn');if(rb)rb.onclick=()=>refreshPrices();
+  bindPricesAge(m);
   const ck=m.querySelector('#evChk');if(ck)ck.onclick=openSuspectList;
   m.querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>openEntry(el.dataset.open));
   m.querySelector('#evAll').onclick=()=>{settings.sort='value';saveSettings()};
