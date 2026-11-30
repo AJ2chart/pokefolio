@@ -360,7 +360,8 @@ def extreme(s):
     big = [entry(i, qty=999, buy=99999.99, price={'value': 99999.99, 'updated': '2026-11-25'}, name=long) for i in range(1, 5001)]
     one = [entry(1, qty=1, buy=1.5)]
     hist = [{'d': day(i), 'value': 1e8 + i * 1000.5, 'cost': 1e8, 'count': 4995000} for i in range(4999, -1, -1)]
-    sets = [('5000 cartes', big, hist), ('1 carte', one, [])]
+    short = [{'d': day(i), 'value': 1.5 + i / 10, 'cost': 1.5, 'count': 1} for i in range(9, -1, -1)]   # 10 days < the period: « Depuis le … »
+    sets = [('5000 cartes', big, hist), ('1 carte', one, short)]
     for name, coll, snaps in sets:
         for vw, vh in ((320, 640), (412, 915), (1366, 800)):
             for theme in ('dark', 'light'):
