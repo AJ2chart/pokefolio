@@ -351,9 +351,9 @@ def extreme(s):
       const bad=(tx.match(/\bundefined\b|\bNaN\b|\bnull\b|\{\w+\}|(^|\D)1 (cartes|cards|relevés|readings)\b/g)||[]);return raw.concat(bad)}"""
     # overflow, blocks and texts (a text cut silently by a container that hides its overflow, without an ellipsis, counts too)
     OVER = r"""sel=>{const out=[];for(const e of document.querySelectorAll(sel)){const q=e.getBoundingClientRect();if(!q.width||!q.height)continue;
-      if(q.right>innerWidth+1||q.left<-1)out.push('sort: '+e.className);
+      if(q.right>innerWidth+1||q.left<-1)out.push('sort: '+(e.className.baseVal??e.className)+' «'+e.textContent.trim().slice(0,30)+'»');
       const cs=getComputedStyle(e);if(e.scrollWidth>e.clientWidth+1&&cs.overflowX!=='visible'&&cs.textOverflow!=='ellipsis'&&e.clientWidth>0&&!e.matches('.ev-seg,.ev-seg *'))
-        out.push('coupé: '+e.className+' «'+e.textContent.trim().slice(0,30)+'»')}
+        out.push('coupé: '+(e.className.baseVal??e.className)+' «'+e.textContent.trim().slice(0,30)+'»')}
       if(document.scrollingElement.scrollWidth>innerWidth+1)out.push('la page défile de côté');return out}"""
     ZONES = '.sumbar, .sumbar *, .ev-hero, .ev-hero *, .ev-nochart, .ev-perchg, .empty, .empty *, .modal, .modal *'
     long = 'Pikachu-VMAX-Arc-en-ciel-Secrète-Édition-Illustrateur-Spéciale-Très-Longue ' * 2
@@ -383,6 +383,8 @@ def extreme(s):
 SABOTAGES = {
     'extreme-cle': {'js': [("t('pa_never')", "'pa_never'")], 'only': 'extreme'},
     'extreme-nan': {'js': [("t('ev_since',{d:fmtDay(since)})", "t('ev_since',{d:NaN})")], 'only': 'extreme'},
+    # 30 nov.: a huge value pushed « Détails › » out of the Collection banner at 320 px (column wider than the screen)
+    'extreme-bandeau': {'css': '.sumbar.sb-b{grid-template-columns:1fr auto}.sumbar.sb-b .sb-v b{overflow-wrap:normal}', 'only': 'extreme'},
     'extreme-coupe': {'css': '.p-age{max-width:40px;overflow:hidden;white-space:nowrap}', 'only': 'extreme'},
     'scan-sans-images': {'js': [('<p>${t(tipsKey)}</p>${scanTipsHtml()}', '<p>${t(tipsKey)}</p>')], 'only': 'scan'},
     'scan-badge': {'js': [("${ok?'✓':'✗'}", "${'✓'}")], 'only': 'scan'},

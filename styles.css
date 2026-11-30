@@ -60,10 +60,10 @@ html[data-priv] .money,html[data-priv] .tile .row,html[data-priv] .alerts{displa
 @media (max-width:379px){.sumbar .sb-chk-l{display:none}
   }
 @media (max-width:719px){
-.sumbar.sb-b{display:grid;grid-template-columns:1fr auto;grid-template-areas:"v go" "g chk";column-gap:10px;row-gap:4px}
+.sumbar.sb-b{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"v go" "g chk";column-gap:10px;row-gap:4px}
 .sumbar.sb-b .sb-v{grid-area:v;display:flex;flex-direction:column;gap:2px}
 .sumbar.sb-b .sb-lab{font-size:12px;letter-spacing:.06em;text-transform:uppercase}
-.sumbar.sb-b .sb-v b{font-size:24px;line-height:1.15}
+.sumbar.sb-b .sb-v b{font-size:24px;line-height:1.15;overflow-wrap:anywhere}
 .sumbar.sb-b .sb-g{grid-area:g}
 .sumbar.sb-b .sb-chk{grid-area:chk;margin:0;justify-self:end}
 .sumbar.sb-b .sb-go{grid-area:go;margin:0;align-self:start;justify-self:end}
