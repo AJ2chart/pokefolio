@@ -3,6 +3,8 @@
 # prix : « Prix du jour · 9 h 12 » / « Prix d'hier » / « Prix du 27 nov. » / jamais actualisé, sous la valeur (encart de Collection,
 #        héros de Valeur, et en Mode Safe), en FR / EN ; au-delà de 48 h couleur d'alerte et un toucher actualise (hors ligne :
 #        message existant) ; seule une actualisation qui a rapporté au moins un prix compte ; 320 px sans débordement.
+# graph: Valeur avec 0 / 1 / 2 points ou moins de 3 jours → « Le graphique se remplit jour après jour… » sans variation ;
+#        période plus longue que l'historique → « Depuis le 26 nov. : » ; Historique de la fiche avec 0 / 1 / 2 relevés ; Mode Safe.
 import time, datetime
 from commun import Suite, main, entry
 
@@ -11,11 +13,12 @@ TXT = "s=>{const e=document.querySelector(s);return e?e.textContent.replace(/\\s
 # the page never scrolls sideways, and nothing leaves the summary / the hero / the Safe screen (the top-cards strip of
 # Valeur scrolls sideways on purpose, so it is not looked at)
 SIDE = """()=>{const se=document.scrollingElement,vis=e=>{const q=e.getBoundingClientRect();return q.width>0&&q.height>0};
-  return se.scrollWidth>innerWidth+1||[...document.querySelectorAll('.sumbar, .sumbar *, .ev-hero, .ev-hero *, .empty, .empty *')]
+  return se.scrollWidth>innerWidth+1||[...document.querySelectorAll('.sumbar, .sumbar *, .ev-hero, .ev-hero *, .empty, .empty *, .ev-nochart, .ev-perchg')]
     .some(e=>vis(e)&&(e.getBoundingClientRect().right>innerWidth+1||e.getBoundingClientRect().left<-1))}"""
 
 def body(s, only):
     if only in (None, 'prix'): prix(s)
+    if only in (None, 'graph'): graph(s)
 
 def ms(dt): return int(dt.timestamp() * 1000)
 
@@ -125,7 +128,99 @@ def prix(s):
     s.errors(pg, 'prix: cartes à la main')
     ctx.close()
 
+def day(n):   # 'YYYY-MM-DD', n days ago
+    return (datetime.date.today() - datetime.timedelta(days=n)).isoformat()
+
+def graph(s):
+    SHORT = "([y,m,d,l])=>new Date(y,m-1,d,12).toLocaleDateString(l==='fr'?'fr-FR':'en-GB',{day:'numeric',month:'short',...(y!==new Date().getFullYear()?{year:'numeric'}:{})})"
+    coll = [entry(1), entry(2), entry(3)]
+    snap = lambda n, v: {'d': day(n), 'value': v, 'cost': 0, 'count': 3}
+    cases = [   # name, snapshots, period, chart expected, expected change label (None: no change line)
+        ('0 point', [], '30', False, None),
+        ('1 point', [snap(0, 20)], '30', False, None),
+        ('2 points, 1 jour', [snap(1, 18), snap(0, 20)], '30', False, None),
+        ('2 points, 6 jours', [snap(6, 18), snap(0, 20)], '7', True, 'since:6'),
+        ('3 points, 60 jours', [snap(60, 15), snap(5, 18), snap(0, 20)], '7', True, 'over:7'),
+        ('5 jours, 1 an', [snap(i, 20 + i) for i in range(4, -1, -1)], '365', True, 'since:4'),
+        ('5 jours, 30 jours', [snap(i, 20 + i) for i in range(4, -1, -1)], '30', True, 'since:4'),
+        ('5 jours, tout', [snap(i, 20 + i) for i in range(4, -1, -1)], 'all', True, 'over:all'),
+        ('400 jours, 30 jours', [snap(400, 10), snap(200, 15), snap(20, 18), snap(0, 20)], '30', True, 'over:30'),
+    ]
+    for lang in ('fr', 'en'):
+        for name, snaps, per, chart, lab in cases:
+            where = f'graph {lang} {name} (période {per})'
+            ctx, pg = s.page(412, 915, settings={'lang': lang, 'pricesAt': 9e12}, coll=coll, seed={'pf_snapshots': snaps}, hash='evolution')
+            T = lambda k, **p: pg.evaluate('([k,p])=>t(k,p)', [k, p])
+            pg.wait_for_selector('.ev-hero')
+            if per != '30': pg.click(f'[data-per="{per}"]'); pg.wait_for_timeout(200)
+            s.check(pg.evaluate('snapshots.length') == len(snaps), f'{where}: {len(snaps)} point(s) dans l\'historique ({pg.evaluate("snapshots.length")})')
+            has = pg.evaluate("!!document.querySelector('#evo')")
+            s.check(has == chart, f'{where}: graphique {"affiché" if chart else "remplacé par le message"}')
+            if not chart:
+                got = pg.evaluate(TXT, '.ev-nochart')
+                s.check(got == T('evo_empty'), f'{where}: message « {T("evo_empty")} » (lu : {got})')
+                s.check(pg.evaluate("!document.querySelector('.ev-perchg')"), f'{where}: aucune variation affichée')
+            else:
+                got = pg.evaluate(TXT, '.ev-perchg') or ''
+                kind, arg = lab.split(':')
+                if kind == 'since':
+                    d = datetime.date.today() - datetime.timedelta(days=int(arg))
+                    want = T('ev_since', d=pg.evaluate(SHORT, [d.year, d.month, d.day, lang]))
+                else: want = T('ev_over', p=T('pl_' + arg))
+                s.check(got.startswith(want + ' '), f'{where}: variation « {want} … » (lu : {got})')
+            s.errors(pg, where)
+            ctx.close()
+
+        # Mode Safe: Valeur keeps its Safe screen (no chart, no amount)
+        where = f'graph {lang} Mode Safe'
+        ctx, pg = s.page(412, 915, settings={'lang': lang, 'hidePrices': True, 'pricesAt': 9e12}, coll=coll,
+                         seed={'pf_snapshots': [snap(1, 18), snap(0, 20)]}, hash='evolution')
+        pg.wait_for_selector('#safeOff')
+        s.check(pg.evaluate("!document.querySelector('.ev-nochart,#evo')") and
+                not pg.evaluate("/\\d+[,.]\\d\\d\\s?€|€\\s?\\d/.test(document.getElementById('main').textContent)"), f'{where}: écran Safe, ni graphique ni montant')
+        s.errors(pg, where)
+        ctx.close()
+
+        # card sheet, History panel: 0 / 1 reading → message; 2 readings → chart (also in Mode Safe, without amounts)
+        for name, hist, chart, safe in [('0 relevé', [], False, False), ('1 relevé', [{'d': day(2), 'v': 5}], False, False),
+                                        ('2 relevés', [{'d': day(9), 'v': 4}, {'d': day(2), 'v': 5}], True, False),
+                                        ('1 relevé Safe', [{'d': day(2), 'v': 5}], False, True)]:
+            where = f'graph {lang} fiche {name}'
+            ctx, pg = s.page(412, 915, settings={'lang': lang, 'hidePrices': safe, 'pricesAt': 9e12}, coll=[entry(1, hist=hist)])
+            T = lambda k, **p: pg.evaluate('([k,p])=>t(k,p)', [k, p])
+            pg.evaluate("openEntry('u1')")
+            if safe:   # Mode Safe: the whole price block (History included) is replaced by « 🛡 prix masqués »
+                pg.wait_for_selector('.sh-price.safe')
+                s.check(pg.evaluate("!document.querySelector('#shHist,.sh-hist')") and
+                        not pg.evaluate("/\\d+[,.]\\d\\d\\s?€|€\\s?\\d/.test(document.querySelector('.modal').textContent)"), f'{where}: bloc 🛡, ni historique ni montant')
+                s.errors(pg, where); ctx.close(); continue
+            pg.wait_for_selector('#shHist'); pg.click('#shHist')
+            pg.wait_for_selector('.sh-hempty, .sh-hchart', timeout=15000)
+            if chart: s.check(pg.evaluate("!!document.querySelector('.sh-hchart canvas')"), f'{where}: graphique affiché')
+            else:
+                got = pg.evaluate(TXT, '.sh-hempty')
+                s.check(got == T('hist_none'), f'{where}: message « {T("hist_none")} » (lu : {got})')
+            s.errors(pg, where)
+            ctx.close()
+
+        # 320 px, dark / light: the message and the "since" line fit
+        for theme in ('dark', 'light'):
+            for snaps, per in (([], '30'), ([snap(i, 20 + i) for i in range(4, -1, -1)], '365')):
+                where = f'graph {lang} 320 px {theme} {len(snaps)} point(s)'
+                ctx, pg = s.page(320, 640, settings={'lang': lang, 'theme': theme, 'pricesAt': 9e12}, coll=coll, seed={'pf_snapshots': snaps}, hash='evolution')
+                pg.wait_for_selector('.ev-hero')
+                if per != '30': pg.click(f'[data-per="{per}"]'); pg.wait_for_timeout(200)
+                s.check(not pg.evaluate(SIDE), f'{where}: rien ne dépasse')
+                ctx.close()
+
 SABOTAGES = {
+    'graph-3-jours': {'js': [('/864e5<2;', '/864e5<0;')], 'only': 'graph'},
+    'graph-depuis': {'js': [("const since=evoPer!=='all'&&", 'const since=false&&')], 'only': 'graph'},
+    'graph-message': {'js': [("t(young?'evo_empty':'ev_no_period')", "t('ev_no_period')")], 'only': 'graph'},
+    'graph-variation': {'js': [('const pd=!young&&snaps.length>1?', 'const pd=snaps.length>1?')], 'only': 'graph'},
+    'graph-fiche': {'js': [("t(all.length<2?'hist_none':'hist_none_per')", "t('hist_none_per')")], 'only': 'graph'},
+    'graph-deborde': {'css': '.ev-nochart{min-width:420px}', 'only': 'graph'},
+    'graph-dessin': {'js': [("if(m.querySelector('#evo')){const drawEvo", 'if(snaps.length>1){const drawEvo')], 'only': 'graph'},
     'prix-echec-compte': {'js': [('if(keys.length>failed)settings.pricesAt=Date.now();', 'settings.pricesAt=Date.now();')], 'only': 'prix'},
     'prix-sans-48h': {'js': [('old:Date.now()-ts>48*3600e3', 'old:false')], 'only': 'prix'},
     'prix-hier': {'js': [("diff===1?t('pa_yday')", "diff===-9?t('pa_yday')")], 'only': 'prix'},

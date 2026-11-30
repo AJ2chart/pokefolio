@@ -141,6 +141,9 @@ const fmtEur=v=>settings.hidePrices?'':v==null||isNaN(v)?'—':nf(settings.lang,
 const fmtUsd=v=>settings.hidePrices?'':v==null||isNaN(v)?'—':new Intl.NumberFormat(settings.lang==='fr'?'fr-FR':'en-US',{style:'currency',currency:'USD'}).format(v);
 const fmtPct=v=>settings.hidePrices||v==null||!isFinite(v)?'':(v>=0?'+':'')+v.toFixed(1).replace('.',settings.lang==='fr'?',':'.')+' %';
 const fmtDate=d=>d?new Date(d).toLocaleDateString(settings.lang==='fr'?'fr-FR':'en-GB',{day:'numeric',month:'short',year:'numeric'}):'—';
+// short date "24 nov." (year only when it is not this year); a 'YYYY-MM-DD' day is read at noon, local time
+const fmtDay=x=>{const d=typeof x==='string'&&x.length===10?new Date(x+'T12:00'):new Date(x);
+  return d.toLocaleDateString(settings.lang==='fr'?'fr-FR':'en-GB',{day:'numeric',month:'short',...(d.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})})};
 // "Prix du jour · 9 h 12" / "Prix d'hier" / "Prix du 27 nov." : last refresh that brought at least one price (pricesAt;
 // lastRefresh for versions that did not record it). Not an amount: shown in Safe mode too. old = over 48 h or never.
 function pricesAge(){
@@ -151,8 +154,7 @@ function pricesAge(){
   const day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime(),diff=Math.round((day(now)-day(d))/864e5);
   const hm=settings.lang==='fr'?`${d.getHours()} h ${String(d.getMinutes()).padStart(2,'0')}`:
     d.toLocaleTimeString(loc,{hour:'2-digit',minute:'2-digit'});
-  const dd=d.toLocaleDateString(loc,{day:'numeric',month:'short',...(d.getFullYear()!==now.getFullYear()?{year:'numeric'}:{})});
-  return{txt:diff<=0?t('pa_today',{h:hm}):diff===1?t('pa_yday'):t('pa_date',{d:dd}),old:Date.now()-ts>48*3600e3};
+  return{txt:diff<=0?t('pa_today',{h:hm}):diff===1?t('pa_yday'):t('pa_date',{d:fmtDay(ts)}),old:Date.now()-ts>48*3600e3};
 }
 // old prices: a touch refreshes them (a span with a button role inside the Collection summary, which is a link)
 function pricesAgeTag(inLink){
@@ -2535,8 +2537,13 @@ function viewEvo(m){
   // chart period
   const days={'7':7,'30':30,'365':365,all:1e5}[evoPer];
   const from=new Date(Date.now()-days*864e5).toISOString().slice(0,10);
-  const snaps=(gvActive()?snapshots.map(s=>({...s,value:s.g?.[settings.gameView]??null})):snapshots).filter(s=>s.d>=from&&s.value!=null);
-  const pd=snaps.length>1?snaps[snaps.length-1].value-snaps[0].value:null,pp=pd!=null&&snaps[0].value?pd/snaps[0].value*100:null;
+  const series=(gvActive()?snapshots.map(s=>({...s,value:s.g?.[settings.gameView]??null})):snapshots).filter(s=>s.value!=null);
+  const snaps=series.filter(s=>s.d>=from);
+  // fewer than 2 points, or fewer than 3 days covered: no chart yet, the history fills up day after day
+  const young=series.length<2||(Date.parse(series[series.length-1].d)-Date.parse(series[0].d))/864e5<2;
+  // the period goes back further than the history: the change is shown "since <first day>", not "over 1 year"
+  const since=evoPer!=='all'&&series.length&&series[0].d>from?series[0].d:null;
+  const pd=!young&&snaps.length>1?snaps[snaps.length-1].value-snaps[0].value:null,pp=pd!=null&&snaps[0].value?pd/snaps[0].value*100:null;
   // top cards
   const top=[...owned].filter(e=>entryValue(e)!=null).sort((a,b)=>entryValue(b)*b.qty-entryValue(a)*a.qty).slice(0,10);
   // movements
@@ -2563,9 +2570,9 @@ function viewEvo(m){
     <div class="ev-cost">${tt.withCost?`${t('stat_cost')} ${fmtEur(tt.cost)} · `:''}${t('n_cards',{n:tt.count})}</div>
     ${(()=>{const sp=priceSuspects(owned),n=sp.filter(e=>!priceCheck(e).alt).length,a=sp.length-n;return sp.length?`<button class="ev-chk" id="evChk">⚠ ${n?t('chk_val',{n}):''}${n&&a?' · ':''}${a?t('chk_val_alt',{n:a}):''} <span>${t('see_all')} ›</span></button>`:''})()}
   </div>
-  ${snaps.length>1?`<div class="ev-chart"><canvas id="evo"></canvas></div>`:`<div class="ev-nochart">${t(snapshots.length>1?'ev_no_period':'evo_empty')}</div>`}
+  ${!young&&snaps.length>1?`<div class="ev-chart"><canvas id="evo"></canvas></div>`:`<div class="ev-nochart">${t(young?'evo_empty':'ev_no_period')}</div>`}
   ${seg('per',evoPer,[['7',t('p_7')],['30',t('p_30')],['365',t('p_365')],['all',t('p_all')]])}
-  ${pd!=null?`<div class="ev-perchg">${t('ev_over',{p:t('pl_'+evoPer)})} <b class="${pd>=0?'pos':'neg'}">${pd>=0?'+':''}${fmtEur(pd)} (${fmtPct(pp)})</b></div>`:''}
+  ${pd!=null?`<div class="ev-perchg">${since?t('ev_since',{d:fmtDay(since)}):t('ev_over',{p:t('pl_'+evoPer)})} <b class="${pd>=0?'pos':'neg'}">${pd>=0?'+':''}${fmtEur(pd)} (${fmtPct(pp)})</b></div>`:''}
 
   <div class="ev-sec"><h2>${t('ev_best')}</h2><a href="#collection" id="evAll">${t('see_all')} ›</a></div>
   <div class="ev-car">${top.map((e,i)=>`<button class="ev-cc" data-open="${e.uid}"><span class="ev-im">${imgTag(e.image,e.setId,e.localId,e.name,'low','',e.lang)}<span class="ev-rk">${i+1}</span></span><span class="ev-n">${esc(e.name)}${e.qty>1?` <span class="muted">×${e.qty}</span>`:''}</span><span class="ev-v">${fmtEur(entryValue(e)*e.qty)}</span></button>`).join('')}</div>
@@ -2599,7 +2606,7 @@ function viewEvo(m){
   m.querySelectorAll('[data-mov]').forEach(b=>b.onclick=()=>{evoMov=b.dataset.mov;evoMore=false;render()});
   m.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>{evoRep=b.dataset.rep;render()});
   const mo=m.querySelector('#evMore');if(mo)mo.onclick=()=>{evoMore=!evoMore;render()};
-  if(snaps.length>1){const drawEvo=()=>{
+  if(m.querySelector('#evo')){const drawEvo=()=>{   // the chart is there only with enough history (see young)
     const cv=m.querySelector('#evo'),ctx=cv.getContext('2d'),up=pd>=0,col=up?getCss('--ok'):getCss('--ko');
     const grad=ctx.createLinearGradient(0,0,0,cv.parentElement.clientHeight||170);grad.addColorStop(0,up?'rgba(62,207,142,.32)':'rgba(255,93,93,.28)');grad.addColorStop(1,'rgba(0,0,0,0)');
     const mc=getCss('--muted'),gc=getCss('--line');
