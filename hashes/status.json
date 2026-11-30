@@ -1,5 +1,5 @@
 {
- "started": "2026-11-30T05:40:02.804Z",
+ "started": "2026-11-30T13:31:59.256Z",
  "sets": {
   "pk-fr": {
    "cards": 22342,
@@ -8,11 +8,11 @@
    "added": 0,
    "errors": 16,
    "sampleErrors": [
-    "base3-1: HTTP 404",
-    "ecard1-16: HTTP 404",
-    "swsh11-188: HTTP 404",
+    "sv08-102: HTTP 404",
+    "base3-32: HTTP 404",
     "base5-63: HTTP 404",
-    "sm5-147: HTTP 404"
+    "bw2-93: HTTP 404",
+    "sv02-108: HTTP 404"
    ],
    "after": 18470,
    "remaining": 0,
@@ -25,11 +25,11 @@
    "added": 0,
    "errors": 11,
    "sampleErrors": [
-    "30th-B: HTTP 404",
-    "g1-19: HTTP 404",
     "A1-175: HTTP 404",
     "xy10-79: HTTP 404",
-    "swsh6-181: HTTP 404"
+    "30th-R: HTTP 404",
+    "sm3-165: HTTP 404",
+    "g1-19: HTTP 404"
    ],
    "after": 22120,
    "remaining": 0,
@@ -43,8 +43,8 @@
    "errors": 4,
    "sampleErrors": [
     "SV1a-043: HTTP 404",
-    "S12a-055: HTTP 404",
     "S9a-062: HTTP 404",
+    "S12a-055: HTTP 404",
     "SV1V-072: HTTP 404"
    ],
    "after": 3878,
