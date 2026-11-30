@@ -60,9 +60,12 @@ def run(cur_patches=()):
     cur_v, next_v = '2099.06.30-500', '2099.12.31-999'
     cur = make_copy(CUR, version=cur_v, patches=cur_patches); nxt = make_copy(cur, version=next_v)
     cur_noreload = make_copy(cur, patches=[('app.js', '  location.reload();\n}', '  window.__reloaded=1;\n}')])
-    # a worker of the old model: keeps only scripts (no <link rel="stylesheet">, no .css), under the old cache name
+    # a worker of the old model: keeps only scripts (no <link rel="stylesheet">, no .css), under the previous cache name
+    # (read from sw.js: the cache number goes up with releases, the test must not break each time)
+    cache_n = int(re.search(r"const CACHE = 'gleamvault-v(\d+)';", open(f'{CUR}/sw.js', encoding='utf-8').read()).group(1))
     cur_oldsw = make_copy(CUR, version=cur_v, patches=[p for p in cur_patches if p[0] == 'app.js'] + [('sw.js', '<(?:script src|link rel="stylesheet" href)="([^":]+)"', '<script src="([^":]+)"'),
-                                        ('sw.js', '\\.(js|css)$', '\\.js$'), ('sw.js', "const CACHE = 'gleamvault-v12';", "const CACHE = 'gleamvault-v11';")])
+                                        ('sw.js', '\\.(js|css)$', '\\.js$'),
+                                        ('sw.js', f"const CACHE = 'gleamvault-v{cache_n}';", f"const CACHE = 'gleamvault-v{cache_n - 1}';")])
     V = {'cur': ver(cur), 'next': next_v}
     srv = Server()
     with sync_playwright() as pw:

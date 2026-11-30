@@ -10,6 +10,9 @@
 # scan : aide en images après un scan raté (4 pictogrammes SVG intégrés, ✓ / ✗, « Reprendre une photo » inchangé) pour les
 #        3 jeux × 320 / 412 / 1366 × sombre / clair × FR / EN ; aide affichée une seule fois au premier scan (drapeau pf_scanhelp,
 #        retrouvé depuis IndexedDB), puis l'appareil photo du bon jeu s'ouvre.
+# extreme: données extrêmes sur les zones nouvelles (5 000 cartes, montants énormes, noms très longs, 5 000 jours d'historique,
+#        1 seule carte) en 320 / 412 / 1366 × sombre / clair × FR / EN × Mode Safe : ni débordement (blocs et textes), ni texte
+#        cassé (clé brute, undefined, NaN, « 1 cartes »), ni erreur de script.
 import time, datetime
 from commun import Suite, main, entry
 
@@ -26,6 +29,7 @@ def body(s, only):
     if only in (None, 'graph'): graph(s)
     if only in (None, 'info'): info(s)
     if only in (None, 'scan'): scan(s)
+    if only in (None, 'extreme'): extreme(s)
 
 def ms(dt): return int(dt.timestamp() * 1000)
 
@@ -340,7 +344,46 @@ def scan(s):
     s.errors(pg, 'scan: IndexedDB')
     ctx.close()
 
+def extreme(s):
+    # broken texts: a raw key (pa_today…), undefined / NaN / null, a wrong plural, an unreplaced {placeholder}
+    BROKEN = r"""sel=>{const tx=[...document.querySelectorAll(sel)].map(e=>e.innerText).join(' \n ');const keys=Object.keys(I18N.fr);
+      const raw=keys.filter(k=>/_/.test(k)&&new RegExp('(^|\\s)'+k+'(\\s|$)').test(tx));
+      const bad=(tx.match(/\bundefined\b|\bNaN\b|\bnull\b|\{\w+\}|(^|\D)1 (cartes|cards|relevés|readings)\b/g)||[]);return raw.concat(bad)}"""
+    # overflow, blocks and texts (a text cut silently by a container that hides its overflow, without an ellipsis, counts too)
+    OVER = r"""sel=>{const out=[];for(const e of document.querySelectorAll(sel)){const q=e.getBoundingClientRect();if(!q.width||!q.height)continue;
+      if(q.right>innerWidth+1||q.left<-1)out.push('sort: '+e.className);
+      const cs=getComputedStyle(e);if(e.scrollWidth>e.clientWidth+1&&cs.overflowX!=='visible'&&cs.textOverflow!=='ellipsis'&&e.clientWidth>0&&!e.matches('.ev-seg,.ev-seg *'))
+        out.push('coupé: '+e.className+' «'+e.textContent.trim().slice(0,30)+'»')}
+      if(document.scrollingElement.scrollWidth>innerWidth+1)out.push('la page défile de côté');return out}"""
+    ZONES = '.sumbar, .sumbar *, .ev-hero, .ev-hero *, .ev-nochart, .ev-perchg, .empty, .empty *, .modal, .modal *'
+    long = 'Pikachu-VMAX-Arc-en-ciel-Secrète-Édition-Illustrateur-Spéciale-Très-Longue ' * 2
+    big = [entry(i, qty=999, buy=99999.99, price={'value': 99999.99, 'updated': '2026-11-25'}, name=long) for i in range(1, 5001)]
+    one = [entry(1, qty=1, buy=1.5)]
+    hist = [{'d': day(i), 'value': 1e8 + i * 1000.5, 'cost': 1e8, 'count': 4995000} for i in range(4999, -1, -1)]
+    sets = [('5000 cartes', big, hist), ('1 carte', one, [])]
+    for name, coll, snaps in sets:
+        for vw, vh in ((320, 640), (412, 915), (1366, 800)):
+            for theme in ('dark', 'light'):
+                for lang in ('fr', 'en'):
+                    for safe in (False, True):
+                        where = f'extreme {name} {vw} {theme} {lang}{" Safe" if safe else ""}'
+                        ctx, pg = s.page(vw, vh, settings={'lang': lang, 'theme': theme, 'hidePrices': safe, 'pricesAt': 0, 'lastRefresh': 0},
+                                         coll=coll, seed={'pf_snapshots': snaps}, init=OFFLINE, hash='collection')
+                        for screen in ('collection', 'evolution'):
+                            if screen == 'evolution':
+                                pg.evaluate("location.hash='#evolution'"); pg.wait_for_timeout(400)
+                                if not safe and pg.locator('[data-evinfo="val"]').count():
+                                    pg.click('[data-per="365"]'); pg.wait_for_timeout(200); pg.click('[data-evinfo="val"]')
+                            o = pg.evaluate(OVER, ZONES); b = pg.evaluate(BROKEN, '#main')
+                            s.check(not o, f'{where} | {screen}: aucun débordement' + ('' if not o else ' — ' + ' | '.join(o)))
+                            s.check(not b, f'{where} | {screen}: aucun texte cassé' + ('' if not b else ' — ' + ' | '.join(b)))
+                        s.errors(pg, where)
+                        ctx.close()
+
 SABOTAGES = {
+    'extreme-cle': {'js': [("t('pa_never')", "'pa_never'")], 'only': 'extreme'},
+    'extreme-nan': {'js': [("t('ev_since',{d:fmtDay(since)})", "t('ev_since',{d:NaN})")], 'only': 'extreme'},
+    'extreme-coupe': {'css': '.p-age{max-width:40px;overflow:hidden;white-space:nowrap}', 'only': 'extreme'},
     'scan-sans-images': {'js': [('<p>${t(tipsKey)}</p>${scanTipsHtml()}', '<p>${t(tipsKey)}</p>')], 'only': 'scan'},
     'scan-badge': {'js': [("${ok?'✓':'✗'}", "${'✓'}")], 'only': 'scan'},
     'scan-premier': {'js': [("if(+LS.get('pf_scanhelp',0))return;", 'return;')], 'only': 'scan'},

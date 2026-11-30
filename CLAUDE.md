@@ -48,7 +48,7 @@ Décisions : `docs/decisions.md` (à lire avant un chantier). Notes détaillées
   - `python3 tests/pentest_t.py` : test d'intrusion (sauvegarde / stockage / adresses / wishlist partagée piégés, liens dangereux, stockage plein, export tableur, fichiers démesurés).
   - `python3 tests/coll_t.py` : collection dans IndexedDB (migration, grosse collection, copies concurrentes, arrière-plan, IndexedDB absent / en panne / muet / lent, drapeaux « déjà vu »).
   - `python3 tests/scanfail_t.py` : scan avec un faux lecteur de texte (photo ratée et réussie, 3 jeux × 3 tailles).
-  - `python3 tests/gains_t.py` : gains rapides du 30 nov. (`--only prix` : date des prix ; `graph` : graphique pas encore rempli ; `info` : pastilles « i » de Valeur ; `scan` : aide du scan en images, une fois au premier scan).
+  - `python3 tests/gains_t.py` : gains rapides du 30 nov. (`--only prix` : date des prix ; `graph` : graphique pas encore rempli ; `info` : pastilles « i » de Valeur ; `scan` : aide du scan en images, une fois au premier scan ; `extreme` : données extrêmes sur ces zones, débordements et textes cassés).
   - `python3 tests/auth_t.py` : fenêtres de compte avec un faux serveur Supabase (réussite, erreur, coupure, pas de réponse ; mise en page).
 - Fichiers et versions (depuis le rangement du 29 nov.) :
   - `python3 tests/rendu_t.py --ref <dossier>` : rien n'a changé à l'écran entre une version de référence (ex. `git worktree add /tmp/ref <commit>`) et l'actuelle (HTML, mise en page, pixels ; 8 combinaisons × 17 écrans). Indispensable pour tout rangement de code.

@@ -5,7 +5,7 @@
 // The app's code and styles are in versioned files (app.js, boot.js, i18n.js, icons.js, styles.css ?v=…, named in the page by
 // <script src> and <link rel="stylesheet">): a cached page is only replaced once the files it names are cached, so an offline
 // launch never finds a page without its code or its styles.
-const CACHE = 'gleamvault-v12';
+const CACHE = 'gleamvault-v13';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const LIBS = /^https:\/\/(cdn\.jsdelivr\.net\/npm\/(@supabase\/supabase-js@2[\d.]*\/|tesseract\.js@5[\d.]*\/dist\/tesseract\.min\.js)|cdnjs\.cloudflare\.com\/ajax\/libs\/Chart\.js\/|fonts\.googleapis\.com\/css2|fonts\.gstatic\.com\/)/;
 

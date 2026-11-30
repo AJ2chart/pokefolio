@@ -5,8 +5,9 @@ Suivi de collection de cartes à collectionner (Pokémon, Magic: The Gathering, 
 **App :** https://aj2chart.github.io/pokefolio/
 
 - Bases de cartes françaises et anglaises séparées (API [TCGdex](https://tcgdex.dev)), extensions récentes incluses
-- Prix Cardmarket et TCGplayer mis à jour chaque jour, fourchette de prix, liens vers les ventes réussies eBay
-- Scan d'une carte par photo (lecture du nom et du numéro dans le navigateur, gratuite)
+- Prix Cardmarket et TCGplayer mis à jour chaque jour, fourchette de prix, liens vers les ventes réussies eBay ; date des prix sous la valeur (« Prix du jour · 9 h 12 », en orange au-delà de 48 h : un toucher actualise)
+- Valeur : graphique jour après jour (message tant qu'il a moins de 3 jours, « depuis le … » quand la période dépasse l'historique), pastilles « i » qui expliquent le calcul de la valeur et du coût d'achat
+- Scan d'une carte par photo (lecture du nom et du numéro dans le navigateur, gratuite) ; conseils en images après un scan raté et une fois avant le premier scan
 - Cartes gradées (PSA, CGC, BGS, CCC, PCA, Collect Aura), alertes de prix, wishlist, historique
 - Partage de la wishlist : image à envoyer ou lien vers une page publique en lecture seule
 - Scan : lecture du numéro et reconnaissance par l'image (empreintes calculées chaque nuit par GitHub Actions, `tools/`, `hashes/`)
@@ -22,7 +23,7 @@ Suivi de collection de cartes à collectionner (Pokémon, Magic: The Gathering, 
 - `supabase/delete_account.sql` : suppression de son compte depuis l'app
 - `supabase/push.sql` : notifications de prix (appareils abonnés) et historique des prix
 - `supabase/functions/notify-prices/` : fonction serveur des notifications ; éditer `src/`, puis `node tools/build-push.mjs` génère `index.ts`
-- `tests/` : tests automatiques (Chrome sans écran, sans internet : les sources sont simulées). `bash tests/tout.sh` = toutes les suites d'un coup ; `python3 tests/controle_beton.py` = Contrôle béton complet (5 onglets, fiches et panneaux × petit téléphone / téléphone / PC × sombre / clair × FR / EN × Mode Safe, données extrêmes, appareil ralenti ×6) ; `--selftest` vérifie que chaque détecteur attrape un vrai bug réintroduit ; `node tests/push_t.mjs` = notifications de prix (serveur) ; `python3 tests/v150_t.py [--slow]` = non-régression v-150 ; suites ciblées `a11y_t`, `pentest_t`, `coll_t`, `scanfail_t`, `auth_t`, `i18n_t`, `css_t`, `sw_t`, `version_t`, et `rendu_t --ref <dossier>` (rien n'a changé à l'écran par rapport à une version de référence)
+- `tests/` : tests automatiques (Chrome sans écran, sans internet : les sources sont simulées). `bash tests/tout.sh` = toutes les suites d'un coup ; `python3 tests/controle_beton.py` = Contrôle béton complet (5 onglets, fiches et panneaux × petit téléphone / téléphone / PC × sombre / clair × FR / EN × Mode Safe, données extrêmes, appareil ralenti ×6) ; `--selftest` vérifie que chaque détecteur attrape un vrai bug réintroduit ; `node tests/push_t.mjs` = notifications de prix (serveur) ; `python3 tests/v150_t.py [--slow]` = non-régression v-150 ; suites ciblées `a11y_t`, `pentest_t`, `coll_t`, `scanfail_t`, `auth_t`, `gains_t` (date des prix, graphique, pastilles « i », aide du scan, données extrêmes), `i18n_t`, `css_t`, `sw_t`, `version_t`, et `rendu_t --ref <dossier>` (rien n'a changé à l'écran par rapport à une version de référence)
 - `tools/` : nouvelle version partout (`bump.mjs`), empreintes des cartes pour le scan (`hash-cards.mjs`, `phash.mjs`) et des bibliothèques (`sri.mjs`) ; `.github/workflows/` : tâches automatiques (empreintes, maintien de Supabase éveillé)
 
 Les images et noms des cartes sont © The Pokémon Company / Nintendo / Creatures / GAME FREAK. Projet de fan non officiel, non affilié.
