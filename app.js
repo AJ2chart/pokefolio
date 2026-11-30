@@ -236,7 +236,7 @@ const collReady=Promise.race([loadCollStore().finally(()=>{collSettled=true}),ne
   logErr('IndexedDB did not answer within '+COLL_WAIT/1000+' s'+(collStuck?' (no local copy: read-only)':' (local copy used)'),'collReady')}r()},COLL_WAIT))]);
 // « already seen » flags (tour, news): also kept in IndexedDB, because a reload soon after showing them could read an older
 // localStorage (the browser writes it to disk later) and show them twice. The highest value wins.
-const SEEN_FLAGS=['pf_tour','pf_news'];
+const SEEN_FLAGS=['pf_tour','pf_news','pf_scanhelp'];
 const flagSet=(k,v)=>{LS.set(k,v);idb.set('flag_'+k,v)};
 const flagsReady=collIdb?Promise.race([Promise.all(SEEN_FLAGS.map(async k=>{const v=await idb.get('flag_'+k);if(v!=null&&(+LS.get(k,0)||0)<+v)LS.set(k,v)})).catch(()=>{}),new Promise(r=>setTimeout(r,2500))]):Promise.resolve();
 
@@ -1491,6 +1491,7 @@ function viewAddMagic(m){
   searchEase(mq,()=>{clearTimeout(timer);go()});
   mq.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();clearTimeout(timer);go();mq.blur()}};
   m.querySelector('#mScan').onchange=ev=>{const f=ev.target.files[0];ev.target.value='';if(f)scanMagic(f,lang,q=>{mq.value=q;S.set='';mset.value='';go()})};
+  scanFirstHelp(m.querySelector('#mScan'),'scan_mg_tips');
   mset.onchange=()=>{S.set=mset.value;go()};
   m.querySelector('#msort').onchange=e=>{S.sort=e.target.value;go()};
   m.querySelector('#mrar').onchange=e=>{S.rar=e.target.value;go()};
@@ -1612,6 +1613,7 @@ function viewAddOp(m){
   searchEase(oq,()=>{clearTimeout(timer);go()});
   oq.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();clearTimeout(timer);go();oq.blur()}};
   m.querySelector('#oScan').onchange=ev=>{const f=ev.target.files[0];ev.target.value='';if(f)scanOp(f,lang,q=>{oq.value=q;S.set='';oset.value='';go()})};
+  scanFirstHelp(m.querySelector('#oScan'),'scan_op_tips');
   oset.onchange=()=>{S.set=oset.value;go()};
   m.querySelector('#osort').onchange=e=>{S.sort=e.target.value;go()};
   m.querySelector('#orar').onchange=e=>{S.rar=e.target.value;go()};
@@ -1709,6 +1711,7 @@ function viewAdd(m){
     m.querySelector('#ssort').onchange=e=>{settings.searchSort=e.target.value;saveSettings();search.page=1;go()};
     m.querySelector('#secretOnly').onclick=e=>{settings.secretOnly=!settings.secretOnly;saveSettings();e.currentTarget.classList.toggle('on',settings.secretOnly);e.currentTarget.setAttribute('aria-pressed',settings.secretOnly);search.page=1;go()};
     m.querySelector('#scanInput').onchange=ev=>{const f=ev.target.files[0];ev.target.value='';if(f)scanCard(f,data,lang,q=>{sq.value=q;sset.value='';search.page=1;go()})};
+    scanFirstHelp(m.querySelector('#scanInput'),'scan_tips');
     go();
   }).catch(()=>{info.textContent=t('err_net')});
 }
@@ -1815,8 +1818,25 @@ function showRec(box,rec,info,onPick){
   return true;
 }
 // failed scan: no raw text from the reader (often meaningless with a poor photo), but the tips and a new photo in one touch
+// the 4 photo tips in pictures: ✓ good light, ✓ flat and filling the frame, ✓ plain background, ✗ shiny sleeve
+function scanTipsHtml(){
+  return `<ul class="stips">${[['light',1],['flat',1],['bg',1],['sleeve',0]].map(([k,ok])=>`<li class="stip">${SCAN_TIPS[k]}${''
+    }<span class="stip-b ${ok?'ok':'ko'}" aria-hidden="true">${ok?'✓':'✗'}</span><span class="stip-t">${t('scan_h_'+k)}</span></li>`).join('')}</ul>`;
+}
+// first scan ever: the tips are shown once before the camera opens (« déjà vu » flag pf_scanhelp, set as soon as they are shown)
+function scanFirstHelp(input,tipsKey){
+  if(!input)return;
+  input.addEventListener('click',ev=>{
+    if(+LS.get('pf_scanhelp',0))return;
+    ev.preventDefault();flagSet('pf_scanhelp',1);
+    const m=openModal(`<div class="mpad"><h2 class="stip-h">📷 ${t('scan_h_title')}</h2><p class="small">${t(tipsKey)}</p>${scanTipsHtml()}
+      <button class="btn primary" type="button" data-scango>📷 ${t('scan_h_go')}</button></div>`,'sm');
+    m.querySelector('[data-scango]').onclick=()=>{closeModal();input.click()};
+  });
+}
 function scanHelp(outEl,tipsKey,inputId){
-  outEl.insertAdjacentHTML('beforeend',`${tipsKey?`<p>${t(tipsKey)}</p>`:''}<button class="btn primary" type="button" data-rescan>📷 ${t('scan_again')}</button>`);
+  outEl.insertAdjacentHTML('beforeend',`${tipsKey?`<p>${t(tipsKey)}</p>${scanTipsHtml()}`:''}${''
+    }<button class="btn primary" type="button" data-rescan>📷 ${t('scan_again')}</button>`);
   outEl.querySelector('[data-rescan]').onclick=()=>{closeModal();document.getElementById(inputId)?.click()};
 }
 async function scanCard(file,data,lang,apply){

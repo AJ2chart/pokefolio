@@ -71,3 +71,16 @@ const SHARE_LOGO='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" 
     '<g stroke="#F5A524" stroke-width="7" stroke-linecap="round"><line x1="0" y1="0" x2="0" y2="-22"/><line x1="0" y1="0" x2="19" y2="11"/>'+
     '<line x1="0" y1="0" x2="-19" y2="11"/></g><circle r="8" fill="#F5A524"/><g fill="#14213D"><circle cx="0" cy="-44" r="3.5"/>'+
     '<circle cx="44" cy="0" r="3.5"/><circle cx="0" cy="44" r="3.5"/><circle cx="-44" cy="0" r="3.5"/></g></g></g></svg>';
+// photo tips of the scan (screen after a failed scan, and once before the first scan): 4 small scenes, colours in styles.css (.stip)
+const SCAN_CARD='<rect class="k" x="23" y="9" width="18" height="26" rx="2.5"/><rect class="a" x="25.5" y="12" width="13" height="9" rx="1"/>'+
+    '<path class="l" d="M26 25h12M26 28.5h9M26 32h6"/>';
+const SCAN_TIPS={
+  light:'<svg viewBox="0 0 64 44" aria-hidden="true"><circle class="s" cx="11" cy="10" r="4.5"/>'+
+    '<path class="r" d="M11 2v2.5M11 15.5V18M3 10h2.5M16.5 10H19M5.3 4.3l1.8 1.8M14.9 13.9l1.8 1.8M16.7 4.3l-1.8 1.8M7.1 13.9l-1.8 1.8"/>'+SCAN_CARD+'</svg>',
+  flat:'<svg viewBox="0 0 64 44" aria-hidden="true"><path class="f" d="M17 9V4h5M42 4h5v5M47 35v5h-5M22 40h-5v-5"/>'+
+    '<rect class="k" x="19" y="6" width="26" height="32" rx="3"/><rect class="a" x="22" y="9.5" width="20" height="12" rx="1"/>'+
+    '<path class="l" d="M23 26h18M23 30h13M23 34h8"/></svg>',
+  bg:'<svg viewBox="0 0 64 44" aria-hidden="true"><rect class="b" x="9" y="3" width="46" height="38" rx="4"/>'+SCAN_CARD+'</svg>',
+  sleeve:'<svg viewBox="0 0 64 44" aria-hidden="true"><rect class="v" x="20.5" y="6.5" width="23" height="31" rx="3.5"/>'+SCAN_CARD+
+    '<path class="g" d="M27 9h6L24 35v-8zM36 9h3L27 35h-3z"/></svg>'
+};

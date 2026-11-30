@@ -7,6 +7,9 @@
 #        période plus longue que l'historique → « Depuis le 26 nov. : » ; Historique de la fiche avec 0 / 1 / 2 relevés ; Mode Safe.
 # info : pastilles « i » de Valeur (valeur estimée, coût d'achat) : ouverture / fermeture, une seule ouverte, nom du bouton,
 #        zone de toucher ≥ 24 px, explication de 3 lignes max sans montant, 320 / 412 / 1366 × sombre / clair × FR / EN.
+# scan : aide en images après un scan raté (4 pictogrammes SVG intégrés, ✓ / ✗, « Reprendre une photo » inchangé) pour les
+#        3 jeux × 320 / 412 / 1366 × sombre / clair × FR / EN ; aide affichée une seule fois au premier scan (drapeau pf_scanhelp,
+#        retrouvé depuis IndexedDB), puis l'appareil photo du bon jeu s'ouvre.
 import time, datetime
 from commun import Suite, main, entry
 
@@ -22,6 +25,7 @@ def body(s, only):
     if only in (None, 'prix'): prix(s)
     if only in (None, 'graph'): graph(s)
     if only in (None, 'info'): info(s)
+    if only in (None, 'scan'): scan(s)
 
 def ms(dt): return int(dt.timestamp() * 1000)
 
@@ -263,7 +267,88 @@ def info(s):
     s.errors(pg, 'info: sans prix d\'achat')
     ctx.close()
 
+def scan(s):
+    from scanfail_t import OCR, PHOTO, GAMES, done
+    PUT_IDB = r"""async ([key,val])=>{const db=await new Promise((res,rej)=>{const r=indexedDB.open('pokefolio',1);
+      r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+      await new Promise(res=>{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').put(val,key);tx.oncomplete=res});db.close()}"""
+    TIPS = """()=>{const md=document.querySelector('.modal');if(!md)return null;const L=[...md.querySelectorAll('.stip')];
+      const out=e=>{const q=e.getBoundingClientRect(),m=md.getBoundingClientRect();return q.right>Math.min(innerWidth,m.right)+1||q.left<Math.max(0,m.left)-1};
+      return {n:L.length,svg:L.filter(e=>e.querySelector('svg path, svg rect')).length,ext:md.querySelectorAll('.stips img, .stips image, .stips [href]').length,
+        ok:L.filter(e=>e.querySelector('.stip-b.ok')?.textContent==='✓').length,ko:L.filter(e=>e.querySelector('.stip-b.ko')?.textContent==='✗').length,
+        txt:L.map(e=>e.querySelector('.stip-t')?.textContent.trim()),
+        side:document.scrollingElement.scrollWidth>innerWidth+1||md.scrollWidth>md.clientWidth+1||L.some(out)||
+          [...md.querySelectorAll('.stip-t')].some(e=>e.scrollWidth>e.clientWidth+1)}}"""
+    want_txt = lambda pg: [pg.evaluate('k=>t(k)', 'scan_h_' + k) for k in ('light', 'flat', 'bg', 'sleeve')]
+    def label(inp): return f'label:has({inp})'
+
+    # after a failed scan: tips in pictures, for the 3 games in every combination
+    for vw, vh in ((320, 640), (412, 915), (1366, 800)):
+        for theme in ('dark', 'light'):
+            for lang in ('fr', 'en'):
+                for game, inp, _search, tips in GAMES:
+                    where = f'scan {vw} {theme} {lang} | {game} raté'
+                    ctx, pg = s.page(vw, vh, settings={'game': game, 'lang': lang, 'theme': theme}, coll=[], hash='add', init=OCR,
+                                     seed={'pf_scanhelp': 1})
+                    try: pg.wait_for_selector(inp, state='attached', timeout=15000)
+                    except Exception: s.check(False, f'{where}: le bouton photo existe'); ctx.close(); continue
+                    pg.set_input_files(inp, PHOTO); pg.wait_for_selector('#scanStatus'); done(pg)
+                    r = pg.evaluate(TIPS)
+                    s.check(r and r['n'] == 4 and r['svg'] == 4, f'{where}: 4 pictogrammes dessinés ({r and r["n"]})')
+                    if not r or r['n'] != 4: s.errors(pg, where); ctx.close(); continue
+                    s.check(r['ok'] == 3 and r['ko'] == 1, f'{where}: 3 ✓ et 1 ✗ ({r["ok"]}/{r["ko"]})')
+                    s.check(r['ext'] == 0, f'{where}: SVG intégrés, aucune image externe')
+                    s.check(r['txt'] == want_txt(pg), f'{where}: légendes {r["txt"]}')
+                    s.check(pg.evaluate('k=>t(k)', tips) in pg.evaluate("document.querySelector('.modal').innerText"), f'{where}: conseil écrit du jeu gardé')
+                    s.check(not r['side'], f'{where}: rien ne dépasse')
+                    b = pg.locator('[data-rescan]')
+                    if s.check(b.count() == 1 and pg.evaluate("t('scan_again')") in b.inner_text(), f'{where}: « Reprendre une photo » inchangé'):
+                        b.click(); pg.wait_for_timeout(300)
+                        s.check(pg.evaluate('window.__camera||""') == inp[1:], f'{where}: il rouvre l\'appareil photo de ce jeu')
+                    s.errors(pg, where)
+                    ctx.close()
+
+    # first scan: the tips once, before the camera
+    for vw, vh, theme, lang in ((412, 915, 'dark', 'fr'), (320, 640, 'light', 'en'), (1366, 800, 'dark', 'en')):
+        for game, inp, _search, tips in GAMES:
+            where = f'scan {vw} {theme} {lang} | {game} 1er scan'
+            ctx, pg = s.page(vw, vh, settings={'game': game, 'lang': lang, 'theme': theme}, coll=[], hash='add', init=OCR)
+            chooser = []; pg.on('filechooser', lambda fc: chooser.append(1))
+            pg.wait_for_selector(inp, state='attached', timeout=15000)
+            pg.click(label(inp)); pg.wait_for_timeout(300)
+            r = pg.evaluate(TIPS)
+            s.check(r is not None and r['n'] == 4, f'{where}: l\'aide en images s\'affiche avant l\'appareil photo')
+            if r is None: s.errors(pg, where); ctx.close(); continue
+            s.check(not chooser and not pg.evaluate('window.__camera||""'), f'{where}: l\'appareil photo attend')
+            s.check(pg.evaluate('k=>t(k)', tips) in pg.evaluate("document.querySelector('.modal').innerText"), f'{where}: conseil écrit du jeu')
+            s.check(not r['side'], f'{where}: rien ne dépasse')
+            s.check(pg.evaluate("localStorage.getItem('pf_scanhelp')") == '1' and pg.evaluate("async()=>await idb.get('flag_pf_scanhelp')") == 1,
+                    f'{where}: drapeau « déjà vu » noté (localStorage et IndexedDB)')
+            pg.click('[data-scango]'); pg.wait_for_timeout(300)
+            s.check(pg.evaluate('window.__camera||""') == inp[1:] and not pg.locator('.modal').count(), f'{where}: « Prendre la photo » ouvre l\'appareil photo')
+            pg.click(label(inp)); pg.wait_for_timeout(400)
+            s.check(not pg.locator('.stips').count() and bool(chooser), f'{where}: 2ᵉ scan, plus d\'aide, l\'appareil photo s\'ouvre directement')
+            s.errors(pg, where)
+            ctx.close()
+
+    # the flag was written in IndexedDB only (localStorage cleared by the phone): the tips are not shown again
+    ctx, pg = s.page(412, 915, settings={'game': 'pk'}, coll=[], hash='add', init=OCR, before=lambda p: p.evaluate(PUT_IDB, ['flag_pf_scanhelp', 1]))
+    chooser = []; pg.on('filechooser', lambda fc: chooser.append(1))
+    pg.wait_for_selector('#scanInput', state='attached'); pg.wait_for_timeout(500)
+    pg.click(label('#scanInput')); pg.wait_for_timeout(400)
+    s.check(not pg.locator('.stips').count() and bool(chooser), 'scan: drapeau retrouvé dans IndexedDB, aide pas remontrée')
+    s.errors(pg, 'scan: IndexedDB')
+    ctx.close()
+
 SABOTAGES = {
+    'scan-sans-images': {'js': [('<p>${t(tipsKey)}</p>${scanTipsHtml()}', '<p>${t(tipsKey)}</p>')], 'only': 'scan'},
+    'scan-badge': {'js': [("${ok?'✓':'✗'}", "${'✓'}")], 'only': 'scan'},
+    'scan-premier': {'js': [("if(+LS.get('pf_scanhelp',0))return;", 'return;')], 'only': 'scan'},
+    'scan-toujours': {'js': [("ev.preventDefault();flagSet('pf_scanhelp',1);", 'ev.preventDefault();')], 'only': 'scan'},
+    'scan-go': {'js': [("m.querySelector('[data-scango]').onclick=()=>{closeModal();input.click()}", "m.querySelector('[data-scango]').onclick=()=>{closeModal()}")],
+                'only': 'scan'},
+    'scan-idb': {'js': [("const SEEN_FLAGS=['pf_tour','pf_news','pf_scanhelp'];", "const SEEN_FLAGS=['pf_tour','pf_news'];")], 'only': 'scan'},
+    'scan-deborde': {'css': '.stips{grid-template-columns:repeat(2,200px)}', 'only': 'scan'},
     'info-sans-effet': {'js': [(".forEach(x=>x.hidden=x.id!=='evInfo_'+evInfo)", '.forEach(x=>x)')], 'only': 'info'},
     'info-deux': {'js': [("x.hidden=x.id!=='evInfo_'+evInfo", "x.hidden=x.hidden&&x.id!=='evInfo_'+evInfo")], 'only': 'info'},
     'info-sans-nom': {'js': [('aria-controls="evInfo_${k}" aria-label="${l}"', 'aria-controls="evInfo_${k}"')], 'only': 'info'},
