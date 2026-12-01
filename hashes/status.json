@@ -1,5 +1,5 @@
 {
- "started": "2026-12-01T17:10:53.441Z",
+ "started": "2026-12-01T19:58:03.311Z",
  "sets": {
   "pk-fr": {
    "cards": 22342,
@@ -8,11 +8,11 @@
    "added": 0,
    "errors": 16,
    "sampleErrors": [
-    "pl3-26: HTTP 404",
-    "bw2-93: HTTP 404",
-    "ecard1-16: HTTP 404",
-    "sv02-108: HTTP 404",
-    "base3-32: HTTP 404"
+    "sv02-108: HTTP 503",
+    "bw2-93: HTTP 503",
+    "base5-63: HTTP 503",
+    "swsh11-188: HTTP 503",
+    "ecard1-16: HTTP 503"
    ],
    "after": 18470,
    "remaining": 0,
@@ -25,11 +25,11 @@
    "added": 0,
    "errors": 11,
    "sampleErrors": [
-    "swsh6-181: HTTP 404",
-    "g1-19: HTTP 404",
-    "ex7-88: HTTP 404",
-    "xy10-79: HTTP 404",
-    "30th-B: HTTP 404"
+    "g1-19: HTTP 503",
+    "ex7-88: HTTP 503",
+    "sv10-028: HTTP 503",
+    "A1-175: HTTP 503",
+    "30th-B: HTTP 503"
    ],
    "after": 22120,
    "remaining": 0,
@@ -42,10 +42,10 @@
    "added": 0,
    "errors": 4,
    "sampleErrors": [
-    "SV1a-043: HTTP 404",
-    "S9a-062: HTTP 404",
-    "S12a-055: HTTP 404",
-    "SV1V-072: HTTP 404"
+    "S9a-062: HTTP 503",
+    "S12a-055: HTTP 503",
+    "SV1a-043: HTTP 503",
+    "SV1V-072: HTTP 503"
    ],
    "after": 3878,
    "remaining": 0,
@@ -65,13 +65,13 @@
   "mg": {
    "cards": 49718,
    "withPicture": 49718,
-   "before": 49716,
-   "added": 2,
+   "before": 49718,
+   "added": 0,
    "errors": 0,
    "sampleErrors": [],
    "after": 49718,
    "remaining": 0,
-   "updated": "2026-12-01T17:10:59.546Z"
+   "updated": "2026-12-01T17:10:59.526Z"
   }
  },
  "minutes": 0
