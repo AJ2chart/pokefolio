@@ -339,6 +339,7 @@ function gcDraw(){
   if(s==='f'||s==='b')box.innerHTML=head+gcPhotoStep(s);
   else if(s==='fa'||s==='ba')box.innerHTML=head+gcAdjustStep(s[0]);
   else box.innerHTML=head+gcResult();
+  if(GC.shown!==s){GC.shown=s;const ov=document.getElementById('ov');if(ov)ov.scrollTop=0}   // nouvelle étape : affichée depuis le haut
   gcBind(box);
 }
 function gcPhotoStep(f){
@@ -373,7 +374,8 @@ function gcResult(){
   const g=gcCurrent(),fv=gcWorst(g.f),bv=gcWorst(g.b),P=GRADE_CENTER.psa.grades[0];
   const face=(k,m,v,extra)=>{const st=v==null?'na':gcFaceState(v,k==='f'?P.f:P.b);
     return `<div class="gc-face"><div class="gc-fh"><b>${t('gc_face_'+k)}</b><span>${m?`${t('gc_lr')} ${gcPct(m.lr)} · ${t('gc_tb')} ${gcPct(m.tb)}`:extra}</span></div>${
-      v!=null?`<div class="gc-bar ${st}" role="img" aria-label="${esc(t('gc_face_'+k)+' '+gcPct(v*10))}"><i style="width:${Math.max(4,Math.min(100,(v-50)*2))}%"></i></div>`:''}</div>`};
+      v!=null?`<div class="gc-bar ${st}" role="img" aria-label="${esc(t('gc_face_'+k)+' '+gcPct(v*10))}"><i style="width:${Math.max(4,Math.min(100,(v-50)*2))}%"></i><b class="gc-mark" style="left:${
+      ((k==='f'?P.f[0]:P.b)-50)*2}%" title="PSA 10"></b></div>`:''}</div>`};
   const grades=gcGrades(g).map(r=>{const S=GRADE_CENTER[r.co];
     if(r.need)return `<li class="gc-g"><span class="gc-co">${S.name}</span><span class="muted">${t(r.need==='b'?'gc_need_b':'gc_need_f')}</span></li>`;
     const lbl=r.g?`${S.name} ${r.g}`:t('gc_below',{g:`${S.name} ${S.grades[S.grades.length-1].g}`});

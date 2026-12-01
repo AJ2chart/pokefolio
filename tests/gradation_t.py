@@ -217,6 +217,8 @@ def parcours(s, only):
         s.check(pg.locator('[data-gcskip]').count() == 1, 'parcours: verso proposé, passable')
         send(pg, BACK(white='bl')); pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades')
         txt = pg.inner_text('#gcBox')
+        top = pg.evaluate("(()=>{const r=document.querySelector('.gc-steps').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})()")
+        s.check(top, 'parcours: le résultat s’affiche depuis le haut (étapes et ratios visibles, pas déjà défilé)')
         s.check(T('gc_max') in txt and 'PSA 10' in txt and T('gc_approx') in txt, 'parcours: résultat avec note maximale et mention ± 1 point')
         s.check(pg.locator('.gc-face').count() == 2 and pg.locator('.gc-bar').count() == 2, 'parcours: ratios et barre pour le recto et le verso')
         s.check(T('gc_white_ko', z=T('gc_z_bl')) in txt and pg.locator('.gc-z.hit').count() >= 1, 'parcours: blanchiment probable au coin bas gauche, zone entourée')
@@ -332,6 +334,10 @@ def ecrans(s):
             pg.click('[data-gcnbskip]'); pg.click('[data-gcskip]'); pg.wait_for_selector('.gc-grades'); look('résultat sans recto ni verso')
             pg.click('[data-gcsave]'); look('verso redemandé')
             pg.click('[data-gcgob]'); send(pg, bpng); look('verso (lignes)')
+            pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades'); pg.wait_for_timeout(150)   # « Continuer » tout en bas (petit écran : fenêtre défilée)
+            top = pg.evaluate("(()=>{const r=document.querySelector('.gc-steps').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})()")
+            s.check(top, f'{where} | résultat: affiché depuis le haut (étapes et ratios visibles)')
+            pg.evaluate("GC.step='ba';gcDraw()")
             # verso sans bordure reconnue → lignes à la main
             pg.evaluate("GC.b.nb=true;GC.b.manual=true;gcDraw()"); look('verso sans bordure')
             pg.evaluate("GC.b.nb=false;GC.step='r';gcDraw()"); pg.click('.gc-elite summary'); look('résultat recto sans bordure, verso blanchi')
@@ -363,6 +369,7 @@ SABOTAGES = {
     'clavier inopérant': {'js': [('ev.preventDefault();set(k,F.L[k]+d);paint()};', 'ev.preventDefault()};')], 'only': 'parcours'},
     'pastille absente':  {'js': [(':!opts.wish&&gcSt(e)?gcBadge(e.gc):\'\'}', ":''}")], 'only': 'parcours'},
     'filtre inopérant':  {'js': [('&&(!cfilter.gc||gcSt(e)===cfilter.gc));', ');')], 'only': 'parcours'},
+    'résultat défilé':   {'js': [("if(GC.shown!==s){GC.shown=s;const ov=document.getElementById('ov');if(ov)ov.scrollTop=0}", '')], 'only': 'ecrans'},
     'photos gardées':    {'js': [("if(!document.getElementById('gcBox')){GC=null;mo.disconnect()}", "if(!document.getElementById('gcBox')){mo.disconnect()}")], 'only': 'parcours'},
     'gc non nettoyé':    {'js': [('  if(e.gc!=null)e.gc=cleanGc(e.gc);', '')], 'only': 'donnees'},
     'texte coupé':       {'css': '.gc-fh span{white-space:nowrap;overflow:hidden;max-width:40px;display:inline-block}', 'only': 'ecrans'},
