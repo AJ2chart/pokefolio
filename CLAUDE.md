@@ -3,6 +3,8 @@
 Gleamvault (ex-Pokéfolio) : app web installable (PWA) pour suivre sa collection de cartes à collectionner (Pokémon, Magic, One Piece) — recherche, prix, scan, wishlist, comptes synchronisés. En ligne sur https://aj2chart.github.io/pokefolio/ (GitHub Pages, branche `main`).
 
 Décisions : `docs/decisions.md` (à lire avant un chantier). Notes détaillées et schéma des connexions : documents du Projet claude.ai « Gleamvault » et page de notes https://claude.ai/artifact/GTX48nTMYfvcTdkUkd9y5a — inaccessibles depuis Claude Code : ce qui compte pour développer doit être dans ce fichier ou dans `docs/`.
+- **Les notes du Projet font foi.** Ce fichier contient l'essentiel pour travailler ; les notes complètes ne sont relues que pour un chantier d'architecture.
+- README et page de notes : mis à jour **seulement au Contrôle béton** (pas à chaque retouche ni à chaque version).
 
 <!-- DÉBUT bloc commun « Façon de travailler » — identique dans Gleamvault, Carnet d'aube et Trad Journal : le modifier partout à la fois -->
 ## Façon de travailler (demandée par l'utilisateur, valable sur tous ses projets)
@@ -50,14 +52,21 @@ Scripts classiques (pas de module ni d'outil de build) : les fonctions et variab
 | Démarrage (doit rester **le dernier** : il lance tout), visite guidée, cartes manuelles, mises à jour (`checkUpdate`, `applyUpdate`), garde de mise en page | `js/demarrage.js` |
 Ordre de chargement : une instruction exécutée au chargement ne peut utiliser qu'une fonction d'un fichier **précédent ou du même fichier** (`tests/decoupage_t.py` vérifie le démarrage, aussi quand les fichiers arrivent lentement).
 
+## Niveaux de vérification (choisis par l'utilisateur le 1er déc. 2026)
+| Situation | Vérification |
+|---|---|
+| **Retouche** (texte, couleur, petit bug) | `node --check` sur les fichiers JS modifiés + `python3 tests/controle_beton.py --quick` (≈ 1,5 min) + le détecteur ou la suite concernés (`--only <partie>`) |
+| **Version à publier** | contrôle complet `python3 tests/controle_beton.py` (≈ 6 min) avant de demander l'accord pour `git push` |
+| **Contrôle béton** | seulement sur demande de l'utilisateur, après une grosse évolution (inchangé, voir plus bas) |
+
 ## Publier une version
 1. `node tools/bump.mjs` : passe au numéro suivant (format `AAAA.MM.JJ-NNN`, date du jour) partout dans `index.html` (meta `app-version`, commentaire `APP_VERSION = '…'`, `?v=` de `styles.css`, `boot.js`, `i18n.js`, `icons.js` et de chaque `js/*.js`). Il affiche ce qu'il change et refuse, sans rien modifier, si une version est incohérente. Un nouveau fichier de code ou de styles : l'ajouter à `FILES` dans `tools/bump.mjs` et dans la page (`tests/version_t.py` et `tests/decoupage_t.py` le réclament s'il manque).
 2. `MIN_VERSION` (meta `app-min-version`) : jamais touchée par `bump.mjs` ; à changer à la main seulement pour un changement critique (format de synchro).
-3. Lancer les tests (ci-dessous), commit `v-NNN: …` en français, puis demander l'accord avant `git push`.
+3. `node --check` sur les JS + contrôle complet (`python3 tests/controle_beton.py`, zéro point), commit `v-NNN: …` en français, puis demander l'accord avant `git push`.
 
 ## Tests (dans `tests/`, toujours dans le dépôt, jamais seulement dans /tmp)
 - `bash tests/tout.sh [--ref <dossier>] [--slow] [--selftest]` : lance **toutes** les suites ci-dessous l'une après l'autre (≈ 35 min ; ≈ 1 h 30 avec `--slow --selftest`), sorties complètes dans `$OUT` (défaut `/tmp/gv-tests`), bilan avec toutes les alertes.
-- `python3 tests/controle_beton.py` : contrôle complet (≈ 22 min). `--quick` pour itérer, `--selftest` pour vérifier que chaque détecteur attrape un vrai bug, `--only <détecteur>`.
+- `python3 tests/controle_beton.py` : contrôle complet (≈ 6 min : 66 tâches — 24 combinaisons × données normales / vides, 16 avec 1 500 cartes, 2 de minutage — réparties sur 4 navigateurs en parallèle ; `--workers N` pour en changer, `--seq` = un seul navigateur, ≈ 22 min). `--quick` pour itérer (≈ 1,5 min), `--selftest` pour vérifier que chaque détecteur attrape un vrai bug, en passant par le mode parallèle (dont « perte » : un navigateur qui s'arrête doit être signalé), `--only <détecteur>`.
 - `node tests/push_t.mjs` : notifications de prix côté serveur.
 - `python3 tests/v150_t.py [--slow]` : non-régression v-150.
 - Suites ciblées (module partagé `tests/commun.py` ; chacune accepte `--slow` = processeur ×6, `--selftest` = réintroduit de vrais bugs qui doivent tous être détectés, `--only <partie>`) :

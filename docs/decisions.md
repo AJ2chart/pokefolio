@@ -30,6 +30,9 @@ Les notes détaillées restent dans le Projet claude.ai « Gleamvault » ; ce fi
 - 1er déc. 2026 — Contrôle béton : un test ne note jamais en dur un numéro de version ou de cache, il le lit dans le code (sinon il casse à chaque nouvelle version, comme `sw_t` le 30 nov.).
 - 1er déc. 2026 — Contrôle béton : les données extrêmes doivent faire apparaître au moins une fois chaque texte conditionnel (sinon un bug dedans passe inaperçu, comme un « NaN » dans « Depuis le … » le 30 nov.).
 - 1er déc. 2026 — app.js (3 076 lignes) découpé en 11 fichiers dans `js/`, par sections, en déplacement pur (aucune réécriture, scripts classiques, pas d'outil de build, CSP inchangée) : le code devenait trop long pour travailler vite ; `tests/decoupage_t.py` garantit qu'aucune ligne n'a été perdue ni doublée.
+- 1er déc. 2026 — Trois niveaux de vérification : retouche = `node --check` + contrôle rapide + détecteur concerné ; version à publier = contrôle complet ; Contrôle béton seulement sur demande : vérifier à la mesure du risque, sans attendre 35 min pour un texte.
+- 1er déc. 2026 — Contrôle complet en parallèle (4 navigateurs, ≈ 6 min au lieu de ≈ 22) : rendre la vérification d'une version assez rapide pour être faite à chaque fois.
+- 1er déc. 2026 — Documentation : les notes du Projet font foi ; README et page de notes mis à jour seulement au Contrôle béton ; CLAUDE.md garde l'essentiel, les notes complètes ne sont relues que pour un chantier d'architecture.
 
 ## Idées gardées de côté
 - Outil de vérification du centrage des cartes avant gradation (mesure recto/verso, note maximale possible PSA / BGS / CGC), avec une pastille « candidate / à vérifier » dans la collection.
