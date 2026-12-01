@@ -286,7 +286,7 @@ def static_checks():
     for e, a, s_ in zip(entries, app_vals, srv_vals):
         if a != s_: out.append(('static', 'parity', f'value differs app/server for {e["name"]}: app {a}, server {s_}'))
     from PIL import Image
-    im = Image.open(f'{ROOT}/icons/badge-96.png').convert('RGBA'); px = [p for p in im.getdata() if p[3] > 20]
+    im = Image.open(f'{ROOT}/icons/badge-96.png').convert('RGBA'); px = [p for p in (im.get_flattened_data() if hasattr(im, 'get_flattened_data') else im.getdata()) if p[3] > 20]
     if im.size != (96, 96) or not px or any(min(p[:3]) < 200 for p in px) or len(px) > 96 * 96 * 0.8:
         out.append(('static', 'icon', 'badge-96.png is not a white silhouette on transparent 96×96'))
     return out
