@@ -64,7 +64,7 @@ function render(){
 }
 
 /* ============ view: collection ============ */
-const cfilter={q:'',set:'',lang:''};let cfOpen=false;
+const cfilter={q:'',set:'',lang:'',gc:''};let cfOpen=false;
 function viewCollection(m){
   const owned=collection.filter(e=>e.status!=='wish'&&inView(e));
   const tt=totals(owned);
@@ -92,6 +92,8 @@ function viewCollection(m){
     <div class="cf-panel ${cfOpen?'open':''}" id="cfPanel">
       <select id="cset" aria-label="${t('set')}"><option value="">${t('all_sets')}</option>${sets.sort((a,b)=>a.n.localeCompare(b.n)).map(s=>`<option value="${esc(s.k)}" ${cfilter.set===s.k?'selected':''}>${esc(s.n)}</option>`).join('')}</select>
       <select id="clang" aria-label="${t('card_lang')}"><option value="">${t('all_langs')}</option><option value="fr" ${cfilter.lang==='fr'?'selected':''}>Français</option><option value="en" ${cfilter.lang==='en'?'selected':''}>English</option><option value="ja" ${cfilter.lang==='ja'?'selected':''}>日本語</option></select>
+      ${owned.some(e=>gcSt(e))?`<select id="cgc" aria-label="${t('gc_filter')}">${['','cand','check'].map(k=>`<option value="${k}" ${cfilter.gc===k?'selected':''}>${
+        t(k?'gc_f_'+k:'gc_f_all')}</option>`).join('')}</select>`:''}
       <select id="csort" class="cf-sort" aria-label="${t('sort_label')}">${['value','gain','added','name','set'].map(s=>`<option value="${s}" ${settings.sort===s?'selected':''}>${t('sort_'+s)}</option>`).join('')}</select>
     </div>
   </div>
@@ -104,9 +106,10 @@ function viewCollection(m){
   m.querySelectorAll('details.fold').forEach(d=>d.addEventListener('toggle',()=>{settings.fold={...(settings.fold||{}),[d.dataset.k]:d.open};saveSettings()}));
   m.querySelectorAll('.alerts [data-open]').forEach(el=>el.onclick=()=>openEntry(el.dataset.open));
   if(!owned.length)return;
+  if(!owned.some(e=>gcSt(e)))cfilter.gc='';   // plus aucune carte vérifiée : le filtre (caché) ne doit rien masquer
   const draw=()=>{
     const q=norm(cfilter.q);
-    let list=owned.filter(e=>(!q||norm(e.name+' '+e.setName+' '+e.localId).includes(q))&&(!cfilter.set||e.setId===cfilter.set)&&(!cfilter.lang||e.lang===cfilter.lang));
+    let list=owned.filter(e=>(!q||norm(e.name+' '+e.setName+' '+e.localId).includes(q))&&(!cfilter.set||e.setId===cfilter.set)&&(!cfilter.lang||e.lang===cfilter.lang)&&(!cfilter.gc||gcSt(e)===cfilter.gc));
     const s=settings.sort;
     list.sort((a,b)=>s==='name'?a.name.localeCompare(b.name):s==='added'?b.added-a.added:s==='set'?(a.setName.localeCompare(b.setName)||(parseInt(a.localId)||0)-(parseInt(b.localId)||0)):s==='gain'?gainOf(b)-gainOf(a):(entryValue(b)||0)*b.qty-(entryValue(a)||0)*a.qty);
     // big collections: tiles are added by pages as the end of the grid comes into view (3 000 tiles at once took seconds on a phone).
@@ -123,11 +126,12 @@ function viewCollection(m){
         if(n>=list.length){sent.remove();cgObs.disconnect();cgObs=null}},{root:sc,rootMargin:'0px 0px 1200px 0px'});
       cgObs.observe(sent)}
   };
-  const updCount=()=>{const n=(cfilter.set?1:0)+(cfilter.lang?1:0)+(settings.sort!=='value'?1:0);const c=m.querySelector('#cfCount');c.textContent=n||'';c.style.display=n?'':'none'};updCount();
+  const updCount=()=>{const n=(cfilter.set?1:0)+(cfilter.lang?1:0)+(cfilter.gc?1:0)+(settings.sort!=='value'?1:0);const c=m.querySelector('#cfCount');c.textContent=n||'';c.style.display=n?'':'none'};updCount();
   m.querySelector('#cfToggle').onclick=e=>{cfOpen=!cfOpen;m.querySelector('#cfPanel').classList.toggle('open',cfOpen);e.currentTarget.classList.toggle('on',cfOpen);e.currentTarget.setAttribute('aria-expanded',cfOpen)};
   m.querySelector('#cq').oninput=e=>{cfilter.q=e.target.value;cgShown=0;draw()};
   m.querySelector('#cset').onchange=e=>{cfilter.set=e.target.value;cgShown=0;updCount();draw()};
   m.querySelector('#clang').onchange=e=>{cfilter.lang=e.target.value;cgShown=0;updCount();draw()};
+  const cg=m.querySelector('#cgc');if(cg)cg.onchange=e=>{cfilter.gc=e.target.value;cgShown=0;updCount();draw()};
   m.querySelector('#csort').onchange=e=>{settings.sort=e.target.value;cgShown=0;saveSettings();updCount();draw()};
   draw();
   m.querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>openEntry(el.dataset.open));
@@ -163,7 +167,7 @@ function entryTile(e,opts={}){
         e.alert?.hit?'hit':''}" data-bell="${e.uid}" aria-label="${esc(t('alert_cfg'))}" title="${
         esc(e.alert?(e.alert.dir==='below'?'≤ ':'≥ ')+fmtEur(e.alert.price):t('alert_cfg'))}">${BELL}</button>`:''}${
         opts.remove?`<button class="wbtn xbtn" data-x="${e.uid}" aria-label="${esc(t('wish_remove'))}" title="${esc(t('wish_remove'))}">${XICON}</button>`:''}
-    <div class="img">${imgTag(e.image,e.setId,e.localId,e.name,'low','',e.lang)}${e.grade?.co?`<span class="gbadge">${esc(gradeStr(e))}</span>`:''}</div>
+    <div class="img">${imgTag(e.image,e.setId,e.localId,e.name,'low','',e.lang)}${e.grade?.co?`<span class="gbadge">${esc(gradeStr(e))}</span>`:!opts.wish&&gcSt(e)?gcBadge(e.gc):''}</div>
     <div class="nm" title="${esc(e.name)}">${opts.wish?`<button class="prio ${e.prio?'on':''}" data-prio="${e.uid}" aria-pressed="${!!e.prio}" aria-label="${esc(t('prio'))}" title="${esc(t('prio'))}">${e.prio?'★':'☆'}</button>`:''}${e.alert&&!opts.bell?`<span title="${t('alert')}">🔔 </span>`:''}${esc(e.name)}</div>
     <div class="meta">${e.manualCard?`<span class="man-tag">${t('man_tag')}</span> `:''}${esc(e.setName||'')}${e.setName?' · ':''}${esc(numLabel(e.localId,e.official))}${e.variant&&e.variant!=='normal'?' · '+t('v_'+e.variant):''}</div>
     <div class="row"><span class="price">${

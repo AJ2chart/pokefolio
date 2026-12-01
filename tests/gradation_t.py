@@ -1,0 +1,369 @@
+# « Vérifier pour la gradation » (js/gradation.js, 1er déc. 2026) : centrage recto ET verso, bords et coins, pastille et filtre.
+#   python3 tests/gradation_t.py [--selftest] [--slow] [--only mesure|faces|bareme|blanchiment|photo|sansbordure|parcours|donnees|ecrans]
+# Les photos sont fabriquées ici (Pillow + numpy) : carte au centrage connu (bordure, illustration, coins arrondis), posée sur un fond,
+# tournée, en vraie perspective, avec du grain et un léger flou. Rien n'est mis en dur : seuils et textes sont lus dans le code.
+# mesure      : recto et verso des 3 jeux (Pokémon jaune / verso bleu, Magic bordure noire / verso brun, One Piece) à 50/50, 55/45,
+#               60/40, 70/30 : chaque ratio mesuré à ± 1 point.
+# faces       : recto 50/50 + verso 80/20 → pas de PSA 10, « limité par le verso » ; l'inverse → « limité par le recto ».
+# bareme      : les seuils du code correspondent aux textes officiels relevés (PSA, CGC, BGS), statuts « candidate » / « à vérifier ».
+# blanchiment : blanchiment artificiel sur un coin du verso (3 couleurs) → bon coin signalé ; verso propre → RAS.
+# photo       : photo floue / reflet / carte coupée / carte trop petite → bonne raison et « Reprendre une photo ».
+# sansbordure : recto sans bordure → message, aucun chiffre au recto, verso mesuré quand même ; placement à la main possible.
+# parcours    : fiche → bouton → recto → lignes (doigt, clavier, Réinitialiser) → verso → résultat → liste → enregistrement ;
+#               verso passé → question puis « À vérifier » ; pastilles, filtre, carte gradée sans bouton, photos oubliées à la fermeture.
+# donnees     : champ gc nettoyé (sauvegarde piégée), gardé par une sauvegarde puis restauration, et par la fusion de la synchro.
+# ecrans      : 320 / 412 / 1366 × sombre / clair × FR / EN × Mode Safe, données extrêmes : rien ne déborde, aucun texte cassé,
+#               chaque texte conditionnel de la vérification affiché au moins une fois.
+import base64, io, json, math, random, re
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+from commun import Suite, main, entry, SLOW
+
+K = 16   # carte dessinée à 16 px/mm, puis posée dans la photo
+BROKEN = re.compile(r'\bundefined\b|\bNaN\b|Infinity|\[object |\bgc_[a-z_]+\b|\bnull\b')
+
+def card_img(lr=50, tb=50, border=(235, 200, 40), bw=3.0, borderless=False, white=None, glare=False, seed=1):
+    """Carte 63 × 88 mm. lr / tb : part (en %) de la marge gauche / haute dans la somme des deux marges. Rend (image RGBA, lr vrai, tb vrai)."""
+    W, H = 63 * K, 88 * K
+    tot = round(2 * bw * K)
+    mL, mT = (0, 0) if borderless else (round(tot * lr / 100), round(tot * tb / 100))
+    mR, mB = (0, 0) if borderless else (tot - mL, tot - mT)
+    im = Image.new('RGB', (W, H), border); d = ImageDraw.Draw(im); rng = random.Random(seed)
+    def col():
+        while True:
+            c = tuple(rng.randint(15, 240) for _ in range(3))
+            if borderless or sum(abs(a - b) for a, b in zip(c, border)) > 110: return c
+    for by in range(mT, H - mB, 46):
+        for bx in range(mL, W - mR, 38):
+            d.rectangle([bx, by, min(bx + 37, W - mR - 1), min(by + 45, H - mB - 1)], fill=col())
+    if glare:
+        d.ellipse([W * 0.3, H * 0.38, W * 0.75, H * 0.55], fill=(255, 255, 255))
+    if white:   # blanchiment : liseré blanc irrégulier le long du coin demandé (bords et arrondi)
+        R = 3 * K
+        for k in range(160):
+            a = math.pi / 2 * k / 159; r = R - 0.35 * K
+            cx, cy = (R, H - R) if white == 'bl' else (W - R, R) if white == 'tr' else (R, R) if white == 'tl' else (W - R, H - R)
+            sx = -1 if 'l' in white else 1; sy = 1 if 'b' in white else -1
+            x, y = cx + sx * math.cos(a) * r, cy + sy * math.sin(a) * r
+            d.ellipse([x - 5, y - 5, x + 5, y + 5], fill=(246, 246, 244))
+        for k in range(0, int(5 * K), 3):   # 5 mm le long des deux bords, après l'arrondi
+            for (x, y) in ([(R + k, H - 4), (4, H - R - k)] if white == 'bl' else [(W - R - k, 4), (W - 4, R + k)] if white == 'tr'
+                           else [(R + k, 4), (4, R + k)] if white == 'tl' else [(W - R - k, H - 4), (W - 4, H - R - k)]):
+                d.ellipse([x - 4, y - 4, x + 4, y + 4], fill=(246, 246, 244))
+    mask = Image.new('L', (W, H), 0); ImageDraw.Draw(mask).rounded_rectangle([0, 0, W - 1, H - 1], radius=3 * K, fill=255)
+    im = im.convert('RGBA'); im.putalpha(mask)
+    tl = None if borderless else round(max(mL, mR) / tot * 1000) / 10
+    tt = None if borderless else round(max(mT, mB) / tot * 1000) / 10
+    return im, tl, tt
+
+def _coeffs(dst, src):
+    A, B = [], []
+    for (x, y), (u, v) in zip(dst, src):
+        A.append([x, y, 1, 0, 0, 0, -u * x, -u * y]); B.append(u)
+        A.append([0, 0, 0, x, y, 1, -v * x, -v * y]); B.append(v)
+    return np.linalg.solve(np.array(A, float), np.array(B, float)).tolist()
+
+def photo(card, bg=(38, 40, 46), W=1500, H=1900, rot=0, persp=0.0, size=0.82, noise=5, blur=0, shift=(0, 0), seed=3):
+    """La carte posée sur un fond : rotation (degrés), perspective (le haut rétrécit), grain, flou. Rend un PNG."""
+    cw, ch = card.size
+    hh = H * size / 2; hw = hh * 63 / 88
+    cx, cy = W / 2 + shift[0] * W, H / 2 + shift[1] * H
+    pts = [(-hw * (1 - persp), -hh), (hw * (1 - persp), -hh), (hw, hh), (-hw, hh)]
+    a = math.radians(rot)
+    dst = [(cx + x * math.cos(a) - y * math.sin(a), cy + x * math.sin(a) + y * math.cos(a)) for x, y in pts]
+    warped = card.transform((W, H), Image.PERSPECTIVE, _coeffs(dst, [(0, 0), (cw, 0), (cw, ch), (0, ch)]), Image.BICUBIC)
+    out = Image.new('RGB', (W, H), bg); out.paste(warped, (0, 0), warped)
+    if blur: out = out.filter(ImageFilter.GaussianBlur(blur))
+    if noise:
+        arr = np.asarray(out).astype(np.int16) + np.random.default_rng(seed).integers(-noise, noise + 1, (H, W, 3))
+        out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
+    b = io.BytesIO(); out.save(b, 'PNG'); return b.getvalue()
+
+def upload(data, name='photo.png'): return {'name': name, 'mimeType': 'image/png', 'buffer': data}
+
+MEASURE = """async b64=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  const url=URL.createObjectURL(new Blob([u],{type:'image/png'})),img=new Image();await new Promise((a,b)=>{img.onload=a;img.onerror=b;img.src=url});
+  const r=gcAnalyze(gcPixels(img));URL.revokeObjectURL(url);if(r.err)return{err:r.err};const m=gcRatio(r.auto.L);
+  return{nb:r.auto.nb,lr:m?m.lr/10:null,tb:m?m.tb/10:null,white:r.auto.nb?[]:gcWhitening(r.w,r.auto)}}"""
+def measure(pg, png): return pg.evaluate(MEASURE, base64.b64encode(png).decode())
+
+GAMES = {   # (bordure du recto, fond), (bordure du verso, fond)
+    'Pokémon': ((235, 200, 40), (40, 42, 48), (32, 84, 190), (40, 42, 48)),
+    'Magic': ((18, 18, 20), (225, 225, 220), (112, 72, 40), (30, 32, 36)),
+    'One Piece': ((238, 236, 230), (40, 42, 48), (150, 32, 38), (225, 225, 220)),
+}
+POSES = [dict(rot=0), dict(rot=7, persp=0.05), dict(rot=-12, noise=10), dict(rot=25, persp=0.03, blur=0.8, size=0.66)]
+CENTERS = [(50, 50), (55, 50), (60, 45), (70, 40)]
+
+def body(s, only):
+    P = s.patch
+    def part(n): return only in (None, n)
+    ctx, pg = s.page(1280, 800, coll=[entry(1)])
+    if part('mesure'):
+        k = 0
+        for g, (fb, fbg, bb, bbg) in GAMES.items():
+            for face, bc, bg in (('recto', fb, fbg), ('verso', bb, bbg)):
+                for (lr, tb), pose in zip(CENTERS, POSES):
+                    k += 1
+                    im, tl, tt = card_img(lr, tb, border=bc, seed=k)
+                    r = measure(pg, photo(im, bg=bg, seed=k, **pose))
+                    ok = not r.get('err') and not r['nb'] and abs(r['lr'] - tl) <= 1 and abs(r['tb'] - tt) <= 1
+                    s.check(ok, f'mesure {g} {face} {lr}/{100 - lr}·{tb}/{100 - tb} {pose}: G/D {r.get("lr")} (vrai {tl}), H/B {r.get("tb")} (vrai {tt}) {r.get("err") or ""}')
+    if part('faces'):
+        def grades(f, b, nb=False): return pg.evaluate('g=>gcGrades(g)', {'d': '2026-12-01', 'f': f, 'b': b, 'nb': nb, 'edges': {'b': []}, 'chk': [True] * 4})
+        g1 = grades({'lr': 500, 'tb': 500}, {'lr': 800, 'tb': 500})
+        psa = next(x for x in g1 if x['co'] == 'psa')
+        s.check(psa['g'] != '10' and psa['by'] == 'b', f'faces: recto 50/50 + verso 80/20 → pas PSA 10, limité par le verso ({psa})')
+        g2 = grades({'lr': 700, 'tb': 500}, {'lr': 500, 'tb': 500})
+        psa2 = next(x for x in g2 if x['co'] == 'psa')
+        s.check(psa2['g'] != '10' and psa2['by'] == 'f', f'faces: recto 70/30 + verso 50/50 → pas PSA 10, limité par le recto ({psa2})')
+        s.check(all(x.get('need') == 'b' for x in grades({'lr': 500, 'tb': 500}, None)), 'faces: sans verso, aucune note (chaque note exige les deux faces)')
+        nb = grades(None, {'lr': 520, 'tb': 510}, nb=True)
+        s.check(all(x.get('fna') and x['g'] for x in nb), f'faces: recto sans bordure → note sur le verso seul, signalée ({nb[0]})')
+        lim = next(x for x in grades({'lr': 580, 'tb': 500}, {'lr': 500, 'tb': 500}) if x['co'] == 'psa')
+        s.check(lim['g'] == '10' and lim['st'] == 'lim', f'faces: recto 58/42 → PSA 10 « en limite » (zone 55/45 à 60/40) ({lim})')
+    if part('bareme'):
+        G = pg.evaluate('GRADE_CENTER')
+        psa = {x['g']: x for x in G['psa']['grades']}
+        s.check(psa['10']['f'] == [55, 60] and psa['10']['b'] == 75 and psa['9']['f'] == [60, 65] and psa['9']['b'] == 90
+                and psa['8']['f'] == [65, 70] and psa['8']['b'] == 90, f'bareme: PSA 10 / 9 / 8 conformes au texte officiel ({psa["10"]}, {psa["9"]}, {psa["8"]})')
+        cgc = G['cgc']
+        s.check(cgc['grades'][0]['f'] == [55, 55] and cgc['grades'][0]['b'] == 75 and cgc['elite'][0]['f'] == 50 and cgc['elite'][0]['b'] is None,
+                'bareme: CGC Gem Mint 10 55/45 | 75/25, Pristine 10 50/50 | verso non précisé')
+        bgs = {x['g']: x for x in G['bgs']['grades']}
+        s.check(bgs['10']['f'] == [50, 50] and bgs['10']['b'] == 55 and bgs['9.5']['f'] == [55, 55] and bgs['9.5']['b'] == 60
+                and bgs['9']['b'] == 70 and bgs['8']['b'] == 80, 'bareme: BGS 10 / 9.5 / 9 / 8 conformes au texte officiel')
+        s.check(all(G[c]['src'].startswith('https://') for c in ('psa', 'cgc', 'bgs')) and re.match(r'\d{4}-\d{2}-\d{2}$', G['d']), 'bareme: date et liens des sources dans le code')
+        st = lambda g: pg.evaluate('g=>gcStatus(g)', g)
+        base = {'d': '2026-12-01', 'f': {'lr': 520, 'tb': 510}, 'b': {'lr': 600, 'tb': 550}, 'edges': {'b': []}, 'chk': [True] * 4, 'nb': False}
+        s.check(st(base) == 'cand', 'bareme: recto 52/48 + verso 60/40, RAS, liste cochée → « Candidate »')
+        for lab, ch in (('verso non mesuré', {'b': None}), ('liste incomplète', {'chk': [True, True, False, True]}), ('blanchiment', {'edges': {'b': ['bl']}}),
+                        ('recto en limite', {'f': {'lr': 570, 'tb': 500}}), ('verso au-delà de 75/25', {'b': {'lr': 780, 'tb': 500}})):
+            s.check(st({**base, **ch}) == 'check', f'bareme: {lab} → « À vérifier »')
+        s.check(st({**base, 'f': None, 'nb': True}) == 'cand', 'bareme: recto sans bordure, verso + bords + liste bons → « Candidate »')
+    if part('blanchiment'):
+        for i, (g, bc, bg) in enumerate((('Pokémon', (32, 84, 190), (40, 42, 48)), ('Magic', (112, 72, 40), (30, 32, 36)), ('One Piece', (150, 32, 38), (225, 225, 220)))):
+            corner = ['bl', 'tr', 'br'][i]
+            r = measure(pg, photo(card_img(55, 50, border=bc, white=corner, seed=40 + i)[0], bg=bg, rot=[0, 6, -9][i], seed=40 + i))
+            s.check(r.get('white') == [corner], f'blanchiment {g}: coin {corner} blanchi → signalé à cet endroit seulement ({r.get("white")} {r.get("err") or ""})')
+            r2 = measure(pg, photo(card_img(55, 50, border=bc, seed=50 + i)[0], bg=bg, rot=[0, 6, -9][i], seed=50 + i))
+            s.check(r2.get('white') == [], f'blanchiment {g}: verso propre → RAS ({r2.get("white")} {r2.get("err") or ""})')
+    if part('photo'):
+        im = card_img(55, 50)[0]
+        for lab, png, want in (('floue', photo(im, blur=7), 'blur'), ('reflet', photo(card_img(55, 50, glare=True)[0]), 'glare'),
+                               ('carte coupée', photo(im, shift=(0.3, 0)), 'cut'), ('carte trop petite', photo(im, size=0.3), 'small'),
+                               ('léger flou accepté', photo(im, blur=1.2), None)):
+            r = measure(pg, png)
+            s.check(r.get('err') == want, f'photo {lab}: raison « {want} » ({r.get("err")})')
+    if part('sansbordure'):
+        r = measure(pg, photo(card_img(borderless=True, seed=9)[0], rot=4))
+        s.check(r.get('nb') is True, f'sansbordure: recto sans bordure reconnu ({r})')
+    ctx.close()
+    if part('sansbordure') or part('parcours'): parcours(s, only)
+    if part('donnees'): donnees(s)
+    if part('ecrans'): ecrans(s)
+
+FRONT = lambda **k: photo(card_img(52, 50, seed=11)[0], rot=3, seed=11, **k)
+BACK = lambda lr=55, white=None, **k: photo(card_img(lr, 50, border=(32, 84, 190), white=white, seed=12)[0], rot=-4, seed=12, **k)
+
+def open_check(s, pg, uid):
+    pg.evaluate('u=>{closeModal();openEntry(u)}', uid); pg.wait_for_selector(f'[data-edit="{uid}"]', timeout=15000)
+    pg.click(f'[data-edit="{uid}"]'); pg.wait_for_selector('.gc-fold summary')
+    pg.click('.gc-fold summary'); pg.click('[data-gcgo]'); pg.wait_for_selector('#gcBox')
+
+def send(pg, png):
+    pg.set_input_files('#gcFile', upload(png)); pg.wait_for_function("!!document.querySelector('#gcCv,.gc-err,.gc-nb,.gc-grades')", timeout=60000 if SLOW else 30000)
+    pg.wait_for_timeout(150)
+
+def parcours(s, only):
+    P = s.patch
+    coll = [entry(1), entry(2), entry(3, grade={'co': 'PSA', 'g': '10', 'cert': '1'}), entry(4)]
+    ctx, pg = s.page(412, 915, coll=coll)
+    T = lambda k, **v: pg.evaluate('([k,v])=>t(k,v)', [k, v])
+    if only in (None, 'sansbordure'):
+        open_check(s, pg, 'u4'); send(pg, photo(card_img(borderless=True, seed=9)[0], rot=4))
+        s.check(T('gc_nb_f') in pg.inner_text('#gcBox'), 'sansbordure: message clair au recto')
+        pg.click('[data-gcnbskip]'); send(pg, BACK()); pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades')
+        txt = pg.inner_text('#gcBox')
+        front = pg.inner_text('.gc-face >> nth=0')
+        s.check(T('gc_nb_short') in front and not re.search(r'\d+[,.]?\d*/\d', front), f'sansbordure: aucun chiffre au recto ({front!r})')
+        s.check(re.search(r'\d+[,.]?\d*/\d', pg.inner_text('.gc-face >> nth=1')) is not None, 'sansbordure: verso mesuré quand même')
+        s.check(T('gc_fna') in txt, 'sansbordure: notes signalées « verso seul »')
+        pg.evaluate('closeModal()')
+        open_check(s, pg, 'u4'); send(pg, photo(card_img(borderless=True, seed=9)[0], rot=4)); pg.click('[data-gcmanual]'); pg.wait_for_selector('#gcCv')
+        s.check(pg.inner_text('#gcLive').strip() not in ('', '—'), 'sansbordure: placement du recto à la main possible (mesure affichée)')
+        pg.evaluate('closeModal()')
+    if only in (None, 'parcours'):
+        # carte gradée : pas de bouton
+        pg.evaluate("closeModal();openEntry('u3')"); pg.wait_for_selector('[data-edit="u3"]'); pg.click('[data-edit="u3"]'); pg.wait_for_timeout(300)
+        s.check(not pg.locator('[data-gcgo]').count(), 'parcours: carte déjà gradée → pas de « Vérifier pour la gradation »')
+        open_check(s, pg, 'u1')
+        s.check(pg.locator('.stip').count() >= 4, 'parcours: consignes en pictogrammes avant la photo du recto')
+        send(pg, FRONT())
+        s.check(pg.locator('#gcCv').count() == 1 and pg.locator('[data-gcline]').count() == 8, 'parcours: recto redressé, 8 lignes à ajuster')
+        live0 = pg.inner_text('#gcLive')
+        # au doigt : on tire la bordure gauche vers la droite
+        box = pg.locator('#gcCv').bounding_box(); L = pg.evaluate('GC.f.L'); sc = box['width'] / pg.evaluate('GC_W')
+        x0 = box['x'] + L['il'] * sc; y0 = box['y'] + box['height'] / 2
+        pg.mouse.move(x0, y0); pg.mouse.down(); pg.mouse.move(x0 + 8, y0, steps=4)
+        s.check(pg.is_visible('#gcLoupe'), 'parcours: une loupe s’affiche pendant le déplacement')
+        pg.mouse.up()
+        s.check(pg.evaluate('GC.f.L.il') > L['il'] + 4 and pg.inner_text('#gcLive') != live0, 'parcours: ligne déplacée au doigt, mesure mise à jour')
+        pg.click('[data-gcreset]')
+        s.check(abs(pg.evaluate('GC.f.L.il') - L['il']) < 0.01, 'parcours: « Réinitialiser » remet la ligne détectée')
+        pg.click('[data-gcline="ir"]'); pg.focus('#gcCv'); v = pg.evaluate('GC.f.L.ir'); pg.keyboard.press('ArrowLeft'); pg.keyboard.press('Shift+ArrowLeft')
+        s.check(abs(pg.evaluate('GC.f.L.ir') - (v - 11)) < 0.01, 'parcours: au clavier, flèche = 1 px, Maj + flèche = 10 px')
+        pg.click('[data-gcreset]'); pg.click('[data-gcnext]')
+        s.check(pg.locator('[data-gcskip]').count() == 1, 'parcours: verso proposé, passable')
+        send(pg, BACK(white='bl')); pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades')
+        txt = pg.inner_text('#gcBox')
+        s.check(T('gc_max') in txt and 'PSA 10' in txt and T('gc_approx') in txt, 'parcours: résultat avec note maximale et mention ± 1 point')
+        s.check(pg.locator('.gc-face').count() == 2 and pg.locator('.gc-bar').count() == 2, 'parcours: ratios et barre pour le recto et le verso')
+        s.check(T('gc_white_ko', z=T('gc_z_bl')) in txt and pg.locator('.gc-z.hit').count() >= 1, 'parcours: blanchiment probable au coin bas gauche, zone entourée')
+        s.check(pg.locator('.gc-z').count() == 16, 'parcours: 4 coins + 4 bords en gros plan, recto et verso')
+        pg.click('.gc-elite summary')
+        s.check(pg.is_visible('.gc-elite li') and T('gc_bgs_black') in pg.inner_text('.gc-elite'), 'parcours: bloc « Cibles exigeantes » (Pristine, Gold, Black Label)')
+        for i in range(4): pg.check(f'[data-gcchk="{i}"]')
+        pg.click('[data-gcsave]'); pg.wait_for_selector('.sh', timeout=15000)
+        g = pg.evaluate("collection.find(e=>e.uid==='u1').gc")
+        s.check(g and g['f'] and g['b'] and g['edges']['b'] == ['bl'] and g['chk'] == [True] * 4 and g['st'] == 'check' and re.match(r'\d{4}-', g['d']),
+                f'parcours: mesures enregistrées avec la date ; blanchiment → « À vérifier » ({g})')
+        s.check(pg.evaluate('GC') is None, 'parcours: photos oubliées après l’enregistrement')
+        # même carte, verso propre → candidate
+        open_check(s, pg, 'u1'); send(pg, FRONT()); pg.click('[data-gcnext]'); send(pg, BACK()); pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades')
+        s.check(all(pg.is_checked(f'[data-gcchk="{i}"]') for i in range(4)), 'parcours: la liste cochée est reprise à la vérification suivante')
+        pg.click('[data-gcsave]'); pg.wait_for_selector('.sh', timeout=15000)
+        s.check(pg.evaluate("collection.find(e=>e.uid==='u1').gc.st") == 'cand', 'parcours: verso propre, liste cochée → « Candidate »')
+        # verso passé → question → enregistrer quand même → à vérifier + rappel
+        open_check(s, pg, 'u2'); send(pg, FRONT()); pg.click('[data-gcnext]'); pg.click('[data-gcskip]'); pg.wait_for_selector('.gc-grades')
+        s.check(T('gc_remind_b') in pg.inner_text('#gcBox') and T('gc_need_b') in pg.inner_text('#gcBox'), 'parcours: verso passé → rappel et pas de note')
+        pg.click('[data-gcsave]'); pg.wait_for_timeout(200)
+        s.check(T('gc_noback_q') in pg.inner_text('#gcBox'), 'parcours: verso redemandé à l’enregistrement')
+        pg.click('[data-gcforce]'); pg.wait_for_selector('.sh', timeout=15000)
+        s.check(pg.evaluate("collection.find(e=>e.uid==='u2').gc.st") == 'check', 'parcours: sans verso → « À vérifier »')
+        # fermeture sans enregistrer : photos oubliées, rien d'enregistré
+        open_check(s, pg, 'u4'); send(pg, FRONT()); pg.evaluate('closeModal()'); pg.wait_for_timeout(200)
+        s.check(pg.evaluate('GC') is None and pg.evaluate("!collection.find(e=>e.uid==='u4').gc"), 'parcours: fermée sans enregistrer → photos oubliées, rien gardé')
+        # pastilles et filtre
+        pg.evaluate("closeModal();location.hash='#collection'"); pg.wait_for_timeout(500)
+        s.check(pg.locator('[data-uid="u1"] .gcbadge.cand').count() == 1 and pg.locator('[data-uid="u2"] .gcbadge.check').count() == 1
+                and pg.locator('[data-uid="u3"] .gcbadge').count() == 0 and pg.locator('[data-uid="u4"] .gcbadge').count() == 0,
+                'parcours: pastilles « Candidate » / « À vérifier », rien si jamais vérifiée')
+        s.check(pg.get_attribute('[data-uid="u1"] .gcbadge', 'aria-label') == T('gc_st_cand'), 'parcours: pastille nommée pour les lecteurs d’écran')
+        pg.click('#cfToggle'); pg.select_option('#cgc', 'cand'); pg.wait_for_timeout(300)
+        s.check(pg.evaluate("[...document.querySelectorAll('#cgrid [data-uid]')].map(e=>e.dataset.uid)") == ['u1'], 'parcours: filtre « candidates »')
+        pg.select_option('#cgc', 'check'); pg.wait_for_timeout(300)
+        s.check(pg.evaluate("[...document.querySelectorAll('#cgrid [data-uid]')].map(e=>e.dataset.uid)") == ['u2'], 'parcours: filtre « à vérifier »')
+        pg.select_option('#cgc', ''); pg.evaluate("settings.hidePrices=true;saveSettings();render()"); pg.wait_for_timeout(400)
+        s.check(pg.locator('.gcbadge').count() == 2, 'parcours: pastilles visibles en Mode Safe')
+        s.errors(pg, 'parcours')
+    ctx.close()
+
+def donnees(s):
+    ctx, pg = s.page(1280, 800, coll=[entry(1)])
+    trap = {'d': '2026-12-01', 'f': {'lr': 1e9, 'tb': '<img src=x>', '__proto__': {'x': 1}}, 'b': {'lr': 612, 'tb': 540, 'zz': 1},
+            'edges': {'b': ['bl', '<b>', 'bl', 7], 'x': 1}, 'chk': [True, 'yes', 1, True, True], 'nb': 'oui', 'st': 'cand', 'evil': '<script>'}
+    r = pg.evaluate('g=>cleanEntry({uid:"z1",cardId:"sv01-001",name:"x",gc:g}).gc', trap)
+    s.check(r == {'d': '2026-12-01', 'f': None, 'b': {'lr': 612, 'tb': 540}, 'edges': {'b': ['bl']}, 'chk': [True, False, False, True], 'nb': False, 'st': 'check'},
+            f'donnees: gc piégé nettoyé (bornes, types, clés connues, statut recalculé) ({r})')
+    s.check(pg.evaluate('g=>cleanEntry({uid:"z1",cardId:"sv01-001",name:"x",gc:g}).gc', {'d': '<x>', 'b': {'lr': 600, 'tb': 600}}) is None, 'donnees: gc sans date valide → retiré')
+    good = {'d': '2026-12-01', 'f': {'lr': 520, 'tb': 505}, 'b': {'lr': 600, 'tb': 550}, 'edges': {'b': []}, 'chk': [True] * 4, 'nb': False, 'st': 'cand'}
+    pg.evaluate('g=>{collection[0].gc=g;saveCollection()}', good)
+    with pg.expect_download() as dl:
+        pg.evaluate("location.hash='#data'"); pg.wait_for_timeout(500); pg.evaluate('exportBackup()')
+    raw = open(dl.value.path(), encoding='utf-8').read()
+    s.check('"gc"' in raw and '"lr":520' in raw.replace(' ', ''), 'donnees: la sauvegarde contient la vérification')
+    pg.evaluate('collection.length=0;saveCollection()')
+    pg.set_input_files('#imp', {'name': 'sauvegarde.json', 'mimeType': 'application/json', 'buffer': raw.encode()}); pg.wait_for_timeout(1200)
+    s.check(pg.evaluate("collection.find(e=>e.uid==='u1')?.gc") == good, 'donnees: restaurée avec la vérification intacte')
+    # synchro : la fusion garde la version la plus récente de l'exemplaire, vérification comprise
+    m = pg.evaluate("""g=>{const a={...collection[0],upd:1},b={...collection[0],gc:g,upd:2};delete a.gc;
+      const r=cleanList(mergeData({collection:[a]},{collection:[b]}).collection);return r.find(e=>e.uid==='u1')?.gc||null}""", good)
+    s.check(m == good, f'donnees: la fusion de la synchro garde la vérification la plus récente ({m})')
+    s.errors(pg, 'donnees'); ctx.close()
+
+# textes conditionnels de la vérification : chacun doit apparaître au moins une fois dans les écrans ci-dessous
+COND = ['gc_nb_f', 'gc_nb_b', 'gc_need_b', 'gc_by_f', 'gc_by_b', 'gc_by_fb', 'gc_lim', 'gc_below', 'gc_fna', 'gc_bgs_sub', 'gc_white_ok', 'gc_white_ko',
+        'gc_white_na', 'gc_yes', 'gc_miss', 'gc_na', 'gc_unk', 'gc_remind_b', 'gc_noback_q', 'gc_err_blur', 'gc_err_glare', 'gc_err_cut', 'gc_err_small',
+        'gc_err_read', 'gc_checked_on', 'gc_badge_cand', 'gc_badge_check', 'gc_not_measured', 'gc_nb_short', 'gc_intro', 'gc_redo']
+OVER = """()=>{const m=document.querySelector('.modal')||document.body,R=m.getBoundingClientRect(),bad=[];
+  const ov=document.getElementById('ov');if(ov&&ov.scrollWidth>ov.clientWidth+1)bad.push('fenêtre qui défile de côté');
+  if(m.scrollWidth>m.clientWidth+1)bad.push('fenêtre plus large que l’écran');
+  for(const e of m.querySelectorAll('*')){if(!e.offsetParent&&getComputedStyle(e).position!=='fixed')continue;const r=e.getBoundingClientRect();if(!r.width)continue;
+    if(r.right>R.right+1||r.left<R.left-1)bad.push((e.className||e.tagName)+' sort de la fenêtre');
+    const cs=getComputedStyle(e),longTxt=cs.textOverflow==='ellipsis'&&e.textContent.trim().length>24;   // long nom en colonne étroite : points de suspension voulus
+    if(e.children.length===0&&e.scrollWidth>e.clientWidth+1&&cs.overflow!=='visible'&&e.tagName!=='CANVAS'&&!longTxt)bad.push((e.className||e.tagName)+' texte coupé')}
+  return [...new Set(bad)].slice(0,6)}"""
+TOUCH = """()=>[...document.querySelectorAll('#gcBox button,#gcBox input,#gcBox summary,#gcBox select')].filter(e=>{const r=e.getBoundingClientRect();
+  return r.width&&(r.width<24||r.height<24)&&!(e.type==='file')}).map(e=>(e.textContent||e.type).trim().slice(0,30)).slice(0,5)"""
+def ecrans(s):
+    long = 'Dracaufeu-ex Illustration Spéciale Ultra Rare Méga Évolution' * 2
+    shown = set()
+    combos = [(320, 640, 'dark', 'fr', False), (320, 640, 'light', 'en', False), (412, 915, 'dark', 'en', False), (412, 915, 'light', 'fr', True),
+              (1366, 800, 'dark', 'fr', False), (1366, 800, 'light', 'en', True)]
+    fpng, bpng = FRONT(), BACK(white='tr')
+    for vw, vh, theme, lang, safe in combos:
+        where = f'ecrans {vw} {theme} {lang}{" safe" if safe else ""}'
+        coll = [entry(1, name=long, setName=long), entry(2, gc={'d': '2026-12-01', 'f': {'lr': 520, 'tb': 505}, 'b': {'lr': 600, 'tb': 550}, 'edges': {'b': []},
+                'chk': [True] * 4, 'nb': False, 'st': 'cand'}), entry(3, gc={'d': '2026-11-30', 'f': None, 'b': None, 'edges': {'b': []}, 'chk': [False] * 4, 'nb': True})]
+        ctx, pg = s.page(vw, vh, coll=coll, settings={'lang': lang, 'theme': theme, 'hidePrices': safe})
+        texts = []
+        def look(label):
+            pg.wait_for_timeout(250)
+            txt = pg.inner_text('.modal') if pg.locator('.modal').count() else pg.inner_text('#main'); texts.append(txt)
+            bad = sorted(set(BROKEN.findall(txt)))
+            s.check(not bad, f'{where} | {label}: aucun texte cassé {bad}')
+            o = pg.evaluate(OVER); s.check(not o, f'{where} | {label}: rien ne déborde {o}')
+            tch = pg.evaluate(TOUCH); s.check(not tch, f'{where} | {label}: zones de toucher ≥ 24 px {tch}')
+        try:
+            look('collection (pastilles)')
+            for uid in ('u2', 'u3', 'u1'):
+                pg.evaluate('u=>{closeModal();openEntry(u)}', uid); pg.wait_for_selector(f'[data-edit="{uid}"]'); pg.click(f'[data-edit="{uid}"]')
+                pg.click('.gc-fold summary'); look(f'fiche {uid}')
+            pg.click('[data-gcgo]'); pg.wait_for_selector('#gcBox'); look('recto (consignes)')
+            for lab, png in (('floue', photo(card_img()[0], blur=7)), ('reflet', photo(card_img(glare=True)[0])), ('coupée', photo(card_img()[0], shift=(0.3, 0))),
+                             ('petite', photo(card_img()[0], size=0.3))):
+                send(pg, png); look(f'photo {lab}')
+            pg.set_input_files('#gcFile', {'name': 'x.png', 'mimeType': 'image/png', 'buffer': b'pas une image'}); pg.wait_for_selector('.gc-err'); look('photo illisible')
+            send(pg, photo(card_img(borderless=True, seed=9)[0])); look('recto sans bordure')
+            pg.click('[data-gcnbskip]'); pg.click('[data-gcskip]'); pg.wait_for_selector('.gc-grades'); look('résultat sans recto ni verso')
+            pg.click('[data-gcsave]'); look('verso redemandé')
+            pg.click('[data-gcgob]'); send(pg, bpng); look('verso (lignes)')
+            # verso sans bordure reconnue → lignes à la main
+            pg.evaluate("GC.b.nb=true;GC.b.manual=true;gcDraw()"); look('verso sans bordure')
+            pg.evaluate("GC.b.nb=false;GC.step='r';gcDraw()"); pg.click('.gc-elite summary'); look('résultat recto sans bordure, verso blanchi')
+            pg.evaluate("GC.step='f';GC.err=null;gcDraw()"); send(pg, fpng); pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades')
+            for lab, fl, bl in (('recto 58/42 en limite', 0.58, 0.5), ('verso 80/20', 0.5, 0.8), ('recto 70/30 et verso 95/5', 0.7, 0.97), ('tout 50/50', 0.5, 0.5)):
+                pg.evaluate("""([a,b])=>{for(const[k,r]of[['f',a],['b',b]]){const L=GC[k].L,s=L.il-L.ol+L.or-L.ir;L.il=L.ol+s*r;L.ir=L.or-s*(1-r);GC[k].show=true}
+                  GC.b.white=[];gcDraw();document.querySelector('.gc-elite').open=true}""", [fl, bl]); look(lab)
+            s.errors(pg, where)
+        except Exception as ex: s.check(False, f'{where}: ' + str(ex).split('\n')[0][:200])
+        T = lambda k: pg.evaluate('k=>t(k,{n:2,d:"§",z:"§",g:"§"})', k)
+        for k in COND:
+            parts = [p for p in re.split(r'§|\(s\)', T(k)) if len(p.strip()) > 3]
+            if parts and all(any(p in x for x in texts) for p in parts): shown.add(k)
+        ctx.close()
+    miss = [k for k in COND if k not in shown]
+    s.check(not miss, f'ecrans: chaque texte conditionnel affiché au moins une fois (manquent : {miss})')
+
+SABOTAGES = {
+    'ratio faux':        {'js': [('return{lr:Math.round(Math.max(l,r)/(l+r)*1000)', 'return{lr:Math.round(Math.max(l,r)/(l+r)*1040)')], 'only': 'mesure'},
+    'bords grossiers':   {'js': [('  C=gcOrder(gcRefine(o,C,bg,S,thr)||C);', '  C=gcOrder(C);')], 'only': 'mesure'},
+    'verso ignoré':      {'js': [('const sf=fv==null?\'na\':gcFaceState(fv,gr.f),sb=gcFaceState(bv,gr.b);', "const sf=fv==null?'na':gcFaceState(fv,gr.f),sb='ok';")], 'only': 'faces'},
+    'pas de limite':     {'js': [('return v<=a?\'ok\':v<=Math.max(b,a+GC_U)?\'lim\':\'ko\';', "return v<=b?'ok':'ko';")], 'only': 'faces'},
+    'barème PSA faux':   {'js': [("grades:[{g:'10',f:[55,60],b:75}", "grades:[{g:'10',f:[55,60],b:80}")], 'only': 'bareme'},
+    'statut laxiste':    {'js': [('return okF&&okB&&clean&&list?\'cand\':\'check\';', "return okF&&okB?'cand':'check';")], 'only': 'bareme'},
+    'blanchiment muet':  {'js': [('  return GC_ZONES.filter(z=>cnt[z]&&hit[z]/cnt[z]>0.03);', '  return [];')], 'only': 'blanchiment'},
+    'flou accepté':      {'js': [('if(q.sharp<GC_SHARP)return{err:\'blur\',q};', '')], 'only': 'photo'},
+    'reflet accepté':    {'js': [('if(q.glare>GC_GLARE)return{err:\'glare\',q};', '')], 'only': 'photo'},
+    'sans bordure chiffré': {'js': [('const nb=Object.values(s).some(x=>!x);', 'const nb=false;')], 'only': 'sansbordure'},
+    'clavier inopérant': {'js': [('ev.preventDefault();set(k,F.L[k]+d);paint()};', 'ev.preventDefault()};')], 'only': 'parcours'},
+    'pastille absente':  {'js': [(':!opts.wish&&gcSt(e)?gcBadge(e.gc):\'\'}', ":''}")], 'only': 'parcours'},
+    'filtre inopérant':  {'js': [('&&(!cfilter.gc||gcSt(e)===cfilter.gc));', ');')], 'only': 'parcours'},
+    'photos gardées':    {'js': [("if(!document.getElementById('gcBox')){GC=null;mo.disconnect()}", "if(!document.getElementById('gcBox')){mo.disconnect()}")], 'only': 'parcours'},
+    'gc non nettoyé':    {'js': [('  if(e.gc!=null)e.gc=cleanGc(e.gc);', '')], 'only': 'donnees'},
+    'texte coupé':       {'css': '.gc-fh span{white-space:nowrap;overflow:hidden;max-width:40px;display:inline-block}', 'only': 'ecrans'},
+}
+
+if __name__ == '__main__':
+    main('Vérifier pour la gradation (gradation_t)', body, SABOTAGES)

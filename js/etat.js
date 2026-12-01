@@ -91,6 +91,16 @@ function cleanDeep(v,depth=0){
 }
 const money=v=>{v=+v;return isFinite(v)?Math.min(1e7,Math.max(0,v)):0};   // 10 M€ a card is more than any real price
 const obj=v=>v&&typeof v==='object'&&!Array.isArray(v);
+// vérification pour la gradation (js/gradation.js) venue d'une sauvegarde ou d'un autre appareil : seulement des clés connues,
+// des dixièmes entre 500 et 1000, des zones et une liste connues ; le statut est recalculé, jamais repris tel quel
+function cleanGc(v){
+  if(!obj(v)||!/^\d{4}-\d{2}-\d{2}$/.test(String(v.d||'')))return null;
+  const face=x=>obj(x)&&Number.isInteger(x.lr)&&Number.isInteger(x.tb)&&x.lr>=500&&x.lr<=1000&&x.tb>=500&&x.tb<=1000?{lr:x.lr,tb:x.tb}:null;
+  const Z=['tl','tr','bl','br','t','r','b','l'],zb=Array.isArray(v.edges?.b)?[...new Set(v.edges.b.filter(z=>Z.includes(z)))]:[];
+  const g={d:String(v.d),f:face(v.f),b:face(v.b),edges:{b:zb},chk:[0,1,2,3].map(i=>Array.isArray(v.chk)&&v.chk[i]===true),nb:v.nb===true};
+  g.st=typeof gcStatus==='function'?gcStatus(g):'check';   // gradation.js pas encore chargé : « à vérifier », recalculé à l'affichage
+  return g;
+}
 function cleanEntry(e){
   if(!obj(e))return null;
   for(const k of BAD_KEYS)if(Object.prototype.hasOwnProperty.call(e,k))delete e[k];
@@ -98,6 +108,7 @@ function cleanEntry(e){
   if(e.price){if(e.price.value!=null&&!(typeof e.price.value==='number'&&isFinite(e.price.value)&&e.price.value>=0))delete e.price.value;else if(e.price.value!=null)e.price.value=money(e.price.value)}
   if(e.alert){e.alert.price=money(e.alert.price);if(!['above','below'].includes(e.alert.dir))e.alert=null}
   if(e.manual!=null)e.manual=money(e.manual);
+  if(e.gc!=null)e.gc=cleanGc(e.gc);
   for(const k of ['date','added','keptSince','keepSince','nameEn'])if(e[k]!=null&&typeof e[k]!=='number')e[k]=String(e[k]).slice(0,k==='nameEn'?300:40);
   if(e.prio!=null)e.prio=!!e.prio;
   if(e.mgTags!=null)e.mgTags=Array.isArray(e.mgTags)?e.mgTags.filter(x=>typeof x==='string').map(x=>x.slice(0,40)).slice(0,12):[];
