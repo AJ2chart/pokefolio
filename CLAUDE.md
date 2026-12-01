@@ -65,7 +65,7 @@ Ordre de chargement : une instruction exécutée au chargement ne peut utiliser 
 3. `node --check` sur les JS + contrôle complet (`python3 tests/controle_beton.py`, zéro point), commit `v-NNN: …` en français, puis demander l'accord avant `git push`.
 
 ## Tests (dans `tests/`, toujours dans le dépôt, jamais seulement dans /tmp)
-- `bash tests/tout.sh [--ref <dossier>] [--slow] [--selftest]` : lance **toutes** les suites ci-dessous l'une après l'autre (≈ 35 min ; ≈ 1 h 30 avec `--slow --selftest`), sorties complètes dans `$OUT` (défaut `/tmp/gv-tests`), bilan avec toutes les alertes.
+- `bash tests/tout.sh [--ref <dossier>] [--slow] [--selftest]` : lance **toutes** les suites ci-dessous l'une après l'autre (≈ 30 min ; ≈ 3 h avec `--slow --selftest`, dont ≈ 55 min pour `gains_t --selftest` : trop long pour une seule commande en arrière-plan limitée à 2 h, lancer alors les suites en deux fois), sorties complètes dans `$OUT` (défaut `/tmp/gv-tests`), bilan avec toutes les alertes.
 - `python3 tests/controle_beton.py` : contrôle complet (≈ 6 min : 66 tâches — 24 combinaisons × données normales / vides, 16 avec 1 500 cartes, 2 de minutage — réparties sur 4 navigateurs en parallèle ; `--workers N` pour en changer, `--seq` = un seul navigateur, ≈ 22 min). `--quick` pour itérer (≈ 1,5 min), `--selftest` pour vérifier que chaque détecteur attrape un vrai bug, en passant par le mode parallèle (dont « perte » : un navigateur qui s'arrête doit être signalé), `--only <détecteur>`.
 - `node tests/push_t.mjs` : notifications de prix côté serveur.
 - `python3 tests/v150_t.py [--slow]` : non-régression v-150.
