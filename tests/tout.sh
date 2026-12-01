@@ -14,12 +14,12 @@ run() {   # run <name> <command…>
 }
 for f in js/*.js boot.js i18n.js icons.js sw.js tools/bump.mjs; do run "syntaxe $f" node --check "$f"; done
 run push_t node tests/push_t.mjs
-for s in version_t decoupage_t i18n_t css_t sw_t v150_t auth_t scanfail_t coll_t pentest_t a11y_t gains_t; do run "$s" python3 "tests/$s.py"; done
-if [ $SLOW = 1 ]; then for s in v150_t decoupage_t auth_t scanfail_t coll_t gains_t; do run "$s --slow" python3 "tests/$s.py" --slow; done; fi
+for s in version_t decoupage_t i18n_t css_t sw_t v150_t auth_t scanfail_t coll_t pentest_t a11y_t gains_t gradation_t; do run "$s" python3 "tests/$s.py"; done
+if [ $SLOW = 1 ]; then for s in v150_t decoupage_t auth_t scanfail_t coll_t gains_t gradation_t; do run "$s --slow" python3 "tests/$s.py" --slow; done; fi
 [ -n "$REF" ] && run rendu_t python3 tests/rendu_t.py --ref "$REF"
 run controle_beton python3 tests/controle_beton.py
 if [ $ST = 1 ]; then
-  for s in version_t decoupage_t i18n_t css_t sw_t auth_t scanfail_t coll_t pentest_t a11y_t gains_t controle_beton; do run "$s --selftest" python3 "tests/$s.py" --selftest; done
+  for s in version_t decoupage_t i18n_t css_t sw_t auth_t scanfail_t coll_t pentest_t a11y_t gains_t gradation_t controle_beton; do run "$s --selftest" python3 "tests/$s.py" --selftest; done
   [ -n "$REF" ] && run "rendu_t --selftest" python3 tests/rendu_t.py --ref "$REF" --quick --selftest
 fi
 echo; [ $bad = 0 ] && echo "===== TOUT EST VERT =====" || echo "===== $bad suite(s) en échec — sorties complètes dans $OUT ====="

@@ -33,6 +33,8 @@ Les notes détaillées restent dans le Projet claude.ai « Gleamvault » ; ce fi
 - 1er déc. 2026 — Trois niveaux de vérification : retouche = `node --check` + contrôle rapide + détecteur concerné ; version à publier = contrôle complet ; Contrôle béton seulement sur demande : vérifier à la mesure du risque, sans attendre 35 min pour un texte.
 - 1er déc. 2026 — Contrôle complet en parallèle (4 navigateurs, ≈ 6 min au lieu de ≈ 22) : rendre la vérification d'une version assez rapide pour être faite à chaque fois.
 - 1er déc. 2026 — Documentation : les notes du Projet font foi ; README et page de notes mis à jour seulement au Contrôle béton ; CLAUDE.md garde l'essentiel, les notes complètes ne sont relues que pour un chantier d'architecture.
+- 1er déc. 2026 — « Vérifier pour la gradation » (idée gardée de côté, lancée) : centrage recto ET verso, bords et coins, pastille « Candidate / À vérifier » et filtre ; gratuit, tout dans le téléphone, aucune photo gardée ni envoyée, seules les mesures ; toujours « note maximale permise par le centrage », jamais une note prévue (± 1 point).
+- 1er déc. 2026 — Barèmes de centrage : seulement les textes officiels (PSA lu sur sa page ; CGC et Beckett copiés par l'utilisateur, leurs pages refusant les robots), datés dans le code. Beckett indique aujourd'hui « 50/50 all around » au recto pour le 10 (et non « 50/50 dans un sens, 55/45 dans l'autre ») ; CGC ne donne aucun chiffre de centrage TCG sous 10, donc rien n'est affiché.
 
 ## Idées gardées de côté
-- Outil de vérification du centrage des cartes avant gradation (mesure recto/verso, note maximale possible PSA / BGS / CGC), avec une pastille « candidate / à vérifier » dans la collection.
+- (aucune pour l'instant)

@@ -28,7 +28,7 @@ Décisions : `docs/decisions.md` (à lire avant un chantier). Notes détaillées
 - `styles.css` : tous les styles, chargés dans le `<head>` avant `boot.js` (la page n'est jamais affichée sans style).
 - `i18n.js` : tous les textes FR/EN (objet `I18N`), chargé avant `js/`.
 - `icons.js` : les dessins SVG (drapeaux, onglets, icônes des Réglages, mot de passe, roue des bonnes affaires, logo de partage), chargé avant `js/`.
-- `js/*.js` : l'application, en 11 fichiers (voir « Carte du code »), ex-`app.js` découpé le 1er déc. 2026 sans rien réécrire. `boot.js` : démarrage (police, écran de lancement). `sw.js` : service worker (cache `gleamvault-vNN`, à incrémenter si `sw.js`, les icônes, le manifeste ou la liste des fichiers changent ; il garde les fichiers versionnés `?v=` de la page, `.js` et `.css`).
+- `js/*.js` : l'application, en 12 fichiers (voir « Carte du code »), ex-`app.js` découpé le 1er déc. 2026 sans rien réécrire (+ `js/gradation.js` le même jour). `boot.js` : démarrage (police, écran de lancement). `sw.js` : service worker (cache `gleamvault-vNN`, à incrémenter si `sw.js`, les icônes, le manifeste ou la liste des fichiers changent ; il garde les fichiers versionnés `?v=` de la page, `.js` et `.css`).
 - Règles d'écriture : un texte = une clé par ligne dans `i18n.js`, en FR et en EN, dans le même ordre (`tests/i18n_t.py`) ; une règle CSS par ligne au minimum ; pas de nouvelle ligne de plus de ~200 caractères (couper un gabarit après un `${`, jamais au milieu du HTML, sinon le rendu change). Restent plus longues : des textes de `i18n.js`, quelques règles de `styles.css`, deux tracés de `icons.js`, et ≈ 250 lignes anciennes de `js/` (toutes sous 500).
 - `supabase/*.sql` : tables et règles d'accès (lancées à la main par l'utilisateur dans Supabase). `supabase/functions/notify-prices/` : éditer `src/`, puis `node tools/build-push.mjs` génère `index.ts` (à coller dans Supabase par l'utilisateur).
 - Noms internes à ne pas changer (données des utilisateurs) : clés `pf_*`, base IndexedDB `pokefolio`, table `user_data`.
@@ -47,6 +47,7 @@ Scripts classiques (pas de module ni d'outil de build) : les fonctions et variab
 | Ajouter / recherche Pokémon et Magic | `js/recherche.js` |
 | One Piece, **et la vue Ajouter elle-même (`viewAdd`)**, tirer pour actualiser | `js/onepiece.js` |
 | Scan (Tesseract), reconnaissance par l'image, icônes `XICON` / `BELL` | `js/scan.js` |
+| « Vérifier pour la gradation » : barèmes officiels datés (`GRADE_CENTER`), analyse de la photo dans le téléphone (redressement, cadre intérieur, flou, reflets, blanchiment), lignes à ajuster, résultat, pastille (`gcBadge`, `gcSt`), statut (`gcStatus`) ; champ `gc` de l'exemplaire (validé par `cleanGc` dans `etat.js`) ; aucune photo gardée | `js/gradation.js` |
 | Fiche carte (`openEntry`, `openCard`), historique des prix | `js/fiche.js` |
 | Vues Wishlist, Valeur (`viewEvo`), Réglages (`viewData`) | `js/vues.js` |
 | Démarrage (doit rester **le dernier** : il lance tout), visite guidée, cartes manuelles, mises à jour (`checkUpdate`, `applyUpdate`), garde de mise en page | `js/demarrage.js` |
@@ -76,6 +77,7 @@ Ordre de chargement : une instruction exécutée au chargement ne peut utiliser 
   - `python3 tests/scanfail_t.py` : scan avec un faux lecteur de texte (photo ratée et réussie, 3 jeux × 3 tailles).
   - `python3 tests/gains_t.py` : gains rapides du 30 nov. (`--only prix` : date des prix ; `graph` : graphique pas encore rempli ; `info` : pastilles « i » de Valeur ; `scan` : aide du scan en images, une fois au premier scan ; `extreme` : données extrêmes sur ces zones, débordements et textes cassés).
   - `python3 tests/auth_t.py` : fenêtres de compte avec un faux serveur Supabase (réussite, erreur, coupure, pas de réponse ; mise en page).
+  - `python3 tests/gradation_t.py` : « Vérifier pour la gradation » avec des photos fabriquées au centrage connu (`--only mesure` : 3 jeux, recto et verso, ± 1 point ; `faces`, `bareme`, `blanchiment`, `photo` : flou / reflet / coupée / petite, `sansbordure`, `parcours`, `donnees` : sauvegarde piégée, restauration, synchro ; `ecrans` : combinaisons, données extrêmes, textes conditionnels).
 - Fichiers et versions (depuis le rangement du 29 nov.) :
   - `python3 tests/rendu_t.py --ref <dossier>` : rien n'a changé à l'écran entre une version de référence (ex. `git worktree add /tmp/ref <commit>`) et l'actuelle (HTML, mise en page, pixels ; 8 combinaisons × 17 écrans). Indispensable pour tout rangement de code.
   - `python3 tests/i18n_t.py` : textes FR/EN complets, même ordre, une clé par ligne, toute clé de `t('…')` existe.

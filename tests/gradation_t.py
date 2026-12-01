@@ -296,6 +296,8 @@ OVER = """()=>{const m=document.querySelector('.modal')||document.body,R=m.getBo
   return [...new Set(bad)].slice(0,6)}"""
 TOUCH = """()=>[...document.querySelectorAll('#gcBox button,#gcBox input,#gcBox summary,#gcBox select')].filter(e=>{const r=e.getBoundingClientRect();
   return r.width&&(r.width<24||r.height<24)&&!(e.type==='file')}).map(e=>(e.textContent||e.type).trim().slice(0,30)).slice(0,5)"""
+NAMES = """()=>[...document.querySelectorAll('#gcBox button,#gcBox input:not([type=file]),#gcBox canvas[tabindex],.gcbadge')].filter(e=>{
+  const n=(e.getAttribute('aria-label')||e.textContent||e.closest('label')?.textContent||'').trim();return !n}).map(e=>e.outerHTML.slice(0,60)).slice(0,5)"""
 def ecrans(s):
     long = 'Dracaufeu-ex Illustration Spéciale Ultra Rare Méga Évolution' * 2
     shown = set()
@@ -315,6 +317,7 @@ def ecrans(s):
             s.check(not bad, f'{where} | {label}: aucun texte cassé {bad}')
             o = pg.evaluate(OVER); s.check(not o, f'{where} | {label}: rien ne déborde {o}')
             tch = pg.evaluate(TOUCH); s.check(not tch, f'{where} | {label}: zones de toucher ≥ 24 px {tch}')
+            nm = pg.evaluate(NAMES); s.check(not nm, f'{where} | {label}: chaque bouton et case a un nom {nm}')
         try:
             look('collection (pastilles)')
             for uid in ('u2', 'u3', 'u1'):
