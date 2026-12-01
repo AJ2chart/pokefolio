@@ -2,8 +2,10 @@
 #   python3 tests/controle_beton.py              every combination (screen size × theme × language × Mode Safe) + extreme data
 #   python3 tests/controle_beton.py --selftest   re-introduces one real bug per detector and checks that each one is caught
 #   options: --root DIR (folder to serve, default .)   --quick (one combination, to iterate)
-# The report is never cut. Exit code 0 only when there is nothing at all to report.
-import functools, http.server, json, re, sys, threading, time
+#            --workers N (browsers working at once, default 4)   --seq (one browser, one combination after another, as before)
+# Every combination is one task; N browsers (one process each) take the next task as soon as they are free, the results are
+# put together in one report. The report is never cut. Exit code 0 only when there is nothing at all to report.
+import functools, http.server, json, re, subprocess, sys, threading, time
 from playwright.sync_api import sync_playwright
 
 ARGS = sys.argv[1:]
@@ -104,7 +106,14 @@ DETECT = r"""(safe)=>{
  return out;
 }"""
 
-def run(selftest_patch=None, combos=None, datasets=('normal',), slow_only=False, timing=True, variants=None):
+VARIANTS = [(th, la, sa) for th in ['dark', 'light'] for la in ['fr', 'en'] for sa in [False, True]]
+def plan(combos, datasets=('normal',), timing=True, variants=None, selftest_patch=None):
+    """The tasks: one per screen size × theme × language × Mode Safe × data, then the timing scenarios (normal, CPU ×6)."""
+    jobs = [('screen', vw, vh, label, theme, lang, safe, data) for (vw, vh, label) in combos for theme, lang, safe in (variants or VARIANTS) for data in datasets]
+    return jobs + [('timing', slow) for slow in ([False, True] if timing and (not selftest_patch or selftest_patch.get('timing')) else [])]
+
+def run(selftest_patch=None, combos=(), datasets=('normal',), timing=True, variants=None, jobs=None):
+    if jobs is None: jobs = plan(combos, datasets, timing, variants, selftest_patch)
     issues, seen = [], set()
     def add(where, cat, msg):
         k = (cat, msg if cat not in ('overflow', 'textcut', 'ellipsis', 'textspill') else re.sub(r'\d+', '#', msg), where)
@@ -188,12 +197,12 @@ def run(selftest_patch=None, combos=None, datasets=('normal',), slow_only=False,
                 modal('guided tour', "closeModal();location.hash='#collection';setTimeout(tourStart,50)", lambda: pg.wait_for_timeout(900))
                 pg.evaluate("document.querySelectorAll('.tour,.tour-ov').forEach(x=>x.remove())")
 
-        if slow_only: combos = []
-        for (vw, vh, label) in combos:
-            for theme, lang, safe in (variants or [(th, la, sa) for th in ['dark', 'light'] for la in ['fr', 'en'] for sa in [False, True]]):
+        for job in [j for j in jobs if j[0] == 'screen']:
+            _, vw, vh, label, theme, lang, safe, data = job
+            if True:
                 if True:
                     if True:
-                        for data in datasets:
+                        if True:
                             coll = {'normal': NORMAL, 'empty': [], 'big': BIG}[data]
                             where = f'{label} {theme} {lang}{" safe" if safe else ""}{"" if data == "normal" else " [" + data + "]"}'
                             ctx, pg = page(vw, vh, {'lang': lang, 'theme': theme, 'hidePrices': safe}, coll)
@@ -212,7 +221,7 @@ def run(selftest_patch=None, combos=None, datasets=('normal',), slow_only=False,
                             ctx.close()
 
         # ---- timing-dependent scenarios, normal speed and on a 6× slower device ----
-        for slow in ([False, True] if timing and (not selftest_patch or selftest_patch.get('timing')) else []):
+        for slow in [j[1] for j in jobs if j[0] == 'timing']:
             where = 'timing' + (' (CPU ×6)' if slow else '')
             ctx, pg = page(412, 915, {'lang': 'fr'}, NORMAL, slow=slow)
             try:
@@ -244,31 +253,20 @@ def report(issues, title):
         print(f'[{c}] {m}\n      in: ' + ' ; '.join(ws))
 
 COMBOS = [(320, 568, 'small phone'), (412, 915, 'phone'), (1366, 800, 'PC')]
-if SELFTEST:
-    LONGSET = 'Extension au nom vraiment très très long pour tester les débordements'
-    CASES = {
-        'overflow': {'css': '.coll-head{width:130vw}'},
-        'textcut': {'css': '.tile .meta{white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important}'},
-        'ellipsis': {'css': '.upd-bar{left:50%!important;right:auto!important;width:auto!important;max-width:50vw!important}.upd-bar>span{overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;min-width:0}'},   # the real bug of 22 nov.
-        'textspill': {'css': '.tile .nm{white-space:nowrap!important;overflow:visible!important;text-overflow:clip!important;word-break:normal!important;overflow-wrap:normal!important}'},
-        'text': {'js': [("nav_wish:'Wishlist',", ''), ("nav_wish:'Wishlist',", '')]},
-        'plural': {'js': [("s=s.replace(/\\(s\\)/g,one?'':'s')", "s=s.replace(/\\(s\\)/g,'s')")]},
-        'safe': {'js': [("const fmtEur=v=>settings.hidePrices?'':", "const fmtEur=v=>false?'':")]},
-        'js': {'js': [('function viewWish(m){', 'function viewWish(m){null.x;')]},
-        'lonesign': {'js': [('<b>${fmtEur(tt.value)}</b>', '<b>+</b>')], 'cat': 'text'},
-        'undo': {'js': [('fn:()=>{c.qty++;c.upd=Date.now();', 'fn:()=>{c.upd=Date.now();')], 'timing': True},
-    }
-    bad = 0
-    for cat, patch in [(c, x) for c, x in CASES.items() if '--only' not in ARGS or c == ARGS[ARGS.index('--only') + 1]]:
-        os = __import__('os'); code = ''.join(open(f'{ROOT}/{f}', encoding='utf-8').read() for f in ['i18n.js', 'icons.js'] + sorted('js/' + f for f in os.listdir(f'{ROOT}/js') if f.endswith('.js')))
-        for x, _ in patch.get('js', []): assert x in code, 'selftest patch not found: ' + x[:60]
-        got = run(patch, combos=[] if patch.get('timing') else [(412, 915, 'phone')], variants=[('dark', 'fr', cat == 'safe')])
-        hit = [i for i in got if i[1] == patch.get('cat', cat) and (cat != 'lonesign' or 'lone sign' in i[2])]
-        print(('caught ' if hit else 'MISSED ') + f'{cat:10} ' + (hit[0][2][:110] if hit else ''))
-        bad += not hit
-    print('\nselftest: ' + ('every detector caught its bug' if not bad else f'{bad} detector(s) missed their bug'))
-    sys.exit(1 if bad else 0)
-
+LONGSET = 'Extension au nom vraiment très très long pour tester les débordements'
+CASES = {
+    'overflow': {'css': '.coll-head{width:130vw}'},
+    'textcut': {'css': '.tile .meta{white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important}'},
+    'ellipsis': {'css': '.upd-bar{left:50%!important;right:auto!important;width:auto!important;max-width:50vw!important}.upd-bar>span{overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;min-width:0}'},   # the real bug of 22 nov.
+    'textspill': {'css': '.tile .nm{white-space:nowrap!important;overflow:visible!important;text-overflow:clip!important;word-break:normal!important;overflow-wrap:normal!important}'},
+    'text': {'js': [("nav_wish:'Wishlist',", ''), ("nav_wish:'Wishlist',", '')]},
+    'plural': {'js': [("s=s.replace(/\\(s\\)/g,one?'':'s')", "s=s.replace(/\\(s\\)/g,'s')")]},
+    'safe': {'js': [("const fmtEur=v=>settings.hidePrices?'':", "const fmtEur=v=>false?'':")]},
+    'js': {'js': [('function viewWish(m){', 'function viewWish(m){null.x;')]},
+    'lonesign': {'js': [('<b>${fmtEur(tt.value)}</b>', '<b>+</b>')], 'cat': 'text'},
+    'undo': {'js': [('fn:()=>{c.qty++;c.upd=Date.now();', 'fn:()=>{c.upd=Date.now();')], 'timing': True},
+    'perte': {'crash': True, 'cat': 'run'},   # a browser stops dead after its first task: the report must say so, never lose it quietly
+}
 def static_checks():
     """Checks outside the screens: app and server compute the same value; the notification badge is a white silhouette."""
     out = []
@@ -291,10 +289,61 @@ def static_checks():
         out.append(('static', 'icon', 'badge-96.png is not a white silhouette on transparent 96×96'))
     return out
 
+def worker():
+    """One browser process: reads one task per line (JSON) on its input, answers with the points found (JSON), until the input ends.
+    --case NAME (selftest): the task runs with that sabotage."""
+    patch = CASES[ARGS[ARGS.index('--case') + 1]] if '--case' in ARGS else None
+    for k, line in enumerate(sys.stdin):
+        if patch and patch.get('crash') and k: __import__('os')._exit(1)
+        print(json.dumps(run(patch, jobs=[tuple(json.loads(line))])), flush=True)
+
+def parallel(jobs, n, case=None):
+    """n workers take the tasks in turn (longest first) as soon as they are free; a worker that dies is reported, never hidden."""
+    weight = lambda j: (3 if j[0] == 'timing' and j[1] else 1) if j[0] == 'timing' else {'normal': 3, 'big': 2, 'empty': 1}[j[7]] + (j[7] == 'normal' and j[4] == 'dark' and not j[6])
+    todo, out, lock, done = sorted(jobs, key=weight, reverse=True), [], threading.Lock(), [0]
+    def one(i):
+        cmd = [sys.executable, sys.argv[0], '--worker'] + (['--root', ROOT] if '--root' in ARGS else []) + (['--case', case] if case else [])
+        pr = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        while True:
+            with lock:
+                if not todo: break
+                job = todo.pop(0)
+            try:
+                pr.stdin.write(json.dumps(job) + '\n'); pr.stdin.flush(); got = json.loads(pr.stdout.readline())
+                with lock: done[0] += 1
+            except Exception as ex:
+                got = [[f'{job}', 'run', f'worker {i} stopped: {ex}']]
+                pr.kill(); pr = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+            with lock: out.extend(tuple(x) for x in got)
+        pr.stdin.close(); pr.wait()
+    th = [threading.Thread(target=one, args=(i,)) for i in range(n)]
+    for t in th: t.start()
+    for t in th: t.join()
+    if done[0] != len(jobs): out.append(('parallel', 'run', f'{done[0]} task(s) answered out of {len(jobs)}'))
+    return out
+
+if SELFTEST:
+    bad = 0
+    for cat, patch in [(c, x) for c, x in CASES.items() if '--only' not in ARGS or c == ARGS[ARGS.index('--only') + 1]]:
+        os = __import__('os'); code = ''.join(open(f'{ROOT}/{f}', encoding='utf-8').read() for f in ['i18n.js', 'icons.js'] + sorted('js/' + f for f in os.listdir(f'{ROOT}/js') if f.endswith('.js')))
+        for x, _ in patch.get('js', []): assert x in code, 'selftest patch not found: ' + x[:60]
+        # through the parallel path: several tasks on several browsers, the bug must come back through the merge of the results
+        got = parallel(plan([] if patch.get('timing') else [(412, 915, 'phone')], variants=[('dark', 'fr', cat == 'safe'), ('light', 'en', cat == 'safe')] +
+                            ([('dark', 'en', False), ('light', 'fr', False)] if patch.get('crash') else []), selftest_patch=patch), 2, cat)
+        hit = [i for i in got if i[1] == patch.get('cat', cat) and (cat != 'lonesign' or 'lone sign' in i[2])]
+        print(('caught ' if hit else 'MISSED ') + f'{cat:10} ' + (hit[0][2][:110] if hit else ''))
+        bad += not hit
+    print('\nselftest: ' + ('every detector caught its bug' if not bad else f'{bad} detector(s) missed their bug'))
+    sys.exit(1 if bad else 0)
+
+if '--worker' in ARGS:
+    worker(); srv.shutdown(); sys.exit(0)
 t0 = time.time()
-issues = run(combos=COMBOS[1:2] if QUICK else COMBOS, datasets=('normal',) if QUICK else ('normal', 'empty'))
-if not QUICK: issues += run(combos=[(320, 568, 'small phone'), (1366, 800, 'PC')], datasets=('big',), timing=False)
+JOBS = plan(COMBOS[1:2] if QUICK else COMBOS, ('normal',) if QUICK else ('normal', 'empty'))
+if not QUICK: JOBS += plan([(320, 568, 'small phone'), (1366, 800, 'PC')], ('big',), timing=False)
+N = 1 if '--seq' in ARGS else int(ARGS[ARGS.index('--workers') + 1]) if '--workers' in ARGS else 4
+issues = run(jobs=JOBS) if N == 1 else parallel(JOBS, N)
 issues += static_checks()
-report(issues, f'Contrôle béton ({int(time.time() - t0)} s)')
+report(issues, f'Contrôle béton ({int(time.time() - t0)} s, {len(JOBS)} tâches, {N} navigateur{"s" if N > 1 else ""})')
 srv.shutdown()
 sys.exit(1 if issues else 0)
