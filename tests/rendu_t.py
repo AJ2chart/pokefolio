@@ -117,15 +117,16 @@ def run(cur_patch_css=None, cur_patch_js=None):
                     fails.append(f'{w}: element layout/colours differ ({len(rb)} vs {len(cb)} elements)' + (f'\n        before: {rb[d][:300]}\n        after:  {cb[d][:300]}' if d is not None else ''))
                 pix = lambda: ImageChops.difference(shots['ref'], shots['cur']).point(lambda v: 255 if v > 3 else 0).getbbox()   # ≤ 3/255: anti-aliasing noise, invisible
                 diff = pix()
-                if diff:   # a picture still decoding / a late repaint: take both pictures again before concluding
-                    pg_wait = [sides[s][1] for s in sides]; pg_wait[0].wait_for_timeout(500)
+                for _ in range(3):   # a picture still decoding / a late repaint: take both pictures again (up to 3 times) before concluding
+                    if not diff: break
+                    sides['ref'][1].wait_for_timeout(500)
                     for s, (ctx, pg) in sides.items(): shots[s] = Image.open(io.BytesIO(pg.screenshot(animations='disabled', caret='hide'))).convert('RGB')
                     diff = pix()
                 if diff:
-                    fails.append(f'{w}: picture differs in the zone {diff}')
-                    if '--keep' in ARGS:
-                        import os; d = ARGS[ARGS.index('--keep') + 1]; os.makedirs(d, exist_ok=True); n = w.replace(' ', '_').replace('|', '')
-                        shots['ref'].save(f'{d}/{n}_avant.png'); shots['cur'].save(f'{d}/{n}_apres.png')
+                    # pictures always kept on a difference (--keep DIR, default /tmp/gv-rendu), so that a rare one can be examined afterwards
+                    import os; d = ARGS[ARGS.index('--keep') + 1] if '--keep' in ARGS else '/tmp/gv-rendu'; os.makedirs(d, exist_ok=True)
+                    n = w.replace(' ', '_').replace('|', ''); shots['ref'].save(f'{d}/{n}_avant.png'); shots['cur'].save(f'{d}/{n}_apres.png')
+                    fails.append(f'{w}: picture differs in the zone {diff} (images : {d}/{n}_avant.png / _apres.png)')
             for s, (ctx, pg) in sides.items():
                 if pg.errs: fails.append(f'{where} [{s}]: script error ' + ' | '.join(pg.errs)[:300])
                 ctx.close()
