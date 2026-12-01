@@ -28,8 +28,12 @@ def entry(i, **kw):
          'hist': [{'d': '2026-10-01', 'v': round(2 + i * 1.5, 2)}, {'d': '2026-11-01', 'v': round(1.5 + i * 1.4, 2)}, {'d': '2026-11-25', 'v': round(1 + i * 1.37, 2)}],
          'buy': i % 5 and round(i * 0.9, 2)}
     e.update(kw); return e
-NORMAL = [entry(i) for i in range(36)] + [
-    entry(100, name=LONG, setName='Extension au nom vraiment très très long pour tester les débordements', qty=9999),
+# vérification pour la gradation (gc) : candidate, à vérifier, recto sans bordure — pastilles et filtre « Gradation » dans chaque combinaison
+GC_OK = {'d': '2026-12-01', 'f': {'lr': 520, 'tb': 505}, 'b': {'lr': 600, 'tb': 550}, 'edges': {'b': []}, 'chk': [True] * 4, 'nb': False, 'st': 'cand'}
+GC_KO = {'d': '2026-11-30', 'f': {'lr': 700, 'tb': 690}, 'b': None, 'edges': {'b': ['bl', 'tr']}, 'chk': [True, False, False, False], 'nb': False, 'st': 'check'}
+GC_NB = {'d': '2026-11-29', 'f': None, 'b': {'lr': 980, 'tb': 970}, 'edges': {'b': []}, 'chk': [False] * 4, 'nb': True, 'st': 'check'}
+NORMAL = [entry(i, gc=[None, GC_OK, GC_KO, GC_NB][i % 4] if i < 8 else None) for i in range(36)] + [
+    entry(100, name=LONG, setName='Extension au nom vraiment très très long pour tester les débordements', qty=9999, gc=GC_OK),
     entry(101, name='SansPrix', price=None, hist=[]),
     entry(102, status='wish', name='Envie 1', prio=True), entry(103, status='wish', name=LONG, alert={'dir': 'below', 'price': 500, 'hit': 1}),
     entry(104, alert={'dir': 'above', 'price': 1, 'hit': 1}, grade={'co': 'Collect Aura', 'g': '9.5', 'cert': '1234567890'}, manual=1234.56),
@@ -40,7 +44,7 @@ NORMAL = [entry(i) for i in range(36)] + [
     entry(108, myPrice={'v': 50, 'est': 40, 'src': 'ebay', 'd': '2026-11-20'}),
     entry(109, rarity='Illustration spéciale rare', price={'value': 0.43, 'updated': '2026-11-25'}, tcp={'normal': {'marketPrice': 60}}),
 ]
-BIG = [entry(i) for i in range(1500)]
+BIG = [entry(i, gc=GC_OK if i % 50 == 1 else GC_KO if i % 50 == 2 else None) for i in range(1500)]
 
 # ---------- fakes for the outside world ----------
 CHART_STUB = 'window.Chart=class{constructor(c,o){this.c=c;(window.__charts=window.__charts||[]).push(o)}destroy(){}update(){}};'
