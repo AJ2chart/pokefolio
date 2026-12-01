@@ -27,6 +27,8 @@ Les notes détaillées restent dans le Projet claude.ai « Gleamvault » ; ce fi
 - 25 nov. 2026 — Les tests sont toujours enregistrés dans `tests/` (des suites gardées seulement dans /tmp avaient été perdues).
 - 29 nov. 2026 — Journal des décisions tenu dans ce fichier, pour que Claude Code y ait accès.
 - 29 nov. 2026 — Les notes détaillées du projet restent privées (Projet claude.ai et page de notes), jamais dans le dépôt : il est public et lisible par tous, historique compris.
+- 1er déc. 2026 — Contrôle béton : un test ne note jamais en dur un numéro de version ou de cache, il le lit dans le code (sinon il casse à chaque nouvelle version, comme `sw_t` le 30 nov.).
+- 1er déc. 2026 — Contrôle béton : les données extrêmes doivent faire apparaître au moins une fois chaque texte conditionnel (sinon un bug dedans passe inaperçu, comme un « NaN » dans « Depuis le … » le 30 nov.).
 
 ## Idées gardées de côté
 - Outil de vérification du centrage des cartes avant gradation (mesure recto/verso, note maximale possible PSA / BGS / CGC), avec une pastille « candidate / à vérifier » dans la collection.
