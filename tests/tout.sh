@@ -12,9 +12,9 @@ run() {   # run <name> <command…>
   printf '%-28s %s  (%ss)\n' "$name" "$([ $code = 0 ] && echo OK || echo 'ÉCHEC')" "$(( $(date +%s) - t0 ))"
   if [ $code != 0 ]; then bad=$((bad+1)); grep -E '^(FAIL|MISSED|  - |\[)|ERREUR|Error|Traceback' "$log" | sed 's/^/      /'; fi
 }
-for f in app.js boot.js i18n.js icons.js sw.js tools/bump.mjs; do run "syntaxe $f" node --check "$f"; done
+for f in js/*.js boot.js i18n.js icons.js sw.js tools/bump.mjs; do run "syntaxe $f" node --check "$f"; done
 run push_t node tests/push_t.mjs
-for s in version_t i18n_t css_t sw_t v150_t auth_t scanfail_t coll_t pentest_t a11y_t gains_t; do run "$s" python3 "tests/$s.py"; done
+for s in version_t decoupage_t i18n_t css_t sw_t v150_t auth_t scanfail_t coll_t pentest_t a11y_t gains_t; do run "$s" python3 "tests/$s.py"; done
 if [ $SLOW = 1 ]; then for s in v150_t auth_t scanfail_t coll_t gains_t; do run "$s --slow" python3 "tests/$s.py" --slow; done; fi
 [ -n "$REF" ] && run rendu_t python3 tests/rendu_t.py --ref "$REF"
 run controle_beton python3 tests/controle_beton.py

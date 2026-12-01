@@ -49,11 +49,11 @@ def tcgdex(route):
     route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
 
 class Suite:
-    """One run of a suite: a browser, the list of failures, and optionally a sabotage of app.js / CSS (selftest)."""
+    """One run of a suite: a browser, the list of failures, and optionally a sabotage of the code (js/*.js, i18n.js, icons.js) / CSS (selftest)."""
     def __init__(self, pw, patch=None, quiet=False):
         self.b = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
         self.patch, self.quiet, self.fails = patch or {}, quiet, []
-        code = ''.join(open(f'{ROOT}/{f}', encoding='utf-8').read() for f in ('app.js', 'i18n.js', 'icons.js') if os.path.exists(f'{ROOT}/{f}'))
+        code = ''.join(open(f'{ROOT}/{f}', encoding='utf-8').read() for f in ['i18n.js', 'icons.js'] + sorted('js/' + f for f in os.listdir(f'{ROOT}/js') if f.endswith('.js')))
         for x, _ in self.patch.get('js', []):
             if x not in code: self.fails.append('run: sabotage not found in the code files: ' + x[:70])
 
@@ -74,7 +74,7 @@ class Suite:
         def router(route):
             u = route.request.url
             if u.startswith(ORIGIN):
-                if self.patch.get('js') and re.search(r'/(app|i18n|icons)\.js', u):   # code files (texts in i18n.js, drawings in icons.js)
+                if self.patch.get('js') and re.search(r'/(js/\w+|i18n|icons)\.js', u):   # code files (js/*.js, texts in i18n.js, drawings in icons.js)
                     r = route.fetch(); body = r.text()
                     for a, z in self.patch['js']:
                         if a in body: body = body.replace(a, z, 1)

@@ -24,17 +24,34 @@ Décisions : `docs/decisions.md` (à lire avant un chantier). Notes détaillées
 ## Le code
 - `index.html` : la page seule (ni script ni bloc `<style>` : la politique de sécurité CSP interdit tout script en ligne ; jamais d'attribut `on…=`, utiliser `data-err` / `data-act` ou `addEventListener`).
 - `styles.css` : tous les styles, chargés dans le `<head>` avant `boot.js` (la page n'est jamais affichée sans style).
-- `i18n.js` : tous les textes FR/EN (objet `I18N`), chargé avant `app.js`.
-- `icons.js` : les dessins SVG (drapeaux, onglets, icônes des Réglages, mot de passe, roue des bonnes affaires, logo de partage), chargé avant `app.js`.
-- `app.js` : toute l'application. `boot.js` : démarrage (police, écran de lancement). `sw.js` : service worker (cache `gleamvault-vNN`, à incrémenter si `sw.js`, les icônes, le manifeste ou la liste des fichiers changent ; il garde les fichiers versionnés `?v=` de la page, `.js` et `.css`).
-- Règles d'écriture : un texte = une clé par ligne dans `i18n.js`, en FR et en EN, dans le même ordre (`tests/i18n_t.py`) ; une règle CSS par ligne au minimum ; pas de nouvelle ligne de plus de ~200 caractères (couper un gabarit après un `${`, jamais au milieu du HTML, sinon le rendu change). Restent plus longues : des textes de `i18n.js`, quelques règles de `styles.css`, deux tracés de `icons.js`, et ≈ 250 lignes anciennes de `app.js` (toutes sous 500).
+- `i18n.js` : tous les textes FR/EN (objet `I18N`), chargé avant `js/`.
+- `icons.js` : les dessins SVG (drapeaux, onglets, icônes des Réglages, mot de passe, roue des bonnes affaires, logo de partage), chargé avant `js/`.
+- `js/*.js` : l'application, en 11 fichiers (voir « Carte du code »), ex-`app.js` découpé le 1er déc. 2026 sans rien réécrire. `boot.js` : démarrage (police, écran de lancement). `sw.js` : service worker (cache `gleamvault-vNN`, à incrémenter si `sw.js`, les icônes, le manifeste ou la liste des fichiers changent ; il garde les fichiers versionnés `?v=` de la page, `.js` et `.css`).
+- Règles d'écriture : un texte = une clé par ligne dans `i18n.js`, en FR et en EN, dans le même ordre (`tests/i18n_t.py`) ; une règle CSS par ligne au minimum ; pas de nouvelle ligne de plus de ~200 caractères (couper un gabarit après un `${`, jamais au milieu du HTML, sinon le rendu change). Restent plus longues : des textes de `i18n.js`, quelques règles de `styles.css`, deux tracés de `icons.js`, et ≈ 250 lignes anciennes de `js/` (toutes sous 500).
 - `supabase/*.sql` : tables et règles d'accès (lancées à la main par l'utilisateur dans Supabase). `supabase/functions/notify-prices/` : éditer `src/`, puis `node tools/build-push.mjs` génère `index.ts` (à coller dans Supabase par l'utilisateur).
 - Noms internes à ne pas changer (données des utilisateurs) : clés `pf_*`, base IndexedDB `pokefolio`, table `user_data`.
 - Supabase : seule la clé publique est dans le code ; ne jamais y mettre de clé secrète.
-- Vérification de syntaxe : `node --check` sur `app.js`, `boot.js`, `i18n.js`, `icons.js`, `sw.js`.
+- Vérification de syntaxe : `node --check` sur chaque `js/*.js`, `boot.js`, `i18n.js`, `icons.js`, `sw.js`.
+
+## Carte du code (`js/`, chargés dans cet ordre par `index.html`, après `i18n.js` et `icons.js`)
+Scripts classiques (pas de module ni d'outil de build) : les fonctions et variables globales sont partagées entre fichiers comme avant. Chaque fichier commence par `'use strict';`.
+| Fonctionnalité | Fichier |
+|---|---|
+| Sécurité (anti-cadre), journal d'erreurs, constantes, jeux, réglages et stockage (`LS`, `pf_*`), collection dans IndexedDB, index des cartes Pokémon (`loadIndex`), file d'appels Scryfall | `js/etat.js` |
+| Prix (`refreshPrices`, `pickPrice`, `entryValue`), état des cartes et alertes de prix, instantanés de valeur | `js/prix.js` |
+| Outils d'affichage : fenêtres (`openModal`), messages (`toast`), retour arrière, images | `js/interface.js` |
+| Comptes et synchro Supabase (`initSupabase`, `syncNow`), notifications de prix appli fermée (Web Push) | `js/compte.js` |
+| Navigation (`route`, `render`, onglets), vue Collection, partage public de la wishlist | `js/collection.js` |
+| Ajouter / recherche Pokémon et Magic | `js/recherche.js` |
+| One Piece, **et la vue Ajouter elle-même (`viewAdd`)**, tirer pour actualiser | `js/onepiece.js` |
+| Scan (Tesseract), reconnaissance par l'image, icônes `XICON` / `BELL` | `js/scan.js` |
+| Fiche carte (`openEntry`, `openCard`), historique des prix | `js/fiche.js` |
+| Vues Wishlist, Valeur (`viewEvo`), Réglages (`viewData`) | `js/vues.js` |
+| Démarrage (doit rester **le dernier** : il lance tout), visite guidée, cartes manuelles, mises à jour (`checkUpdate`, `applyUpdate`), garde de mise en page | `js/demarrage.js` |
+Ordre de chargement : une instruction exécutée au chargement ne peut utiliser qu'une fonction d'un fichier **précédent ou du même fichier** (`tests/decoupage_t.py` vérifie le démarrage, aussi quand les fichiers arrivent lentement).
 
 ## Publier une version
-1. `node tools/bump.mjs` : passe au numéro suivant (format `AAAA.MM.JJ-NNN`, date du jour) partout dans `index.html` (meta `app-version`, commentaire `APP_VERSION = '…'`, `?v=` de `styles.css`, `boot.js`, `i18n.js`, `icons.js`, `app.js`). Il affiche ce qu'il change et refuse, sans rien modifier, si une version est incohérente. Un nouveau fichier de code ou de styles : l'ajouter à `FILES` dans `tools/bump.mjs` et `tests/version_t.py`.
+1. `node tools/bump.mjs` : passe au numéro suivant (format `AAAA.MM.JJ-NNN`, date du jour) partout dans `index.html` (meta `app-version`, commentaire `APP_VERSION = '…'`, `?v=` de `styles.css`, `boot.js`, `i18n.js`, `icons.js` et de chaque `js/*.js`). Il affiche ce qu'il change et refuse, sans rien modifier, si une version est incohérente. Un nouveau fichier de code ou de styles : l'ajouter à `FILES` dans `tools/bump.mjs` et dans la page (`tests/version_t.py` et `tests/decoupage_t.py` le réclament s'il manque).
 2. `MIN_VERSION` (meta `app-min-version`) : jamais touchée par `bump.mjs` ; à changer à la main seulement pour un changement critique (format de synchro).
 3. Lancer les tests (ci-dessous), commit `v-NNN: …` en français, puis demander l'accord avant `git push`.
 
@@ -55,7 +72,8 @@ Décisions : `docs/decisions.md` (à lire avant un chantier). Notes détaillées
   - `python3 tests/i18n_t.py` : textes FR/EN complets, même ordre, une clé par ligne, toute clé de `t('…')` existe.
   - `python3 tests/css_t.py` : `styles.css` chargé dans le `<head>`, jamais de page sans style, une règle par ligne, CSP.
   - `python3 tests/sw_t.py` : vrai service worker, ouverture hors ligne avec styles après installation et mises à jour.
-  - `python3 tests/version_t.py` : même version partout, `tools/bump.mjs` correct.
+  - `python3 tests/version_t.py` : même version partout (y compris chaque `js/*.js` présent sur le disque), `tools/bump.mjs` correct.
+  - `python3 tests/decoupage_t.py` : découpage de `app.js` (`--only lignes` : chaque ligne de l'ancien `app.js` une fois et une seule, même ordre ; `page` : chaque `js/*.js` chargé une fois et commençant par `'use strict';` ; `demarrage` : démarrage et 5 onglets sans erreur, aussi en chargement lent).
 - Prérequis : module Python `playwright` (`pip install playwright`) ; le navigateur utilisé est `/usr/bin/google-chrome`.
 - Tout bug trouvé laisse un test permanent qui le reproduit (vérifié en échec sur l'ancienne version).
 

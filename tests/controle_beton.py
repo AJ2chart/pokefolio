@@ -119,7 +119,7 @@ def run(selftest_patch=None, combos=None, datasets=('normal',), slow_only=False,
             def router(route):
                 u = route.request.url
                 if u.startswith('http://127.0.0.1'):
-                    if selftest_patch and re.search(r'/(app|i18n|icons)\.js', u):   # code files (texts in i18n.js, drawings in icons.js)
+                    if selftest_patch and re.search(r'/(js/\w+|i18n|icons)\.js', u):   # code files (js/*.js, texts in i18n.js, drawings in icons.js)
                         r = route.fetch(); body = r.text()
                         for a, z in selftest_patch.get('js', []):
                             if a in body: body = body.replace(a, z, 1)
@@ -260,7 +260,7 @@ if SELFTEST:
     }
     bad = 0
     for cat, patch in [(c, x) for c, x in CASES.items() if '--only' not in ARGS or c == ARGS[ARGS.index('--only') + 1]]:
-        code = ''.join(open(f'{ROOT}/{f}', encoding='utf-8').read() for f in ('app.js', 'i18n.js', 'icons.js') if __import__('os').path.exists(f'{ROOT}/{f}'))
+        os = __import__('os'); code = ''.join(open(f'{ROOT}/{f}', encoding='utf-8').read() for f in ['i18n.js', 'icons.js'] + sorted('js/' + f for f in os.listdir(f'{ROOT}/js') if f.endswith('.js')))
         for x, _ in patch.get('js', []): assert x in code, 'selftest patch not found: ' + x[:60]
         got = run(patch, combos=[] if patch.get('timing') else [(412, 915, 'phone')], variants=[('dark', 'fr', cat == 'safe')])
         hit = [i for i in got if i[1] == patch.get('cat', cat) and (cat != 'lonesign' or 'lone sign' in i[2])]

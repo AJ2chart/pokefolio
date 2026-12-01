@@ -29,6 +29,7 @@ Les notes détaillées restent dans le Projet claude.ai « Gleamvault » ; ce fi
 - 29 nov. 2026 — Les notes détaillées du projet restent privées (Projet claude.ai et page de notes), jamais dans le dépôt : il est public et lisible par tous, historique compris.
 - 1er déc. 2026 — Contrôle béton : un test ne note jamais en dur un numéro de version ou de cache, il le lit dans le code (sinon il casse à chaque nouvelle version, comme `sw_t` le 30 nov.).
 - 1er déc. 2026 — Contrôle béton : les données extrêmes doivent faire apparaître au moins une fois chaque texte conditionnel (sinon un bug dedans passe inaperçu, comme un « NaN » dans « Depuis le … » le 30 nov.).
+- 1er déc. 2026 — app.js (3 076 lignes) découpé en 11 fichiers dans `js/`, par sections, en déplacement pur (aucune réécriture, scripts classiques, pas d'outil de build, CSP inchangée) : le code devenait trop long pour travailler vite ; `tests/decoupage_t.py` garantit qu'aucune ligne n'a été perdue ni doublée.
 
 ## Idées gardées de côté
 - Outil de vérification du centrage des cartes avant gradation (mesure recto/verso, note maximale possible PSA / BGS / CGC), avec une pastille « candidate / à vérifier » dans la collection.

@@ -1,14 +1,15 @@
 # Same version everywhere, and tools/bump.mjs moves to the next one correctly.
 #   python3 tests/version_t.py [--selftest] [--root DIR]
-# 1. index.html: meta app-version, comment APP_VERSION and ?v= of styles.css, boot.js, i18n.js, icons.js, app.js all equal
+# 1. index.html: meta app-version, comment APP_VERSION and ?v= of styles.css, boot.js, i18n.js, icons.js and every js/*.js file on disk all equal
 # 2. bump.mjs on a copy: number + 1 everywhere, MIN_VERSION untouched (even when it equals the current version)
 # 3. bump.mjs refuses an inconsistent page and changes nothing
 # --selftest: a file left on an old version, a bump that also changes MIN_VERSION, a bump that forgets a file: each must be caught.
-import os, re, shutil, subprocess, sys, tempfile
+import glob, os, re, shutil, subprocess, sys, tempfile
 
 ARGS = sys.argv[1:]
 ROOT = os.path.abspath(ARGS[ARGS.index('--root') + 1] if '--root' in ARGS else '.')
-FILES = ['styles.css', 'boot.js', 'i18n.js', 'icons.js', 'app.js']
+# the code files are the ones on disk (js/*.js): a new file forgotten in the page or in bump.mjs is caught
+FILES = ['styles.css', 'boot.js', 'i18n.js', 'icons.js'] + sorted('js/' + os.path.basename(f) for f in glob.glob(f'{ROOT}/js/*.js'))
 version = lambda html: re.search(r'name="app-version" content="([^"]+)"', html).group(1)
 minv = lambda html: re.search(r'name="app-min-version" content="([^"]+)"', html).group(1)
 
@@ -50,9 +51,9 @@ if '--selftest' in ARGS:
     v = version(html); src = open(BUMP, encoding='utf-8').read(); tmp = tempfile.mkdtemp(prefix='gv-st-')
     def bad_bump(a, z):
         assert a in src, a; p = f'{tmp}/bump_{abs(hash(a))}.mjs'; open(p, 'w', encoding='utf-8').write(src.replace(a, z)); return p
-    cases = {'file left on old version': (html.replace(f'app.js?v={v}', 'app.js?v=2000.01.01-001'), BUMP),
+    cases = {'file left on old version': (html.replace(f'js/scan.js?v={v}', 'js/scan.js?v=2000.01.01-001'), BUMP),
              'bump changes MIN_VERSION': (html, bad_bump("const changes = [];", "const changes = [];html = html.split(cur).join('@@CUR@@');html = html.replaceAll('@@CUR@@', cur);html = html.replace(/app-min-version\" content=\"[^\"]+\"/, 'app-min-version\" content=\"' + next + '\"');")),
-             'bump forgets a file': (html, bad_bump("const FILES = ['styles.css', 'boot.js', 'i18n.js', 'icons.js', 'app.js'];", "const FILES = ['styles.css', 'boot.js', 'i18n.js', 'app.js'];"))}
+             'bump forgets a file': (html, bad_bump("'js/scan.js', ", ""))}
     missed = 0
     for name, (h, b) in cases.items():
         f = check(h, b); print(('caught ' if f else 'MISSED ') + f'{name:26} ' + (f[0][:110] if f else '')); missed += not f

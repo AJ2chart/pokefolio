@@ -2,7 +2,7 @@
 #   python3 tests/sw_t.py [--selftest]
 # 1. first install of this version, then offline
 # 4. this version installed → a next version published → « Update », then offline; files of the older version removed from the cache
-# 4b. « Update » stores the new page and its 5 files (styles.css included) BEFORE reloading (reload blocked in a copy)
+# 4b. « Update » stores the new page and all its files (styles.css included) BEFORE reloading (reload blocked in a copy)
 # 5. the new page served by a worker that does not know styles.css (an older worker the browser has not replaced yet, as after an
 #    update made by v-152): the page stores its own missing files once online, so it still opens offline with its styles
 # --selftest: styles.css not kept by the worker, applyUpdate not storing styles.css, page not storing its missing files: each must be caught.
@@ -37,7 +37,7 @@ class Server:   # one origin whose served folder can be switched (= publishing a
 def make_copy(src, version=None, patches=()):
     d = tempfile.mkdtemp(prefix='gv-'); shutil.copytree(src, d, dirs_exist_ok=True, ignore=SKIP)
     old = ver(src)
-    for f in os.listdir(d):
+    for f in [os.path.relpath(os.path.join(r, n), d) for r, _, ns in os.walk(d) for n in ns]:   # js/ included (file = path from the root)
         if f.endswith(('.html', '.js', '.css')):
             p = os.path.join(d, f); s = open(p, encoding='utf-8').read()
             if version: s = s.replace(old, version)
@@ -59,11 +59,11 @@ def run(cur_patches=()):
     # published versions are simulated with made-up numbers, always above the previous version (this branch may still carry its number)
     cur_v, next_v = '2099.06.30-500', '2099.12.31-999'
     cur = make_copy(CUR, version=cur_v, patches=cur_patches); nxt = make_copy(cur, version=next_v)
-    cur_noreload = make_copy(cur, patches=[('app.js', '  location.reload();\n}', '  window.__reloaded=1;\n}')])
+    cur_noreload = make_copy(cur, patches=[('js/demarrage.js', '  location.reload();\n}', '  window.__reloaded=1;\n}')])
     # a worker of the old model: keeps only scripts (no <link rel="stylesheet">, no .css), under the previous cache name
     # (read from sw.js: the cache number goes up with releases, the test must not break each time)
     cache_n = int(re.search(r"const CACHE = 'gleamvault-v(\d+)';", open(f'{CUR}/sw.js', encoding='utf-8').read()).group(1))
-    cur_oldsw = make_copy(CUR, version=cur_v, patches=[p for p in cur_patches if p[0] == 'app.js'] + [('sw.js', '<(?:script src|link rel="stylesheet" href)="([^":]+)"', '<script src="([^":]+)"'),
+    cur_oldsw = make_copy(CUR, version=cur_v, patches=[p for p in cur_patches if p[0].startswith('js/')] + [('sw.js', '<(?:script src|link rel="stylesheet" href)="([^":]+)"', '<script src="([^":]+)"'),
                                         ('sw.js', '\\.(js|css)$', '\\.js$'),
                                         ('sw.js', f"const CACHE = 'gleamvault-v{cache_n}';", f"const CACHE = 'gleamvault-v{cache_n - 1}';")])
     V = {'cur': ver(cur), 'next': next_v}
@@ -105,11 +105,13 @@ def run(cur_patches=()):
                       f'{label}: offline page has its styles and its tabs {look}')
             except Exception as ex: check(False, f'{label}: offline opening failed — {str(ex).splitlines()[0]}')
             ctx.set_offline(False)
-        files = lambda v: [f'{n}?v={v}' for n in ('styles.css', 'boot.js', 'i18n.js', 'icons.js', 'app.js')]
+        # every file of the app named by the page with ?v= (styles.css first, then boot.js, i18n.js, icons.js, js/*.js), by its name as cached
+        page_files = [os.path.basename(f) for f in re.findall(r'<(?:script src|link rel="stylesheet" href)="([^":?]+)\?v=', open(f'{CUR}/index.html', encoding='utf-8').read())]
+        files = lambda v: [f'{n}?v={v}' for n in page_files]
 
         # 1. first install
         ctx, pg = fresh(cur); open_app(pg); install(pg)
-        check(wait_cached(pg, ['index.html'] + files(V['cur'])), '1. first install: the page and its 5 files (styles.css included) are cached')
+        check(wait_cached(pg, ['index.html'] + files(V['cur'])), f'1. first install: the page and its {len(page_files)} files (styles.css included) are cached')
         open_app(pg)   # next launch (online), then offline
         offline(ctx, pg, '1. first install', V['cur']); ctx.close()
 
@@ -120,7 +122,7 @@ def run(cur_patches=()):
         with pg.expect_navigation(timeout=20000): pg.evaluate('applyUpdate()')
         pg.wait_for_function('!document.getElementById("splash")', timeout=30000)
         check(pg.evaluate("document.querySelector('meta[name=app-version]').content") == V['next'], '4. Update: the next version is shown right away')
-        check(wait_cached(pg, ['index.html'] + files(V['next']), 30000), '4. Update: the next version\'s 5 files are cached (styles.css stored by applyUpdate)')
+        check(wait_cached(pg, ['index.html'] + files(V['next']), 30000), f'4. Update: the next version\'s {len(page_files)} files are cached (styles.css stored by applyUpdate)')
         offline(ctx, pg, '4. this → next version (update button)', V['next'])
         open_app(pg); pg.wait_for_timeout(1500)   # online opening: the worker refreshes the page and drops files no longer named
         left = [x for x in pg.evaluate(CACHED) if f'?v={V["cur"]}' in x]
@@ -135,7 +137,7 @@ def run(cur_patches=()):
         check(until(pg, 'window.__reloaded===1', 15000), '4b. (set-up) applyUpdate ran up to the reload')
         got = pg.evaluate(CACHED)
         miss = [n for n in files(V['next']) if not any(x.endswith(' ' + n) for x in got)]
-        check(not miss, f'4b. Update stores the next version\'s 5 files before reloading (missing: {miss})')
+        check(not miss, f'4b. Update stores the next version\'s {len(page_files)} files before reloading (missing: {miss})')
         ctx.close()
 
         # 5. new page, older worker that does not know styles.css
@@ -151,8 +153,8 @@ def run(cur_patches=()):
 
 if '--selftest' in ARGS:
     cases = {'css not kept by the worker': [('sw.js', '|link rel="stylesheet" href', '')],
-             'applyUpdate without styles': [('app.js', '<(?:script src|link rel="stylesheet" href)="([^":]+)"/g', '<script src="([^":]+)"/g')],
-             'page not repairing the cache': [('app.js', "await c.match(u.href))continue;const r=await fetch(u.href);if(r.ok)await c.put(u.href,r)", "await c.match(u.href)||1)continue;")]}
+             'applyUpdate without styles': [('js/demarrage.js', '<(?:script src|link rel="stylesheet" href)="([^":]+)"/g', '<script src="([^":]+)"/g')],
+             'page not repairing the cache': [('js/demarrage.js', "await c.match(u.href))continue;const r=await fetch(u.href);if(r.ok)await c.put(u.href,r)", "await c.match(u.href)||1)continue;")]}
     missed = 0
     for name, p in cases.items():
         print(f'--- sabotage: {name}'); f = run(p)

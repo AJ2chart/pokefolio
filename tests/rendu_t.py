@@ -71,7 +71,7 @@ def run(cur_patch_css=None, cur_patch_js=None):
             def router(route):
                 u = route.request.url
                 if u.startswith(base):
-                    if side == 'cur' and cur_patch_js and any(f'/{f}.js' in u for f in ('app', 'i18n', 'icons')):
+                    if side == 'cur' and cur_patch_js and (any(f'/{f}.js' in u for f in ('app', 'i18n', 'icons')) or '/js/' in u):
                         r = route.fetch(); body = r.text()
                         for a, z in cur_patch_js:
                             if a in body: body = body.replace(a, z, 1)

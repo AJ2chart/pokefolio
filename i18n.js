@@ -1,7 +1,7 @@
 /* Gleamvault — every text of the app, French and English.
    One key per line, same keys in the same order in both languages (checked by tests/i18n_t.py).
    {n}, {d}… are filled in by t(); « (s) » agrees with {n}; a key ending in 1 is used when n = 1.
-   Loaded before app.js (index.html). */
+   Loaded before js/*.js (index.html). */
 const I18N = {
 fr:{
  nav_collection:'Collection',

@@ -24,7 +24,7 @@ def check(i18n_src, code):
 
 def files(root):
     src = open(f'{root}/i18n.js', encoding='utf-8').read()
-    code = ''.join(open(f'{root}/{f}', encoding='utf-8').read() for f in ('app.js', 'boot.js'))
+    code = ''.join(open(f'{root}/{f}', encoding='utf-8').read() for f in ['boot.js'] + sorted('js/' + f for f in __import__('os').listdir(f'{root}/js') if f.endswith('.js')))
     return src, code
 
 src, code = files(ROOT)

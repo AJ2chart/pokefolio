@@ -1,4 +1,4 @@
-/* Gleamvault — drawings (SVG) used by app.js. Loaded before app.js (index.html).
+/* Gleamvault — drawings (SVG) used by js/*.js. Loaded before js/*.js (index.html).
    Long drawings are cut between two tags and joined with + : the text is exactly the same. */
 // language flags (language picker, card badges, card sheet)
 const FLAGS = {

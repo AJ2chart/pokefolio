@@ -1,11 +1,12 @@
 // Next version everywhere in index.html: meta app-version, comment APP_VERSION = '…', and ?v= of the app's own files
-// (styles.css, boot.js, i18n.js, icons.js, app.js). Format AAAA.MM.JJ-NNN: today's date, number + 1. Never touches MIN_VERSION.
+// (styles.css, boot.js, i18n.js, icons.js and the code files js/*.js). Format AAAA.MM.JJ-NNN: today's date, number + 1. Never touches MIN_VERSION.
 //   node tools/bump.mjs            (folder: the repository root; another folder can be given, used by tests/version_t.py)
 // Stops with an error, changing nothing, if the versions are not all the same before, or not all the new one after.
 import fs from 'fs';
 
 const dir = process.argv[2] || '.', file = `${dir}/index.html`;
-const FILES = ['styles.css', 'boot.js', 'i18n.js', 'icons.js', 'app.js'];
+const FILES = ['styles.css', 'boot.js', 'i18n.js', 'icons.js', 'js/etat.js', 'js/prix.js', 'js/interface.js', 'js/compte.js', 'js/collection.js',
+  'js/recherche.js', 'js/onepiece.js', 'js/scan.js', 'js/fiche.js', 'js/vues.js', 'js/demarrage.js'];
 const fail = msg => { console.error('ERREUR : ' + msg + '\nRien n’a été modifié.'); process.exit(1); };
 
 // every place that must carry the version; returns the problems found for version v
@@ -13,7 +14,7 @@ export function problems(html, v) {
   const out = [];
   if (!html.includes(`<meta name="app-version" content="${v}">`)) out.push('meta app-version ≠ ' + v);
   if (!new RegExp(`APP_VERSION = '${v.replace(/\./g, '\\.')}'`).test(html)) out.push(`commentaire APP_VERSION ≠ '${v}'`);
-  const named = [...html.matchAll(/(?:src|href)="([\w.-]+\.(?:js|css))(?:\?v=([^"]*))?"/g)];   // the app's own files named by the page
+  const named = [...html.matchAll(/(?:src|href)="([\w./-]+\.(?:js|css))(?:\?v=([^"]*))?"/g)];   // the app's own files named by the page
   for (const f of FILES) {
     const n = named.filter(m => m[1] === f);
     if (n.length !== 1) out.push(`${f} est nommé ${n.length} fois dans la page (attendu : 1)`);
