@@ -35,6 +35,8 @@ Les notes détaillées restent dans le Projet claude.ai « Gleamvault » ; ce fi
 - 1er déc. 2026 — Documentation : les notes du Projet font foi ; README et page de notes mis à jour seulement au Contrôle béton ; CLAUDE.md garde l'essentiel, les notes complètes ne sont relues que pour un chantier d'architecture.
 - 1er déc. 2026 — « Vérifier pour la gradation » (idée gardée de côté, lancée) : centrage recto ET verso, bords et coins, pastille « Candidate / À vérifier » et filtre ; gratuit, tout dans le téléphone, aucune photo gardée ni envoyée, seules les mesures ; toujours « note maximale permise par le centrage », jamais une note prévue (± 1 point).
 - 1er déc. 2026 — Barèmes de centrage : seulement les textes officiels (PSA lu sur sa page ; CGC et Beckett copiés par l'utilisateur, leurs pages refusant les robots), datés dans le code. Beckett indique aujourd'hui « 50/50 all around » au recto pour le 10 (et non « 50/50 dans un sens, 55/45 dans l'autre ») ; CGC ne donne aucun chiffre de centrage TCG sous 10, donc rien n'est affiché.
+- 2 déc. 2026 — Scan en mode document (brief `docs/briefs/scan-document.md`) : la carte est détectée en direct, détourée et redressée avant la reconnaissance, car une photo prise au hasard puis recadrée après coup fait échouer l'empreinte d'image et la lecture du texte ; v1 d'abord, puis réglages au fil des retours d'expérience.
+- 2 déc. 2026 — Les briefs de chantier sont déposés dans `docs/briefs/` pour que Claude Code y ait accès (le dépôt étant public, ils ne contiennent rien de privé).
 
 ## Idées gardées de côté
 - (aucune pour l'instant)
