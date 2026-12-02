@@ -371,7 +371,10 @@ def ecrans(s):
 
 SABOTAGES = {
     'toploader': {'js': [('    if(inner)best=inner;', '')], 'only': 'coins'},
-    'boitier': {'js': [('const CG_RMIN=0.62,CG_RMAX=0.84;', 'const CG_RMIN=0.5,CG_RMAX=0.84;')], 'only': 'coins'},
+    'proportions': {'js': [('const CG_RMIN=0.65,CG_RMAX=0.84;', 'const CG_RMIN=0.5,CG_RMAX=0.84;')], 'only': 'coins'},
+    'marge': {'js': [('c.Q.every(p=>cgInside(p,big))', 'c.Q.every(p=>cgInside(p,best.Q))')], 'only': 'coins'},
+    'sous-plastique': {'js': [('&&Math.abs(b.n-pn)>12)', ')')], 'only': 'coins'},
+    'coupee': {'js': [("return{why:cands.length||cgCut(G,E,L)?'cut':'none',G};", "return{why:cands.length?'cut':'none',G};")], 'only': 'direct'},
     'affinage': {'js': [('  if(out.some((p,i)=>Math.hypot(p[0]-C[i][0],p[1]-C[i][1])>size*0.03))return null;', '  out.forEach(p=>{p[0]+=9});')], 'only': 'coins'},
     'chemin': {'js': [('import(PHASH_URL())', "import('./tools/phash.mjs')")], 'only': 'image'},
     'empreinte': {'js': [("const fp=img.cgCard?mod.cardFingerprints(g,w,hh,game):", "const fp=0?mod.cardFingerprints(g,w,hh,game):"),
@@ -383,7 +386,7 @@ SABOTAGES = {
     'reflet': {'js': [('const SCAN_SHARP=0.035,SCAN_GLARE=0.02;', 'const SCAN_SHARP=0.035,SCAN_GLARE=2;')], 'only': 'qualite'},
     'flou': {'js': [('const SCAN_SHARP=0.035,SCAN_GLARE=0.02;', 'const SCAN_SHARP=0.5,SCAN_GLARE=0.02;')], 'only': 'qualite'},
     'clavier': {'js': [("ArrowUp:[0,-st],ArrowDown:[0,st]}[ev.key];", "ArrowUp:[0,-st],ArrowDown:[0,st]}[ev.key+'x'];")], 'only': 'coins_main'},
-    'loupe': {'js': [('selBtns();paint();showLoupe(best)};', 'selBtns();paint()};')], 'only': 'coins_main'},
+    'loupe': {'js': [('  function showLoupe(i){', '  function showLoupe(i){return;')], 'only': 'coins_main'},
     'recentrer': {'js': [("box.querySelector('[data-cgreset]').onclick=()=>{C=cgDefault(o.w,o.h);paint()};", "box.querySelector('[data-cgreset]').onclick=()=>{paint()};")], 'only': 'coins_main'},
     'stable': {'js': [('    if(!steady)stableAt=now;\n', '')], 'only': 'direct'},
     'trop-tot': {'js': [('const SCAN_STILL=500;', 'const SCAN_STILL=0;')], 'only': 'direct'},

@@ -281,9 +281,9 @@ function cgDetect(o,opt={}){
   const band=Q=>{const cx=Q.reduce((a,p)=>a+p[0],0)/4,cy=Q.reduce((a,p)=>a+p[1],0)/4,d=Math.max(2,Math.min(G.w,G.h)*0.012);
     return[0,1,2,3].map(i=>{const o=cgBand(G,Q[i],Q[(i+1)%4],cx,cy,-d),n=cgBand(G,Q[i],Q[(i+1)%4],cx,cy,d);return o==null||n==null?null:{o,n}})};
   const edge=Q=>band(Q).map(b=>b&&b.n-b.o);
-  // boîtier gradé : ses deux côtés en plastique, mêlés à d'autres bords (étiquette, carte) ; deux côtés opposés suffisent alors
+  // (boîtier gradé : le contour retenu peut mêler ses côtés en plastique à d'autres bords, l'étiquette, le bas de la carte)
   const bb=band(best.Q),ev=bb.map(b=>b&&b.n-b.o),pq=ev.map(v=>v!=null&&v>-8&&v<45),be=ev.filter((v,i)=>pq[i]);
-  if(be.length>=3||(pq[0]&&pq[2])||(pq[1]&&pq[3])){
+  if(be.length>=3){
     const pl=cgMedian(be);   // l'écart de teinte que donne le plastique : un vrai bord de carte en a un autre
     // et la teinte du plastique lui-même : sous un vrai bord de carte, on voit la carte, pas le plastique (bas de l'étiquette)
     const pn=cgMedian(bb.filter((b,i)=>pq[i]).map(b=>b.n));
