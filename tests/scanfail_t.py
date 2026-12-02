@@ -36,8 +36,14 @@ def open_add(s, vw, vh, game, theme='dark', lang='fr'):
     return ctx, pg
 
 def done(pg):   # the scan is over: no spinner left in the scan window, or the window is gone
-    pg.wait_for_function("!document.querySelector('#scanStatus')||!document.querySelector('#scanStatus .spin')", timeout=30000)
-    pg.wait_for_timeout(300)
+    # document mode (2 Dec. 2026): this photo has no card outline, so the 4 corners are asked by hand; the test accepts the
+    # rectangle offered (as a user tapping « Valider ») and the scan goes on
+    for _ in range(3):
+        pg.wait_for_function("!document.querySelector('#scanStatus')||!document.querySelector('#scanStatus .spin')", timeout=30000)
+        pg.wait_for_timeout(300)
+        b = pg.locator('[data-cgok], [data-anyway]')
+        if not b.count(): return
+        b.first.click()
 
 def fail(s):
     for vw, vh, label in [(340, 640, 'small phone'), (390, 844, 'phone'), (1280, 800, 'PC')]:
@@ -90,12 +96,11 @@ def ok(s):
     s.errors(pg, 'One Piece ok', journal=False); ctx.close()
 
 SABOTAGES = {
-    'raw-text': {'js': [("outEl.innerHTML='';\n      scanHelp(outEl,showRec(outEl,r,pkInfo,pick)?null:'scan_tips','scanInput');",
-                         "outEl.innerHTML='Texte lu : '+esc(top+' '+b1);\n      scanHelp(outEl,showRec(outEl,r,pkInfo,pick)?null:'scan_tips','scanInput');")], 'only': 'fail'},
-    'mg-noise': {'js': [('if(/\\p{L}{3,}/u.test(top)){closeModal();apply(top)', 'if(top){closeModal();apply(top)')], 'only': 'fail'},
-    'wrong-camera': {'js': [("outEl.innerHTML='';scanHelp(outEl,'scan_mg_tips','mScan');", "outEl.innerHTML='';scanHelp(outEl,'scan_mg_tips','scanInput');")], 'only': 'fail'},
-    'no-rescan': {'js': [("<button class=\"btn primary\" type=\"button\" data-rescan>📷 ${t('scan_again')}</button>`);\n  outEl.querySelector('[data-rescan]').onclick=",
-                         "`);\n  if(0)outEl.querySelector('[data-rescan]').onclick=")], 'only': 'fail'},
+    'raw-text': {'js': [("if(!last)return{retry:true,r};\n      fail(r);return;",
+                         "if(!last)return{retry:true,r};\n      fail(r);outEl.insertAdjacentText('afterbegin','Texte lu : '+top+' '+b1);return;")], 'only': 'fail'},
+    'mg-noise': {'js': [('if(/\\p{L}{3,}/u.test(nm)){closeModal();apply(nm)', 'if(nm){closeModal();apply(nm)')], 'only': 'fail'},
+    'wrong-camera': {'js': [("scanHelp(outEl,'scan_mg_tips','mScan',ui.adjust);", "scanHelp(outEl,'scan_mg_tips','scanInput',ui.adjust);")], 'only': 'fail'},
+    'no-rescan': {'js': [("  outEl.querySelector('[data-rescan]').onclick=()=>{closeModal();", "  if(0)outEl.querySelector('[data-rescan]').onclick=()=>{closeModal();")], 'only': 'fail'},
     'sideways': {'css': '#scanOut{width:700px!important;white-space:nowrap}', 'only': 'fail'},
     'pk-not-opened': {'js': [('if(found.length===1)openCard(lang,found[0].c.id);', 'if(0)openCard(lang,found[0].c.id);')], 'only': 'ok'},
 }

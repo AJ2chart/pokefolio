@@ -976,3 +976,32 @@ canvas{max-width:100%}
 .gc-ck{display:flex;align-items:center;gap:10px;min-height:32px;font-size:14px}
 .gc-ck input{width:24px;height:24px;flex:none;margin:0;accent-color:var(--accent)}
 .gc-save{justify-content:flex-end;padding:6px 0 2px}
+/* scan en mode document (2 déc. 2026) : caméra en direct, carte redressée, coins à la main */
+.scl{padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.scl-h{margin:0 40px 10px 0}
+.scl-view{position:relative;width:100%;aspect-ratio:3/4;max-height:58vh;background:#000;border-radius:12px;overflow:hidden}
+.scl-view[hidden]{display:none}
+.scl-v{display:block;width:100%;height:100%;object-fit:contain}
+.scl-o{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.scl-hint{min-height:2.8em;margin:10px 0;text-align:center;font-weight:600}
+.scl-btns{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.scl-shot{flex:none;width:64px;height:64px;border-radius:50%;border:4px solid var(--text);background:var(--accent);cursor:pointer}
+.scl-shot:disabled{opacity:.4;cursor:default}
+.scl-shot[hidden]{display:none}
+.scl-shot:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.scan-res{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.scan-res[hidden]{display:none}
+.scan-pv{width:150px;height:auto;aspect-ratio:63/88;border-radius:10px;background:var(--card2)}
+.scan-txt{flex:1;min-width:180px}
+.scan-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.cg-ed{position:relative;width:fit-content;margin:0 auto 10px}
+.cg-cv{display:block;border-radius:8px;touch-action:none;cursor:crosshair}
+.cg-cv:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.cg-loupe{position:absolute;border-radius:50%;border:2px solid #fff;box-shadow:0 4px 16px rgba(0,0,0,.5);pointer-events:none}
+.cg-loupe[hidden]{display:none}
+.cg-corners{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.cg-corners .chip{min-height:32px;padding:6px 12px}
+#scanEd:empty{display:none}
+#scanEd{margin-bottom:12px}
+.scan-res.editing .scan-pv{display:none}
+.modal.scanm{max-height:100dvh;overflow-y:auto}

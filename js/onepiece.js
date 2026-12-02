@@ -57,7 +57,7 @@ function viewAddOp(m){
           esc(S.q)}" autocomplete="off" enterkeyhint="search"><button type="button" class="sclear" aria-label="${esc(t('clear_search'))}" title="${
           esc(t('clear_search'))}" hidden><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><label class="scanic" title="${
           esc(t('scan_title'))}" aria-label="${esc(t('scan_title'))}">${
-          CAM}<input type="file" accept="image/*" capture="environment" id="oScan" hidden></label></div>
+          CAM}<input type="file" accept="image/*" id="oScan" hidden></label></div>
       <button type="button" class="btn cf-toggle ${opOpen?'on':''}" id="ofToggle" aria-expanded="${opOpen}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="cf-count" id="ofCount"></span></button>
     </div>
     <div class="cf-panel ${opOpen?'open':''}" id="ofPanel">
@@ -111,8 +111,9 @@ function viewAddOp(m){
   oq.oninput=()=>{clearTimeout(timer);timer=setTimeout(go,250)};
   searchEase(oq,()=>{clearTimeout(timer);go()});
   oq.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();clearTimeout(timer);go();oq.blur()}};
-  m.querySelector('#oScan').onchange=ev=>{const f=ev.target.files[0];ev.target.value='';if(f)scanOp(f,lang,q=>{oq.value=q;S.set='';oset.value='';go()})};
-  scanFirstHelp(m.querySelector('#oScan'),'scan_op_tips');
+  const oDone=q=>{oq.value=q;S.set='';oset.value='';go()};
+  m.querySelector('#oScan').onchange=ev=>{const f=ev.target.files[0];ev.target.value='';if(f)scanOp(f,lang,oDone)};
+  scanFirstHelp(m.querySelector('#oScan'),'scan_op_tips',src=>scanOp(src,lang,oDone));
   oset.onchange=()=>{S.set=oset.value;go()};
   m.querySelector('#osort').onchange=e=>{S.sort=e.target.value;go()};
   m.querySelector('#orar').onchange=e=>{S.rar=e.target.value;go()};
@@ -121,23 +122,20 @@ function viewAddOp(m){
   res.innerHTML=`<p class="muted"><span class="spin"></span> ${t('op_loading')}</p>`;
   draw();
 }
-async function scanOp(file,lang,apply){
-  const m=openModal(`<div class="mpad"><h2 style="margin:0 40px 12px 0">📷 ${t('scan_title')}</h2>
-    <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start"><img id="scanPrev" alt="" style="width:150px;border-radius:10px;background:var(--card2)">
-    <div style="flex:1;min-width:180px"><p id="scanStatus"><span class="spin"></span> ${t('scan_loading')}</p><div id="scanOut" class="small"></div></div></div></div>`,'sm');
-  const st=m.querySelector('#scanStatus'),outEl=m.querySelector('#scanOut');
-  let img;try{img=await fileToImage(file);m.querySelector('#scanPrev').src=img.src}catch(e){st.textContent=t('import_bad');return}
-  const rec=recognize(img,'op',lang).catch(()=>null);
+// One Piece: the card number at the bottom right (OP01-001…); the picture picks the version (normal, parallel, manga…)
+function scanOp(src,lang,apply){return scanStart(src,{inputId:'oScan',read:(img,ui,last,prev)=>scanReadOp(img,ui,last,prev,lang,apply)})}
+async function scanReadOp(img,ui,last,prev,lang,apply){
+  const {st,outEl}=ui;
+  const rec=recognize(img,'op',lang).catch(()=>null).then(r=>last?mergeRec(prev&&prev.r,r):r);
   const opInfo=id=>{const c=opIdx?.cards.find(x=>x.i===id);return c&&{n:opName(c.n)+(opVer(c)?' · '+t('opv_'+opVer(c)):''),i:c.im,l:c.l,st:c.s,sn:c.sn,lang}};
   const pick=id=>{closeModal();openCard(lang,'op:'+id)};
   await loadOpIndex().catch(()=>{});
   try{
     const w=await getOcr('en');
-    st.innerHTML=`<span class="spin"></span> ${t('scan_reading')}`;
     await w.setParameters({tessedit_char_whitelist:'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ- '});
     const texts=[];let num='';
     for(const flt of['grayscale(1) contrast(1.7)','grayscale(1) invert(1) contrast(2.2)','grayscale(1) contrast(3) brightness(1.2)']){
-      for(const[x0,x1,y0,y1]of[[0.55,1,0.9,0.99],[0.5,1,0.86,0.96]]){texts.push((await w.recognize(cropCanvas(img,x0,x1,y0,y1,4,flt))).data.text);num=parseOpNum(texts);if(num)break}
+      for(const z of SCAN_ZONES.op.num){texts.push((await w.recognize(scanZone(img,z,4,flt))).data.text);num=parseOpNum(texts);if(num)break}
       if(num)break;st.innerHTML=`<span class="spin"></span> ${t('scan_retry')}`;
     }
     await w.setParameters({tessedit_char_whitelist:''});
@@ -146,12 +144,14 @@ async function scanOp(file,lang,apply){
     if(num){const v=r&&r.find(x=>(opIdx?.cards.find(c=>c.i===x.id)?.l)===num);if(v&&v.s<=36){closeModal();apply(num);openCard(lang,'op:'+v.id);return}
       closeModal();apply(num);toast(t('scan_op_num',{n:num}));return}
     if(recSure(r)){pick(r[0].id);return}
+    if(!last)return{retry:true,r};
     st.innerHTML=`<b>${t(r&&r.length?'scan_rec_only':'scan_fail')}</b>`;
     outEl.innerHTML='';
-    scanHelp(outEl,showRec(outEl,r,opInfo,pick)?null:'scan_op_tips','oScan');
+    scanHelp(outEl,showRec(outEl,r,opInfo,pick)?null:'scan_op_tips','oScan',ui.adjust);
   }catch(e){
     const r=await rec;
     if(recSure(r)){pick(r[0].id);return}
+    if(!last)return{retry:true,r};
     st.innerHTML=`<b>${t(r&&r.length?'scan_rec_only':'scan_fail')}</b>`;
     if(!showRec(outEl,r,opInfo,pick))outEl.textContent=t('err_net');
   }
@@ -209,8 +209,9 @@ function viewAdd(m){
     sset.onchange=()=>{search.parked='';search.page=1;go()};
     m.querySelector('#ssort').onchange=e=>{settings.searchSort=e.target.value;saveSettings();search.page=1;go()};
     m.querySelector('#secretOnly').onclick=e=>{settings.secretOnly=!settings.secretOnly;saveSettings();e.currentTarget.classList.toggle('on',settings.secretOnly);e.currentTarget.setAttribute('aria-pressed',settings.secretOnly);search.page=1;go()};
-    m.querySelector('#scanInput').onchange=ev=>{const f=ev.target.files[0];ev.target.value='';if(f)scanCard(f,data,lang,q=>{sq.value=q;sset.value='';search.page=1;go()})};
-    scanFirstHelp(m.querySelector('#scanInput'),'scan_tips');
+    const pDone=q=>{sq.value=q;sset.value='';search.page=1;go()};
+    m.querySelector('#scanInput').onchange=ev=>{const f=ev.target.files[0];ev.target.value='';if(f)scanCard(f,data,lang,pDone)};
+    scanFirstHelp(m.querySelector('#scanInput'),'scan_tips',src=>scanCard(src,data,lang,pDone));
     go();
   }).catch(()=>{info.textContent=t('err_net')});
 }

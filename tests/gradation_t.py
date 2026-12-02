@@ -83,7 +83,7 @@ def upload(data, name='photo.png'): return {'name': name, 'mimeType': 'image/png
 
 MEASURE = """async b64=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
   const url=URL.createObjectURL(new Blob([u],{type:'image/png'})),img=new Image();await new Promise((a,b)=>{img.onload=a;img.onerror=b;img.src=url});
-  const r=gcAnalyze(gcPixels(img));URL.revokeObjectURL(url);if(r.err)return{err:r.err};const m=gcRatio(r.auto.L);
+  const r=gcAnalyze(cgPixels(img));URL.revokeObjectURL(url);if(r.err)return{err:r.err};const m=gcRatio(r.auto.L);
   return{nb:r.auto.nb,lr:m?m.lr/10:null,tb:m?m.tb/10:null,white:r.auto.nb?[]:gcWhitening(r.w,r.auto)}}"""
 def measure(pg, png): return pg.evaluate(MEASURE, base64.b64encode(png).decode())
 
@@ -357,7 +357,7 @@ def ecrans(s):
 
 SABOTAGES = {
     'ratio faux':        {'js': [('return{lr:Math.round(Math.max(l,r)/(l+r)*1000)', 'return{lr:Math.round(Math.max(l,r)/(l+r)*1040)')], 'only': 'mesure'},
-    'bords grossiers':   {'js': [('  C=gcOrder(gcRefine(o,C,bg,S,thr)||C);', '  C=gcOrder(C);')], 'only': 'mesure'},
+    'bords grossiers':   {'js': [('  C=cgOrder(cgRefine(o,C,bg,S,thr)||C);', '  C=cgOrder(C);')], 'only': 'mesure'},
     'verso ignoré':      {'js': [('const sf=fv==null?\'na\':gcFaceState(fv,gr.f),sb=gcFaceState(bv,gr.b);', "const sf=fv==null?'na':gcFaceState(fv,gr.f),sb='ok';")], 'only': 'faces'},
     'pas de limite':     {'js': [('return v<=a?\'ok\':v<=Math.max(b,a+GC_U)?\'lim\':\'ko\';', "return v<=b?'ok':'ko';")], 'only': 'faces'},
     'barème PSA faux':   {'js': [("grades:[{g:'10',f:[55,60],b:75}", "grades:[{g:'10',f:[55,60],b:80}")], 'only': 'bareme'},

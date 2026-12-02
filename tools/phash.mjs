@@ -101,6 +101,14 @@ export function photoFingerprints(g, w, h, game = 'pk') {
   return out;
 }
 
+// fingerprints of a card already found and straightened (scan in document mode, 2 Dec. 2026): the picture IS the card, exactly
+// like the official picture, so no guessing of the frame; only one slightly tighter crop to absorb a corner placed a little off
+export function cardFingerprints(g, w, h, game = 'pk') {
+  const out = [fingerprint(g, w, h, game)];
+  const c = crop(g, w, h, [0.012, 0.988, 0.009, 0.991]); out.push(fingerprint(c.g, c.w, c.h, game));
+  return out;
+}
+
 // best matches of a photo among { id: fingerprint } — score = distance on the whole card + distance on the artwork (0…128, lower is better)
 export function bestMatches(prints, table, n = 6) {
   const best = [];

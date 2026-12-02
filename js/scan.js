@@ -20,7 +20,7 @@ async function getOcr(lang){
 }
 function fileToImage(file){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)})}
 function cropCanvas(img,x0,x1,y0,y1,scale,filter='grayscale(1) contrast(1.7)'){
-  const W=img.naturalWidth,H=img.naturalHeight,sw=(x1-x0)*W,sh=(y1-y0)*H,k=Math.min(scale,2400/sw);
+  const W=img.naturalWidth||img.width,H=img.naturalHeight||img.height,sw=(x1-x0)*W,sh=(y1-y0)*H,k=Math.min(scale,2400/sw);
   const c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);
   const x=c.getContext('2d');x.filter=filter;x.drawImage(img,x0*W,y0*H,sw,sh,0,0,c.width,c.height);return c;
 }
@@ -60,14 +60,20 @@ async function loadFp(key){
   catch(_){if(c){fpTables[key]=c.h;return c.h}return null}
 }
 // best candidates [{id, s}] (s = 0…128, lower is closer), or null when the fingerprints are not available yet
+// import() resolves a relative path against THIS file (js/), not the page: './tools/phash.mjs' pointed to js/tools/ (missing) since
+// app.js was split on 1 Dec. 2026 and recognition by the picture silently stopped working; the path is now taken from the page
+const PHASH_URL=()=>new URL('tools/phash.mjs',document.baseURI).href;
 async function recognize(img,game,lang){
   const key=game==='op'||game==='mg'?game:'pk-'+lang;
-  const [mod,table]=await Promise.all([phashMod||(phashMod=import('./tools/phash.mjs')),loadFp(key)]);
+  const [mod,table]=await Promise.all([phashMod||(phashMod=import(PHASH_URL()).catch(e=>{phashMod=null;throw e})),loadFp(key)]);
   if(!table||!Object.keys(table).length)return null;
-  const sc=Math.min(1,1400/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.max(1,Math.round(img.naturalWidth*sc)),hh=Math.max(1,Math.round(img.naturalHeight*sc));
+  const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;
+  const sc=Math.min(1,1400/Math.max(iw,ih)),w=Math.max(1,Math.round(iw*sc)),hh=Math.max(1,Math.round(ih*sc));
   const cv=document.createElement('canvas');cv.width=w;cv.height=hh;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,w,hh);
   const g=mod.toGray(x.getImageData(0,0,w,hh).data,w,hh);
-  return mod.bestMatches(mod.photoFingerprints(g,w,hh,game),table,6).filter(m=>m.s<=46);
+  // a straightened card (document mode) is compared as it is; a raw photo still has to guess where the card is
+  const fp=img.cgCard?mod.cardFingerprints(g,w,hh,game):mod.photoFingerprints(g,w,hh,game);
+  return mod.bestMatches(fp,table,6).filter(m=>m.s<=46);
 }
 const REC_SURE=26;   // a match this close, well ahead of the next one, is the card
 const recSure=r=>r&&r.length&&r[0].s<=REC_SURE&&(!r[1]||r[1].s-r[0].s>=8);
@@ -90,43 +96,191 @@ function scanTipsHtml(){
     }<span class="stip-b ${ok?'ok':'ko'}" aria-hidden="true">${ok?'✓':'✗'}</span><span class="stip-t">${t('scan_h_'+k)}</span></li>`).join('')}</ul>`;
 }
 // first scan ever: the tips are shown once before the camera opens (« déjà vu » flag pf_scanhelp, set as soon as they are shown)
-function scanFirstHelp(input,tipsKey){
+// Scan in document mode (2 Dec. 2026): a tap on the scan button opens the live camera (scanLive) instead of the file chooser;
+// « Importer une photo » there opens the file chooser for real (input.dataset.direct lets that one click through).
+// Called again on the same button (the Add view is wired a second time when the card index arrives): one listener only, with the
+// latest run (two listeners opened the camera twice).
+function scanFirstHelp(input,tipsKey,run){
   if(!input)return;
+  input.scanRun=run;if(input.scanWired)return;input.scanWired=1;
   input.addEventListener('click',ev=>{
-    if(+LS.get('pf_scanhelp',0))return;
-    ev.preventDefault();flagSet('pf_scanhelp',1);
+    if(input.dataset.direct){delete input.dataset.direct;return}
+    ev.preventDefault();
+    const live=()=>scanLive(input,input.scanRun);
+    if(+LS.get('pf_scanhelp',0))return live();
+    flagSet('pf_scanhelp',1);
     const m=openModal(`<div class="mpad"><h2 class="stip-h">📷 ${t('scan_h_title')}</h2><p class="small">${t(tipsKey)}</p>${scanTipsHtml()}
       <button class="btn primary" type="button" data-scango>📷 ${t('scan_h_go')}</button></div>`,'sm');
-    m.querySelector('[data-scango]').onclick=()=>{closeModal();input.click()};
+    m.querySelector('[data-scango]').onclick=()=>{closeModal();live()};
   });
 }
-function scanHelp(outEl,tipsKey,inputId){
-  outEl.insertAdjacentHTML('beforeend',`${tipsKey?`<p>${t(tipsKey)}</p>${scanTipsHtml()}`:''}${''
-    }<button class="btn primary" type="button" data-rescan>📷 ${t('scan_again')}</button>`);
+// open the file chooser itself (gallery or camera of the phone), not the live scanner
+function scanImport(input){if(!input)return;input.dataset.direct='1';input.click();delete input.dataset.direct}
+function scanHelp(outEl,tipsKey,inputId,adjust){
+  outEl.insertAdjacentHTML('beforeend',`${tipsKey?`<p>${t(tipsKey)}</p>${scanTipsHtml()}`:''}<div class="scan-btns">${''
+    }<button class="btn primary" type="button" data-rescan>📷 ${t('scan_again')}</button>${adjust?`<button class="btn" type="button" data-cgadj>${
+    t('scan_adjust_btn')}</button>`:''}</div>`);
   outEl.querySelector('[data-rescan]').onclick=()=>{closeModal();document.getElementById(inputId)?.click()};
+  if(adjust)outEl.querySelector('[data-cgadj]').onclick=adjust;
 }
-async function scanCard(file,data,lang,apply){
-  const m=openModal(`<div class="mpad"><h2 style="margin:0 40px 12px 0">📷 ${t('scan_title')}</h2>
-    <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start"><img id="scanPrev" alt="" style="width:150px;border-radius:10px;background:var(--card2)">
-    <div style="flex:1;min-width:180px"><p id="scanStatus"><span class="spin"></span> ${t('scan_loading')}</p><div id="scanOut" class="small"></div></div></div></div>`,'sm');
-  const st=m.querySelector('#scanStatus'),outEl=m.querySelector('#scanOut');
-  let img;try{img=await fileToImage(file);m.querySelector('#scanPrev').src=img.src}catch(e){st.textContent=t('import_bad');return}
-  const rec=recognize(img,'pk',lang).catch(()=>null);
+/* ---------- live camera: card outline over the picture, hints, automatic shot when the card stays still ---------- */
+const SCAN_STILL=500;   // ms of a steady outline before the automatic shot
+const SCAN_SHARP=0.035,SCAN_GLARE=0.02;   // straightened card refused below this sharpness / above this share of burnt pixels
+let scanCam=null;   // the open camera stream (one at a time), stopped on close and when the app goes to the background
+function scanCamStop(){if(scanCam){try{scanCam.getTracks().forEach(k=>k.stop())}catch(_){}scanCam=null}}
+async function scanLive(input,run){
+  const m=openModal(`<div class="scl"><h2 class="scl-h">📷 ${t('scan_live_title')}</h2>
+    <div class="scl-view" role="img" aria-label="${esc(t('scan_live_view'))}"><video class="scl-v" playsinline muted></video><canvas class="scl-o" aria-hidden="true"></canvas></div>
+    <p class="scl-hint" aria-live="polite">${t('scan_live_starting')}</p>
+    <div class="scl-btns"><button type="button" class="btn" data-sclimp>${t('scan_live_import')}</button>${''
+    }<button type="button" class="scl-shot" data-sclshot aria-label="${esc(t('scan_live_shot'))}" disabled></button></div></div>`,'sm scanlive');
+  const video=m.querySelector('.scl-v'),ov=m.querySelector('.scl-o'),hint=m.querySelector('.scl-hint'),shot=m.querySelector('[data-sclshot]');
+  const say=k=>{const s=t(k);if(hint.textContent!==s)hint.textContent=s};
+  let alive=true,raf=0,next=0,last=null,stableAt=0,miss=0,t0=0,starting=false;
+  const stop=()=>{alive=false;cancelAnimationFrame(raf);scanCamStop();document.removeEventListener('visibilitychange',vis);mo.disconnect()};
+  const mo=new MutationObserver(()=>{if(!m.isConnected)stop()});mo.observe(document.getElementById('modalRoot'),{childList:true});
+  // retour dans l'appli : la caméra n'est rouverte que si elle a vraiment été arrêtée (jamais deux à la fois)
+  const vis=()=>{if(document.hidden){scanCamStop();cancelAnimationFrame(raf)}else if(alive&&m.isConnected&&!scanCam&&!starting)start()};
+  document.addEventListener('visibilitychange',vis);
+  m.querySelector('[data-sclimp]').onclick=()=>{stop();closeModal();scanImport(input)};
+  const nocam=()=>{m.querySelector('.scl-view').hidden=true;shot.hidden=true;say('scan_live_nocam');m.querySelector('[data-sclimp]').classList.add('primary')};
+  async function start(){
+    if(!navigator.mediaDevices?.getUserMedia)return nocam();
+    let s;starting=true;
+    try{s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160}}})}
+    catch(_){return nocam()}finally{starting=false}
+    if(!alive||!m.isConnected||document.hidden){s.getTracks().forEach(k=>k.stop());return}
+    scanCamStop();scanCam=s;video.srcObject=s;try{await video.play()}catch(_){}
+    shot.disabled=false;t0=performance.now();last=null;stableAt=0;raf=requestAnimationFrame(tick);
+  }
+  // analysis of a small copy of the picture (≈ 320 px), 8 to 10 times a second at most: slower phones skip more frames
+  const small=document.createElement('canvas'),sx=small.getContext('2d',{willReadFrequently:true});
+  function tick(now){
+    if(!alive||!m.isConnected)return;
+    raf=requestAnimationFrame(tick);
+    if(now<next||!video.videoWidth)return;
+    const vw=video.videoWidth,vh=video.videoHeight,k=Math.min(1,320/Math.max(vw,vh));
+    small.width=Math.round(vw*k);small.height=Math.round(vh*k);sx.drawImage(video,0,0,small.width,small.height);
+    const o={d:sx.getImageData(0,0,small.width,small.height).data,w:small.width,h:small.height};
+    const f=cgDetect(o,{max:320,lines:16,prev:last&&last.C}),dt=performance.now()-now;
+    next=now+Math.max(100,2.5*dt);
+    let ok=!!f.corners&&!f.why,q=null;
+    if(ok){const w=cgWarp(o,f.corners,126,176);q=w&&cgQuality(w,2)}
+    const tol=Math.min(o.w,o.h)*0.015,steady=ok&&last&&last.C&&f.corners.every((p,i)=>Math.hypot(p[0]-last.C[i][0],p[1]-last.C[i][1])<tol);
+    if(!steady)stableAt=now;
+    last={C:ok?f.corners:null,o};miss=ok?0:miss+1;
+    draw(f,ok,vw/o.w);
+    if(!ok){say(f.why==='cut'?'scan_live_cut':now-t0>4000&&miss>8?'scan_live_bg':'scan_live_closer');return}
+    if(q&&q.glare>SCAN_GLARE){stableAt=now;say('scan_live_glare');return}
+    if(settings.autoScan===false){say('scan_live_tap');return}
+    say('scan_live_still');
+    if(now-stableAt>=SCAN_STILL&&q&&q.sharp>=SCAN_SHARP)take(f.corners.map(([x,y])=>[x/o.w,y/o.h]));
+  }
+  // outline drawn over the picture (video shown whole, « contain »): green = a card is found, grey = nothing reliable
+  function draw(f,ok,s){
+    const r=ov.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1),vw=video.videoWidth,vh=video.videoHeight;
+    if(ov.width!==Math.round(r.width*dpr)){ov.width=Math.round(r.width*dpr);ov.height=Math.round(r.height*dpr)}
+    const x=ov.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,ov.width,ov.height);
+    const C=f.corners;if(!C||!vw)return;
+    const k=Math.min(r.width/vw,r.height/vh),ox=(r.width-vw*k)/2,oy=(r.height-vh*k)/2;
+    x.setTransform(dpr,0,0,dpr,0,0);x.lineWidth=ok?4:2;x.strokeStyle=ok?'#2ee66b':'rgba(200,200,200,.8)';x.lineJoin='round';
+    x.beginPath();C.forEach(([px,py],i)=>{const X=ox+px*s*k,Y=oy+py*s*k;i?x.lineTo(X,Y):x.moveTo(X,Y)});x.closePath();x.stroke();
+  }
+  // the photo itself: the full picture of the camera (corners found on the small copy, given as fractions)
+  function take(frac){
+    if(!alive)return;
+    const o=cgPixels(video,2400);stop();closeModal();
+    run({pixels:o,corners:frac&&frac.map(([a,b])=>[a*o.w,b*o.h])});
+  }
+  shot.onclick=()=>take(last&&last.C?last.C.map(([x,y])=>[x/last.o.w,y/last.o.h]):null);
+  start();
+}
+/* ---------- the same steps for the 3 games: photo → corners → straightened card → quality → reading → second try turned over ---------- */
+// zones read on the straightened card, in fractions of the card [x0, x1, y0, y1] (the name and the number only, never the whole card)
+const SCAN_ZONES={
+  pk:{name:[0.02,0.78,0.02,0.12],num:[[0,0.55,0.9,0.99],[0.45,1,0.9,0.99]]},
+  op:{num:[[0.55,1,0.9,0.99],[0.5,1,0.86,0.96]]},
+  mg:{name:[0.04,0.75,0.03,0.115],foot:[[0,0.55,0.9,0.985],[0,0.55,0.86,0.95]]},
+};
+const scanZone=(img,z,scale,flt)=>cropCanvas(img,z[0],z[1],z[2],z[3],scale,flt);
+// candidates of both tries together (the closest score of each card kept)
+function mergeRec(a,b){
+  if(!a||!a.length)return b||a||null;if(!b||!b.length)return a;
+  const m=new Map();for(const x of[...a,...b])if(!m.has(x.id)||m.get(x.id).s>x.s)m.set(x.id,x);
+  return [...m.values()].sort((p,q)=>p.s-q.s).slice(0,6);
+}
+const scanTick=()=>new Promise(r=>setTimeout(r,30));   // lets the spinner show before a long computation
+// src: a File (photo imported) or {pixels, corners} (live camera); o.read(card, ui, last, prev) reads the straightened card and
+// returns {retry: true, r} when nothing was found on the first try: the card is then turned over and read again (prev = that answer)
+async function scanStart(src,o){
+  const m=openModal(`<div class="mpad"><h2 style="margin:0 40px 12px 0">📷 ${t('scan_title')}</h2><div id="scanEd"></div>
+    <div class="scan-res"><canvas id="scanPrev" class="scan-pv" role="img" aria-label="${esc(t('scan_prev'))}" width="150" height="210"></canvas>
+    <div class="scan-txt"><p id="scanStatus"><span class="spin"></span> ${t('scan_loading')}</p><div id="scanOut" class="small"></div></div></div></div>`,'sm scanm');
+  const ui={m,st:m.querySelector('#scanStatus'),outEl:m.querySelector('#scanOut'),ed:m.querySelector('#scanEd'),inputId:o.inputId};
+  let px=null,C=null;
+  if(src&&src.pixels){px=src.pixels;C=src.corners||null}
+  else{let img;try{img=await fileToImage(src)}catch(e){ui.st.textContent=t('import_bad');return}
+    px=cgPixels(img,2400);try{URL.revokeObjectURL(img.src)}catch(_){}}
+  ui.st.innerHTML=`<span class="spin"></span> ${t('scan_finding')}`;await scanTick();
+  if(!C){const f=cgDetect(px,{max:400});if(f.corners&&!f.why)C=f.corners}
+  if(C)C=cgRefineEdges(px,C)||C;
+  ui.adjust=()=>scanAdjust(ui,px,C||cgDefault(px.w,px.h),o,'cg_adjust_d');
+  if(!C)return scanAdjust(ui,px,cgDefault(px.w,px.h),o,'scan_nocard');
+  return scanGo(ui,px,C,o,0,null,false);
+}
+// the 4 corners by hand (nothing found, or asked with « Ajuster les coins »)
+function scanAdjust(ui,px,C,o,msgKey){
+  if(!ui.m.isConnected)return;
+  ui.m.querySelector('.scan-res').hidden=false;ui.m.querySelector('.scan-res').classList.add('editing');ui.outEl.innerHTML='';
+  ui.st.innerHTML=`<b>${t(msgKey)}</b>`;
+  cgCornerEditor(ui.ed,px,C,N=>{ui.ed.innerHTML='';ui.m.querySelector('.scan-res').classList.remove('editing');ui.adjust=()=>scanAdjust(ui,px,N,o,'cg_adjust_d');scanGo(ui,px,N,o,0,null,true)});
+  ui.ed.querySelector('.cg-cv')?.focus({preventScroll:true});
+}
+async function scanGo(ui,px,C,o,attempt,prev,force){
+  if(!ui.m.isConnected)return;
+  const {st,outEl}=ui;outEl.innerHTML='';
+  st.innerHTML=`<span class="spin"></span> ${t(attempt?'scan_turn':'scan_reading')}`;await scanTick();
+  // straightened at the resolution of the photo: 8 to 20 pixels per millimetre (63 × 88 mm)
+  const side=(Math.hypot(C[3][0]-C[0][0],C[3][1]-C[0][1])+Math.hypot(C[2][0]-C[1][0],C[2][1]-C[1][1]))/2,K=Math.max(8,Math.min(20,Math.round(side/88)));
+  const w=cgWarp(px,C,63*K,88*K);if(!w){scanAdjust(ui,px,C,o,'scan_nocard');return}
+  const card=document.createElement('canvas');card.width=w.w;card.height=w.h;card.getContext('2d').putImageData(new ImageData(w.d,w.w,w.h),0,0);card.cgCard=true;
+  const pv=ui.m.querySelector('#scanPrev');pv.getContext('2d').drawImage(card,0,0,pv.width,pv.height);
+  if(!attempt&&!force){
+    const q=cgQuality(w,K),why=q.glare>SCAN_GLARE?'scan_q_glare':q.sharp<SCAN_SHARP?'scan_q_blur':'';
+    if(why){
+      st.innerHTML=`<b>${t(why)}</b>`;
+      outEl.innerHTML=`<div class="scan-btns"><button class="btn primary" type="button" data-retake>📷 ${t('scan_retake')}</button>${''
+        }<button class="btn" type="button" data-anyway>${t('scan_anyway')}</button><button class="btn" type="button" data-cgadj>${t('scan_adjust_btn')}</button></div>`;
+      outEl.querySelector('[data-retake]').onclick=()=>{closeModal();document.getElementById(ui.inputId)?.click()};
+      outEl.querySelector('[data-anyway]').onclick=()=>scanGo(ui,px,C,o,0,null,true);
+      outEl.querySelector('[data-cgadj]').onclick=ui.adjust;
+      return;
+    }
+  }
+  const res=await o.read(card,ui,attempt>0,prev);
+  if(res&&res.retry&&!attempt&&ui.m.isConnected)return scanGo(ui,px,cgTurn(C),o,1,res,true);
+}
+// Pokémon: name at the top, number at the bottom (left on recent cards, right on older ones)
+function scanCard(src,data,lang,apply){return scanStart(src,{inputId:'scanInput',read:(img,ui,last,prev)=>scanReadPk(img,ui,last,prev,data,lang,apply)})}
+async function scanReadPk(img,ui,last,prev,data,lang,apply){
+  const {st,outEl}=ui,Z=SCAN_ZONES.pk;
+  const rec=recognize(img,'pk',lang).catch(()=>null).then(r=>last?mergeRec(prev&&prev.r,r):r);
   const pkInfo=id=>{const c=data.cards.find(x=>x.id===id);return c&&{n:c.n,i:c.i,l:c.l,st:c.s,sn:data.sets[c.s]?.n||c.s,lang}};
   const pick=id=>{closeModal();openCard(lang,id)};
+  const fail=r=>{st.innerHTML=`<b>${t(r&&r.length?'scan_rec_only':'scan_fail')}</b>`;outEl.innerHTML='';
+    scanHelp(outEl,showRec(outEl,r,pkInfo,pick)?null:'scan_tips','scanInput',ui.adjust)};
   try{
     const w=await getOcr(lang);
-    st.innerHTML=`<span class="spin"></span> ${t('scan_reading')}`;
     await w.setParameters({tessedit_char_whitelist:''});
-    const top=(await w.recognize(cropCanvas(img,0,1,0,0.14,1.5))).data.text;
+    const top=(await w.recognize(scanZone(img,Z.name,1.5))).data.text;
     await w.setParameters({tessedit_char_whitelist:'0123456789/ABCDEFGHIJKLMNOPQRSTUVWXYZ '});
-    const b1=(await w.recognize(cropCanvas(img,0,0.55,0.91,1,4))).data.text;
-    const b2=(await w.recognize(cropCanvas(img,0.45,1,0.91,1,4))).data.text;
-    let num=parseNumber([b1,b2]),extra='';
+    const b1=(await w.recognize(scanZone(img,Z.num[0],4))).data.text;
+    const b2=(await w.recognize(scanZone(img,Z.num[1],4))).data.text;
+    let num=parseNumber([b1,b2]);
     if(!num){ // full-art cards: text sits on the artwork, retry with inverted / harder contrast
       st.innerHTML=`<span class="spin"></span> ${t('scan_retry')}`;
       for(const flt of['grayscale(1) invert(1) contrast(2.2)','grayscale(1) contrast(3) brightness(1.2)','grayscale(1) invert(1) contrast(3.5) brightness(0.9)']){
-        for(const[x0,x1]of[[0,0.55],[0.45,1]]){const tx=(await w.recognize(cropCanvas(img,x0,x1,0.9,1,4,flt))).data.text;extra+=' '+tx;num=parseNumber([tx]);if(num)break}
+        for(const z of Z.num){num=parseNumber([(await w.recognize(scanZone(img,z,4,flt))).data.text]);if(num)break}
         if(num)break;
       }
     }
@@ -138,10 +292,8 @@ async function scanCard(file,data,lang,apply){
     const r=await rec;
     if(!q){
       if(recSure(r)){pick(r[0].id);return}
-      st.innerHTML=`<b>${t(r&&r.length?'scan_rec_only':'scan_fail')}</b>`;
-      outEl.innerHTML='';
-      scanHelp(outEl,showRec(outEl,r,pkInfo,pick)?null:'scan_tips','scanInput');
-      return;
+      if(!last)return{retry:true,r};
+      fail(r);return;
     }
     // several cards share the number / name: the picture decides when it clearly points to one of them
     const inFound=r&&r.find(x=>found.some(f=>f.c.id===x.id));
@@ -152,6 +304,7 @@ async function scanCard(file,data,lang,apply){
   }catch(e){
     const r=await rec;   // text reading unavailable (offline engine…): the picture alone can still find the card
     if(recSure(r)){pick(r[0].id);return}
+    if(!last)return{retry:true,r};
     st.innerHTML=`<b>${t(r&&r.length?'scan_rec_only':'scan_fail')}</b>`;
     if(!showRec(outEl,r,pkInfo,pick))outEl.textContent=t('err_net');
   }

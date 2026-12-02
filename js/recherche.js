@@ -68,20 +68,17 @@ function parseMgFoot(texts){
   }
   return{set,lng,num};
 }
-async function scanMagic(file,lang,apply){
-  const m=openModal(`<div class="mpad"><h2 style="margin:0 40px 12px 0">📷 ${t('scan_title')}</h2>
-    <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start"><img id="scanPrev" alt="" style="width:150px;border-radius:10px;background:var(--card2)">
-    <div style="flex:1;min-width:180px"><p id="scanStatus"><span class="spin"></span> ${t('scan_loading')}</p><div id="scanOut" class="small"></div></div></div></div>`,'sm');
-  const st=m.querySelector('#scanStatus'),outEl=m.querySelector('#scanOut');
-  let img;try{img=await fileToImage(file);m.querySelector('#scanPrev').src=img.src}catch(e){st.textContent=t('import_bad');return}
-  const rec=recognize(img,'mg').catch(()=>null);   // one fingerprint per artwork (Scryfall « unique artwork »)
+// Magic: set code + number in the bottom left corner, else the artwork, else the name at the top
+function scanMagic(src,lang,apply){return scanStart(src,{inputId:'mScan',read:(img,ui,last,prev)=>scanReadMg(img,ui,last,prev,lang,apply)})}
+async function scanReadMg(img,ui,last,prev,lang,apply){
+  const {m,st,outEl}=ui;
+  const rec=recognize(img,'mg').catch(()=>null).then(r=>last?mergeRec(prev&&prev.r,r):r);   // one fingerprint per artwork (Scryfall « unique artwork »)
   try{
     const w=await getOcr(lang);
-    st.innerHTML=`<span class="spin"></span> ${t('scan_reading')}`;
     await w.setParameters({tessedit_char_whitelist:'0123456789/ABCDEFGHIJKLMNOPQRSTUVWXYZ•.- '});
     const texts=[];let foot={};
     for(const flt of['grayscale(1) contrast(1.7)','grayscale(1) invert(1) contrast(2.2)','grayscale(1) contrast(3) brightness(1.2)']){
-      for(const[y0,y1]of[[0.9,0.985],[0.86,0.95]]){texts.push((await w.recognize(cropCanvas(img,0,0.55,y0,y1,4,flt))).data.text);foot=parseMgFoot(texts);if(foot.set&&foot.num)break}
+      for(const z of SCAN_ZONES.mg.foot){texts.push((await w.recognize(scanZone(img,z,4,flt))).data.text);foot=parseMgFoot(texts);if(foot.set&&foot.num)break}
       if(foot.set&&foot.num)break;
       st.innerHTML=`<span class="spin"></span> ${t('scan_retry')}`;
     }
@@ -95,17 +92,21 @@ async function scanMagic(file,lang,apply){
       if(c){closeModal();const cl=GAMES.mg.langs.includes(c.lang)?c.lang:lang;openCard(cl,'mg:'+c.id);return}
     }
     // 2) the picture: artwork recognised → its printings (set code / number read on the card decide, else the user picks)
-    const top=(await w.recognize(cropCanvas(img,0.04,0.75,0.03,0.115,2))).data.text.replace(/[^\p{L}' ,\-]/gu,' ').replace(/\s+/g,' ').trim();
+    const top=(await w.recognize(scanZone(img,SCAN_ZONES.mg.name,2))).data.text.replace(/[^\p{L}' ,\-]/gu,' ').replace(/\s+/g,' ').trim();
     const r=await rec;
     if(r&&r.length&&await mgRecognised(m,st,outEl,r,foot,lang,top,apply))return;
     // 3) the name at the top of the card: put it in the search
     // only a real word (3 letters in a row): reader noise like « a , xq » must not end up in the search
-    if(/\p{L}{3,}/u.test(top)){closeModal();apply(top);toast(t('scan_mg_name',{q:top}));return}
+    // first try: nothing found yet, the card is read again turned over before using the name (the name read upright is kept)
+    if(!last)return{retry:true,r,top};
+    const nm=/\p{L}{3,}/u.test(prev?.top||'')?prev.top:top;
+    if(/\p{L}{3,}/u.test(nm)){closeModal();apply(nm);toast(t('scan_mg_name',{q:nm}));return}
     st.innerHTML=`<b>${t('scan_fail')}</b>`;
-    outEl.innerHTML='';scanHelp(outEl,'scan_mg_tips','mScan');
+    outEl.innerHTML='';scanHelp(outEl,'scan_mg_tips','mScan',ui.adjust);
   }catch(e){
     // text reading unavailable (offline engine, error): the picture alone can still find the card
     const r=await rec;if(r&&r.length&&await mgRecognised(m,st,outEl,r,{},lang,'',apply))return;
+    if(!last)return{retry:true,r};
     st.innerHTML=`<b>${t('scan_fail')}</b>`;outEl.textContent=t('err_net')}
 }
 // Magic picture recognition: candidates are artworks (one Scryfall card each); a sure match goes straight to its printings
@@ -232,8 +233,9 @@ function viewAddMagic(m){
   mq.oninput=()=>{clearTimeout(timer);timer=setTimeout(go,380)};
   searchEase(mq,()=>{clearTimeout(timer);go()});
   mq.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();clearTimeout(timer);go();mq.blur()}};
-  m.querySelector('#mScan').onchange=ev=>{const f=ev.target.files[0];ev.target.value='';if(f)scanMagic(f,lang,q=>{mq.value=q;S.set='';mset.value='';go()})};
-  scanFirstHelp(m.querySelector('#mScan'),'scan_mg_tips');
+  const mDone=q=>{mq.value=q;S.set='';mset.value='';go()};
+  m.querySelector('#mScan').onchange=ev=>{const f=ev.target.files[0];ev.target.value='';if(f)scanMagic(f,lang,mDone)};
+  scanFirstHelp(m.querySelector('#mScan'),'scan_mg_tips',src=>scanMagic(src,lang,mDone));
   mset.onchange=()=>{S.set=mset.value;go()};
   m.querySelector('#msort').onchange=e=>{S.sort=e.target.value;go()};
   m.querySelector('#mrar').onchange=e=>{S.rar=e.target.value;go()};

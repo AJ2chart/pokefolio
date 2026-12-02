@@ -328,10 +328,12 @@ def scan(s):
             s.check(not r['side'], f'{where}: rien ne dépasse')
             s.check(pg.evaluate("localStorage.getItem('pf_scanhelp')") == '1' and pg.evaluate("async()=>await idb.get('flag_pf_scanhelp')") == 1,
                     f'{where}: drapeau « déjà vu » noté (localStorage et IndexedDB)')
+            # scan en mode document (2 déc. 2026) : la caméra en direct remplace le choix de fichier
             pg.click('[data-scango]'); pg.wait_for_timeout(300)
-            s.check(pg.evaluate('window.__camera||""') == inp[1:] and not pg.locator('.modal').count(), f'{where}: « Prendre la photo » ouvre l\'appareil photo')
+            s.check(pg.locator('.scl').count() == 1 and not pg.locator('.stips').count(), f'{where}: « Prendre la photo » ouvre la caméra en direct')
+            pg.evaluate('closeModal()'); pg.wait_for_timeout(200)
             pg.click(label(inp)); pg.wait_for_timeout(400)
-            s.check(not pg.locator('.stips').count() and bool(chooser), f'{where}: 2ᵉ scan, plus d\'aide, l\'appareil photo s\'ouvre directement')
+            s.check(not pg.locator('.stips').count() and pg.locator('.scl').count() == 1, f'{where}: 2ᵉ scan, plus d\'aide, la caméra s\'ouvre directement')
             s.errors(pg, where)
             ctx.close()
 
@@ -340,7 +342,7 @@ def scan(s):
     chooser = []; pg.on('filechooser', lambda fc: chooser.append(1))
     pg.wait_for_selector('#scanInput', state='attached'); pg.wait_for_timeout(500)
     pg.click(label('#scanInput')); pg.wait_for_timeout(400)
-    s.check(not pg.locator('.stips').count() and bool(chooser), 'scan: drapeau retrouvé dans IndexedDB, aide pas remontrée')
+    s.check(not pg.locator('.stips').count() and pg.locator('.scl').count() == 1, 'scan: drapeau retrouvé dans IndexedDB, aide pas remontrée')
     s.errors(pg, 'scan: IndexedDB')
     ctx.close()
 
@@ -389,9 +391,9 @@ SABOTAGES = {
     'extreme-coupe': {'css': '.p-age{max-width:40px;overflow:hidden;white-space:nowrap}', 'only': 'extreme'},
     'scan-sans-images': {'js': [('<p>${t(tipsKey)}</p>${scanTipsHtml()}', '<p>${t(tipsKey)}</p>')], 'only': 'scan'},
     'scan-badge': {'js': [("${ok?'✓':'✗'}", "${'✓'}")], 'only': 'scan'},
-    'scan-premier': {'js': [("if(+LS.get('pf_scanhelp',0))return;", 'return;')], 'only': 'scan'},
-    'scan-toujours': {'js': [("ev.preventDefault();flagSet('pf_scanhelp',1);", 'ev.preventDefault();')], 'only': 'scan'},
-    'scan-go': {'js': [("m.querySelector('[data-scango]').onclick=()=>{closeModal();input.click()}", "m.querySelector('[data-scango]').onclick=()=>{closeModal()}")],
+    'scan-premier': {'js': [("if(+LS.get('pf_scanhelp',0))return live();", 'return live();')], 'only': 'scan'},
+    'scan-toujours': {'js': [("    flagSet('pf_scanhelp',1);\n", '')], 'only': 'scan'},
+    'scan-go': {'js': [("m.querySelector('[data-scango]').onclick=()=>{closeModal();live()};", "m.querySelector('[data-scango]').onclick=()=>{closeModal()};")],
                 'only': 'scan'},
     'scan-idb': {'js': [("const SEEN_FLAGS=['pf_tour','pf_news','pf_scanhelp'];", "const SEEN_FLAGS=['pf_tour','pf_news'];")], 'only': 'scan'},
     'scan-deborde': {'css': '.stips{grid-template-columns:repeat(2,200px)}', 'only': 'scan'},

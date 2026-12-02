@@ -167,6 +167,7 @@ function viewData(m){
     <div class="s-row">${ico('theme','violet')}<span class="s-t"><span>${t('theme_label')}</span></span><span class="s-mseg">${['dark','light'].map(v=>`<button type="button" data-tv="${v}" class="${settings.theme===v?'on':''}">${t('theme_'+v)}</button>`).join('')}</span></div>
     ${line('pill','gold',t('pill_short'),'',val(pillL[settings.pill||'m'])+chev,'sPill')}
     ${line('safe','green',t('priv_t'),t('safe_short'),sw(!!settings.hidePrices,'sSafeSw',t('priv_t')),'sSafe')}
+    ${line('scan','blue',t('set_autoscan'),t('set_autoscan_d'),sw(settings.autoScan!==false,'sAutoSw',t('set_autoscan')),'sAuto')}
   </div>
 
   <div class="s-gl">${t('sec_wishalerts')}</div>
@@ -209,6 +210,7 @@ function viewData(m){
   m.querySelectorAll('button[data-tv]').forEach(b=>b.onclick=()=>{settings.theme=b.dataset.tv;saveSettings();render()});
   q('#sPill').onclick=()=>openChoice(t('pill_size'),t('pill_d'),[['s',pillL.s],['m',pillL.m],['l',pillL.l]],settings.pill||'m',v=>{settings.pill=v;saveSettings();document.documentElement.dataset.pill=v;render()});
   q('#sSafe').onclick=()=>setPriv(!settings.hidePrices);
+  q('#sAuto').onclick=()=>{settings.autoScan=settings.autoScan===false;saveSettings();render()};
   q('#sDeal').onclick=openDealSheet;
   q('#sNotif').onclick=async()=>{
     if(!notifOK)return;

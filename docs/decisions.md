@@ -37,6 +37,7 @@ Les notes détaillées restent dans le Projet claude.ai « Gleamvault » ; ce fi
 - 1er déc. 2026 — Barèmes de centrage : seulement les textes officiels (PSA lu sur sa page ; CGC et Beckett copiés par l'utilisateur, leurs pages refusant les robots), datés dans le code. Beckett indique aujourd'hui « 50/50 all around » au recto pour le 10 (et non « 50/50 dans un sens, 55/45 dans l'autre ») ; CGC ne donne aucun chiffre de centrage TCG sous 10, donc rien n'est affiché.
 - 2 déc. 2026 — Scan en mode document (brief `docs/briefs/scan-document.md`) : la carte est détectée en direct, détourée et redressée avant la reconnaissance, car une photo prise au hasard puis recadrée après coup fait échouer l'empreinte d'image et la lecture du texte ; v1 d'abord, puis réglages au fil des retours d'expérience.
 - 2 déc. 2026 — Les briefs de chantier sont déposés dans `docs/briefs/` pour que Claude Code y ait accès (le dépôt étant public, ils ne contiennent rien de privé).
+- 2 déc. 2026 — Scan v1 : la détection des coins et le redressement sont mis en commun avec « Vérifier pour la gradation » dans `js/cardgeom.js`, écrits à la main sans OpenCV ni autre bibliothèque (demande de l'utilisateur : rien de lourd à télécharger, tout reste dans le téléphone) ; l'étape 2 attend ses retours.
 
 ## Idées gardées de côté
 - (aucune pour l'instant)

@@ -94,150 +94,19 @@ function gcRatio(L){
 }
 const gcPct=v=>{const a=Math.round(v)/10;return `${String(a).replace('.',settings.lang==='fr'?',':'.')}/${String(Math.round((100-a)*10)/10).replace('.',settings.lang==='fr'?',':'.')}`};
 
-/* ---------- analyse d'image (fonctions pures sur des pixels RVBA, testées par tests/gradation_t.py) ---------- */
-function gcMedian(a){const s=Float64Array.from(a).sort();return s.length?s[s.length>>1]:0}
-// couleur interpolée au point (x, y) d'une image {d, w, h} (coordonnées continues : le centre du pixel i est à i + 0,5)
-function gcAt(o,x,y,out){
-  x-=0.5;y-=0.5;const x0=Math.max(0,Math.min(o.w-2,Math.floor(x))),y0=Math.max(0,Math.min(o.h-2,Math.floor(y)));
-  const fx=Math.max(0,Math.min(1,x-x0)),fy=Math.max(0,Math.min(1,y-y0)),i=(y0*o.w+x0)*4,j=i+o.w*4,d=o.d;
-  for(let c=0;c<3;c++)out[c]=(d[i+c]*(1-fx)+d[i+4+c]*fx)*(1-fy)+(d[j+c]*(1-fx)+d[j+4+c]*fx)*fy;
-  return out;
-}
-const gcDist=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2]);
-// où est la carte ? fond = couleur médiane du tour de la photo ; masque des pixels éloignés du fond (seuil d'Otsu) ; plus grande
-// tache ; ses 4 coins (points extrêmes en diagonale), précisés ensuite par un ajustement de droite sur chaque bord.
-function gcFindCard(o){
-  const S=Math.max(1,Math.max(o.w,o.h)/420),w=Math.max(8,Math.floor(o.w/S)),h=Math.max(8,Math.floor(o.h/S)),px=[0,0,0];
-  const small=new Uint8ClampedArray(w*h*3);
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){gcAt(o,(x+0.5)*S,(y+0.5)*S,px);const k=(y*w+x)*3;small[k]=px[0];small[k+1]=px[1];small[k+2]=px[2]}
-  const ring=[[],[],[]],bw=Math.max(1,Math.round(Math.min(w,h)*0.02));
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(x<bw||y<bw||x>=w-bw||y>=h-bw){const k=(y*w+x)*3;for(let c=0;c<3;c++)ring[c].push(small[k+c])}
-  const bg=ring.map(gcMedian);
-  const dist=new Float32Array(w*h),hist=new Float64Array(766);
-  for(let i=0;i<w*h;i++){const k=i*3,v=Math.abs(small[k]-bg[0])+Math.abs(small[k+1]-bg[1])+Math.abs(small[k+2]-bg[2]);dist[i]=v;hist[Math.min(765,Math.round(v))]++}
-  // seuil : nettement au-dessus des écarts du fond lui-même (95e centile du tour de la photo) — pas d'Otsu, qui séparait parfois
-  // la bordure de l'illustration au lieu du fond de la carte (verso brun sur fond sombre)
-  const rd=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(x<bw||y<bw||x>=w-bw||y>=h-bw)rd.push(dist[y*w+x]);
-  rd.sort((a,b)=>a-b);const thr=Math.min(120,Math.max(35,rd[Math.floor(rd.length*0.95)]*1.6+15));void hist;
-  const lab=new Int32Array(w*h).fill(-1),stack=new Int32Array(w*h);let bestN=0,bestL=-1,lid=0;
-  for(let s=0;s<w*h;s++){
-    if(lab[s]!==-1||dist[s]<=thr)continue;
-    let n=0,top=0;stack[top++]=s;lab[s]=lid;
-    while(top){const i=stack[--top];n++;const x=i%w,y=(i/w)|0;
-      for(const j of [x>0?i-1:-1,x<w-1?i+1:-1,y>0?i-w:-1,y<h-1?i+w:-1])if(j>=0&&lab[j]===-1&&dist[j]>thr){lab[j]=lid;stack[top++]=j}}
-    if(n>bestN){bestN=n;bestL=lid}lid++;
-  }
-  if(bestL<0||bestN<w*h*0.01)return{err:'cut'};
-  // orientation de la tache (moments d'ordre 2), puis coins = points extrêmes en diagonale dans ce repère : marche aussi
-  // pour une carte nettement tournée
-  let mx=0,my=0,touch=0;
-  for(let i=0;i<w*h;i++)if(lab[i]===bestL){mx+=i%w+0.5;my+=((i/w)|0)+0.5}
-  mx/=bestN;my/=bestN;let m20=0,m02=0,m11=0;
-  for(let i=0;i<w*h;i++)if(lab[i]===bestL){const x=i%w+0.5-mx,y=((i/w)|0)+0.5-my;m20+=x*x;m02+=y*y;m11+=x*y}
-  const th=0.5*Math.atan2(2*m11,m20-m02),ca=Math.cos(th),sa=Math.sin(th);
-  let ex=[[0,0,Infinity],[0,0,-Infinity],[0,0,-Infinity],[0,0,Infinity]];   // min(a+b), max(a−b), max(a+b), min(a−b)
-  for(let i=0;i<w*h;i++){if(lab[i]!==bestL)continue;const x=i%w+0.5,y=((i/w)|0)+0.5;
-    if(x<1.5||y<1.5||x>w-1.5||y>h-1.5)touch++;
-    const a=(x-mx)*ca+(y-my)*sa,b=-(x-mx)*sa+(y-my)*ca;
-    if(a+b<ex[0][2])ex[0]=[x,y,a+b];if(a-b>ex[1][2])ex[1]=[x,y,a-b];if(a+b>ex[2][2])ex[2]=[x,y,a+b];if(a-b<ex[3][2])ex[3]=[x,y,a-b]}
-  const area=bestN/(w*h);
-  let C=gcOrder(ex.map(p=>[p[0]*S,p[1]*S]));
-  if(touch>Math.max(4,(w+h)*0.02))return{err:'cut',area};
-  C=gcOrder(gcRefine(o,C,bg,S,thr)||C);
-  const m=Math.min(o.w,o.h)*0.004;
-  if(C.some(([x,y])=>!(x>m&&y>m&&x<o.w-m&&y<o.h-m)))return{err:'cut',area};
-  if(area<0.18)return{err:'small',area,corners:C,bg};
-  return{corners:C,bg,area};
-}
-// 4 coins → ordre haut-gauche, haut-droit, bas-droit, bas-gauche de la carte en portrait : sens horaire à l'écran, le premier côté
-// est un petit côté (63 mm), celui du haut (la photo est prise la carte à l'endroit, ou couchée : on prend le petit côté le plus haut)
-function gcOrder(P){
-  const cx=P.reduce((a,p)=>a+p[0],0)/4,cy=P.reduce((a,p)=>a+p[1],0)/4;
-  const Q=[...P].sort((p,q)=>Math.atan2(p[1]-cy,p[0]-cx)-Math.atan2(q[1]-cy,q[0]-cx));
-  const len=i=>Math.hypot(Q[(i+1)%4][0]-Q[i][0],Q[(i+1)%4][1]-Q[i][1]);
-  const sh=len(0)+len(2)<len(1)+len(3)?[0,2]:[1,3];
-  const top=sh.reduce((b,i)=>(Q[i][1]+Q[(i+1)%4][1])<(Q[b][1]+Q[(b+1)%4][1])?i:b);
-  return[0,1,2,3].map(k=>Q[(top+k)%4]);
-}
-// chaque bord : 60 profils perpendiculaires, passage carte → fond au demi-contraste (au dixième de pixel), droite ajustée
-// en écartant les points aberrants, puis les 4 coins = intersections des droites voisines
-function gcRefine(o,C,bg,S,thr){
-  const cx=C.reduce((a,p)=>a+p[0],0)/4,cy=C.reduce((a,p)=>a+p[1],0)/4,lines=[],px=[0,0,0];
-  for(let s=0;s<4;s++){
-    const P=C[s],Q=C[(s+1)%4],dx=Q[0]-P[0],dy=Q[1]-P[1],len=Math.hypot(dx,dy);if(len<10)return null;
-    let nx=dy/len,ny=-dx/len;const mx=(P[0]+Q[0])/2,my=(P[1]+Q[1])/2;if((mx-cx)*nx+(my-cy)*ny<0){nx=-nx;ny=-ny}
-    const R=Math.max(6,S*3),pts=[];
-    for(let k=0;k<60;k++){const tt=0.12+0.76*k/59,bx=P[0]+dx*tt,by=P[1]+dy*tt,N=Math.ceil(R*4),prof=new Float32Array(2*N+1);
-      for(let i=-N;i<=N;i++){gcAt(o,bx+nx*i/2,by+ny*i/2,px);prof[i+N]=gcDist(px,bg)}
-      const q=Math.max(2,N>>2);let a=0,b=0;for(let i=0;i<q;i++){a+=prof[i];b+=prof[2*N-i]}a/=q;b/=q;
-      if(a-b<30)continue;
-      // depuis le fond vers l'intérieur : premier point qui n'est plus du fond, niveau de la carte juste là (sa bordure, pas
-      // l'illustration plus loin), passage au demi-niveau au dixième de pixel
-      let e=-1;for(let i=2*N;i>=0;i--)if(prof[i]>b+thr/2){e=i;break}
-      if(e<6)continue;
-      const edgeV=gcMedian(prof.slice(Math.max(0,e-7),e-1)),mid=(b+edgeV)/2;let best=null;
-      for(let i=Math.min(2*N-1,e+2);i>=Math.max(0,e-7);i--)if(prof[i]>=mid&&prof[i+1]<mid){const f=(prof[i]-mid)/(prof[i]-prof[i+1]);best=(i+f-N)/2;break}
-      if(best!=null)pts.push([bx+nx*best,by+ny*best])}
-    if(pts.length<15)return null;
-    lines.push(gcFitLine(pts));
-  }
-  const out=[];for(let s=0;s<4;s++){const p=gcCross(lines[(s+3)%4],lines[s]);if(!p)return null;out.push(p)}
-  return out;
-}
-function gcFitLine(pts){
-  let use=pts,L=null;
-  for(let pass=0;pass<3;pass++){
-    const n=use.length,mx=use.reduce((a,p)=>a+p[0],0)/n,my=use.reduce((a,p)=>a+p[1],0)/n;let sxx=0,syy=0,sxy=0;
-    for(const[x,y]of use){sxx+=(x-mx)**2;syy+=(y-my)**2;sxy+=(x-mx)*(y-my)}
-    const th=0.5*Math.atan2(2*sxy,sxx-syy);L={mx,my,dx:Math.cos(th),dy:Math.sin(th)};
-    const res=pts.map(([x,y])=>Math.abs((x-mx)*L.dy-(y-my)*L.dx)),cut=Math.max(0.7,gcMedian(res)*2.5);
-    const keep=pts.filter((p,i)=>res[i]<=cut);if(keep.length<8)break;use=keep;
-  }
-  return L;
-}
-function gcCross(a,b){const den=a.dx*b.dy-a.dy*b.dx;if(Math.abs(den)<1e-6)return null;const t=((b.mx-a.mx)*b.dy-(b.my-a.my)*b.dx)/den;return[a.mx+a.dx*t,a.my+a.dy*t]}
-// homographie : point de la carte redressée (u, v) → point de la photo, à partir des 4 coins (haut-gauche, haut-droit, bas-droit, bas-gauche)
-function gcHomography(C,W,H){
-  const src=[[0,0],[W,0],[W,H],[0,H]],A=[],B=[];
-  for(let i=0;i<4;i++){const[u,v]=src[i],[x,y]=C[i];A.push([u,v,1,0,0,0,-u*x,-v*x]);B.push(x);A.push([0,0,0,u,v,1,-u*y,-v*y]);B.push(y)}
-  for(let c=0;c<8;c++){let p=c;for(let r=c+1;r<8;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;[A[c],A[p]]=[A[p],A[c]];[B[c],B[p]]=[B[p],B[c]];
-    if(Math.abs(A[c][c])<1e-12)return null;
-    for(let r=0;r<8;r++)if(r!==c){const f=A[r][c]/A[c][c];for(let k=c;k<8;k++)A[r][k]-=f*A[c][k];B[r]-=f*B[c]}}
-  const h=B.map((b,i)=>b/A[i][i]);
-  return(u,v)=>{const z=h[6]*u+h[7]*v+1;return[(h[0]*u+h[1]*v+h[2])/z,(h[3]*u+h[4]*v+h[5])/z]};
-}
-function gcWarp(o,C){
-  const Hm=gcHomography(C,GC_W,GC_H);if(!Hm)return null;
-  const d=new Uint8ClampedArray(GC_W*GC_H*4),px=[0,0,0];
-  for(let v=0;v<GC_H;v++)for(let u=0;u<GC_W;u++){const[x,y]=Hm(u+0.5,v+0.5);gcAt(o,x,y,px);const k=(v*GC_W+u)*4;d[k]=px[0];d[k+1]=px[1];d[k+2]=px[2];d[k+3]=255}
-  return{d,w:GC_W,h:GC_H};
-}
-// qualité de la photo, sur la carte redressée : flou (variance du laplacien, normalisée par le contraste) et reflets (zones saturées
-// au milieu de la carte : une bordure blanche n'est pas un reflet)
-// Le laplacien est calculé sur la carte réduite à 4 px/mm (moyenne de 3 × 3) : le grain de la photo ne compte pas, seule la netteté
-// des contours, celle dont dépend le placement des lignes.
-function gcQuality(w){
-  const F=3,W=Math.floor(w.w/F),H=Math.floor(w.h/F),g=new Float32Array(W*H);
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let s=0;for(let j=0;j<F;j++)for(let i=0;i<F;i++){const k=((y*F+j)*w.w+x*F+i)*4;s+=0.299*w.d[k]+0.587*w.d[k+1]+0.114*w.d[k+2]}g[y*W+x]=s/(F*F)}
-  let s=0,s2=0,c=0,m=0,m2=0;
-  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x,l=4*g[i]-g[i-1]-g[i+1]-g[i-W]-g[i+W];s+=l;s2+=l*l;c++;m+=g[i];m2+=g[i]*g[i]}
-  let sat=0,inn=0;const ins=6*GC_K;
-  for(let y=ins;y<w.h-ins;y+=2)for(let x=ins;x<w.w-ins;x+=2){inn++;const k=(y*w.w+x)*4;if(w.d[k]>=250&&w.d[k+1]>=250&&w.d[k+2]>=250)sat++}
-  const lv=s2/c-(s/c)**2,gv=m2/c-(m/c)**2;
-  return{sharp:lv/Math.max(1,gv),glare:sat/Math.max(1,inn)};
-}
+/* ---------- analyse d'image : détection des coins, homographie, redressement et qualité dans js/cardgeom.js (commun avec le scan) ---------- */
 const GC_SHARP=0.11,GC_GLARE=0.012;   // réglés sur les images de tests/gradation_t.py : flou de 0,4 mm accepté (± 1 point tenu), 0,6 mm refusé
 // cadre intérieur de chaque côté, en px depuis le bord de la carte redressée : couleur de la bordure (bande de 0,5 à 1 mm), puis
 // premier passage net vers une autre couleur sur 41 lignes, au dixième de pixel ; médiane. null = pas de bordure unie de ce côté.
 function gcFrameSide(w,side){
   const horiz=side==='l'||side==='r',len=horiz?w.w:w.h,span=horiz?w.h:w.w,far=side==='r'||side==='b',px=[0,0,0];
-  const at=(i,j)=>{const a=far?len-i:i;return horiz?gcAt(w,a,j,px):gcAt(w,j,a,px)};
+  const at=(i,j)=>{const a=far?len-i:i;return horiz?cgAt(w,a,j,px):cgAt(w,j,a,px)};
   const b0=0.5*GC_K,b1=1.0*GC_K,max=Math.round(18*GC_K),pos=[],band=[[],[],[]];
   for(let k=0;k<41;k++){
     const j=span*(0.2+0.6*k/40),bc=[0,0,0];let nb=0;
     for(let i=b0;i<=b1;i+=0.5){const c=at(i,j);bc[0]+=c[0];bc[1]+=c[1];bc[2]+=c[2];nb++}
     for(let c=0;c<3;c++){bc[c]/=nb;band[c].push(bc[c])}
-    const d=new Float32Array(max);for(let i=0;i<max;i++)d[i]=gcDist(at(i+0.5,j),bc);
+    const d=new Float32Array(max);for(let i=0;i<max;i++)d[i]=cgDist(at(i+0.5,j),bc);
     const sm=d.map((v,i)=>i&&i<max-1?(d[i-1]+2*v+d[i+1])/4:v);
     let nz=0,nn=0;for(let i=Math.floor(b0);i<=b1;i++){nz+=sm[i];nn++}
     const tau=Math.min(70,Math.max(35,3*nz/nn+25));   // seuil : au-dessus du grain de la bordure elle-même
@@ -247,7 +116,7 @@ function gcFrameSide(w,side){
   if(pos.length<25||Math.max(...sd)>22)return null;
   pos.sort((a,b)=>a-b);const med=pos[pos.length>>1],iqr=pos[Math.floor(pos.length*0.75)]-pos[Math.floor(pos.length*0.25)];
   if(med<0.8*GC_K||iqr>1.2*GC_K)return null;
-  return{p:med,bc:band.map(gcMedian)};
+  return{p:med,bc:band.map(cgMedian)};
 }
 // lignes automatiques d'une face : bords extérieurs (0 et la taille) et cadre intérieur ; nb = pas de bordure unie (≥ 1 côté illisible)
 function gcAutoLines(w){
@@ -262,11 +131,11 @@ function gcAutoLines(w){
 function gcWhitening(w,auto){
   const lum=c=>0.299*c[0]+0.587*c[1]+0.114*c[2],px=[0,0,0];
   const bcol=s=>auto?.bc?.[s]?.bc||(()=>{const a=[[],[],[]];for(let k=0;k<30;k++){const j=(s==='l'||s==='r'?w.h:w.w)*(0.2+0.6*k/29),
-    i=1.5*GC_K,c=s==='l'?gcAt(w,i,j,px):s==='r'?gcAt(w,w.w-i,j,px):s==='t'?gcAt(w,j,i,px):gcAt(w,j,w.h-i,px);for(let q=0;q<3;q++)a[q].push(c[q])}return a.map(gcMedian)})();
+    i=1.5*GC_K,c=s==='l'?cgAt(w,i,j,px):s==='r'?cgAt(w,w.w-i,j,px):s==='t'?cgAt(w,j,i,px):cgAt(w,j,w.h-i,px);for(let q=0;q<3;q++)a[q].push(c[q])}return a.map(cgMedian)})();
   const B={l:bcol('l'),r:bcol('r'),t:bcol('t'),b:bcol('b')},cnt={},hit={};for(const z of GC_ZONES){cnt[z]=0;hit[z]=0}
   const test=(c,b)=>{const L=lum(c),Lb=lum(b);return L>Lb+45&&L>150&&Math.max(...c)-Math.min(...c)<70};
   const R=3*GC_K,c0=3*GC_K,c1=8*GC_K;
-  const edge=(s,a,dep)=>{const p=s==='l'?gcAt(w,dep,a,px):s==='r'?gcAt(w,w.w-dep,a,px):s==='t'?gcAt(w,a,dep,px):gcAt(w,a,w.h-dep,px);return p};
+  const edge=(s,a,dep)=>{const p=s==='l'?cgAt(w,dep,a,px):s==='r'?cgAt(w,w.w-dep,a,px):s==='t'?cgAt(w,a,dep,px):cgAt(w,a,w.h-dep,px);return p};
   for(const s of ['l','r','t','b']){
     const len=s==='l'||s==='r'?w.h:w.w,lo=s==='l'||s==='r'?['tl','bl']:['tl','tr'],hi=s==='l'?'bl':s==='r'?'br':s==='t'?'tr':'br',low=s==='l'?'tl':s==='r'?'tr':s==='t'?'tl':'bl';
     for(let a=c0;a<len-c0;a+=1)for(let dep=0.15*GC_K;dep<=0.6*GC_K;dep+=GC_K*0.15){
@@ -275,23 +144,17 @@ function gcWhitening(w,auto){
   }
   // arrondis des coins : rayon de 3 mm, bande de 1,2 à 0,4 mm à l'intérieur de l'arrondi
   for(const z of ['tl','tr','bl','br']){const cx=z[1]==='l'?R:w.w-R,cy=z[0]==='t'?R:w.h-R,sx=z[1]==='l'?-1:1,sy=z[0]==='t'?-1:1,b=B[z[0]==='t'?'t':'b'];
-    for(let th=0;th<=Math.PI/2;th+=0.04)for(let r=R-1.2*GC_K;r<=R-0.4*GC_K;r+=GC_K*0.2){cnt[z]++;if(test(gcAt(w,cx+sx*Math.cos(th)*r,cy+sy*Math.sin(th)*r,px),b))hit[z]++}}
+    for(let th=0;th<=Math.PI/2;th+=0.04)for(let r=R-1.2*GC_K;r<=R-0.4*GC_K;r+=GC_K*0.2){cnt[z]++;if(test(cgAt(w,cx+sx*Math.cos(th)*r,cy+sy*Math.sin(th)*r,px),b))hit[z]++}}
   return GC_ZONES.filter(z=>cnt[z]&&hit[z]/cnt[z]>0.03);
 }
 // photo → {err} ou {w (carte redressée), auto (lignes), q (qualité)} ; err : 'cut' (carte coupée ou introuvable), 'small', 'blur', 'glare'
 function gcAnalyze(o){
-  const f=gcFindCard(o);if(f.err)return{err:f.err};
-  const w=gcWarp(o,f.corners);if(!w)return{err:'cut'};
-  const q=gcQuality(w);
+  const f=cgFindCard(o);if(f.err)return{err:f.err};
+  const w=cgWarp(o,f.corners,GC_W,GC_H);if(!w)return{err:'cut'};
+  const q=cgQuality(w,GC_K);
   if(q.glare>GC_GLARE)return{err:'glare',q};
   if(q.sharp<GC_SHARP)return{err:'blur',q};
   return{w,q,auto:gcAutoLines(w),corners:f.corners};
-}
-// image (élément img) → pixels, plus grand côté limité (le téléphone garde la photo en mémoire le temps de la mesure seulement)
-function gcPixels(img,max=2000){
-  const sc=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.max(1,Math.round(img.naturalWidth*sc)),h=Math.max(1,Math.round(img.naturalHeight*sc));
-  const cv=document.createElement('canvas');cv.width=w;cv.height=h;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,w,h);
-  return{d:x.getImageData(0,0,w,h).data,w,h};
 }
 
 /* ---------- parcours dans l'app ---------- */
@@ -422,7 +285,7 @@ async function gcPhoto(step,file){
   await new Promise(r=>setTimeout(r,40));   // le message « Mesure en cours » s'affiche avant le calcul
   let r;
   try{const url=URL.createObjectURL(file);
-    try{const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url});r=gcAnalyze(gcPixels(img))}finally{URL.revokeObjectURL(url)}}
+    try{const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url});r=gcAnalyze(cgPixels(img))}finally{URL.revokeObjectURL(url)}}
   catch(_){r={err:'read'}}
   if(!GC)return;
   GC.busy=false;
