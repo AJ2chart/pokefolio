@@ -117,6 +117,10 @@ def background(kind, W, H, seed=1):
         y, x = np.mgrid[0:H, 0:W].astype(np.float32)
         g = np.sin((y * 0.05 + 0.8 * np.sin(x * 0.003) + 0.6 * np.sin(x * 0.017 + y * 0.003)) * 2.0) * 0.5 + 0.5
         a = np.stack([200 + 30 * g, 140 + 25 * g, 62 + 18 * g], -1)
+    elif kind == 'rayures':   # rayures fines et contrastées (tissu, lattes) : beaucoup de longues droites parallèles (point B1 du 3 déc.)
+        y, x = np.mgrid[0:H, 0:W].astype(np.float32)
+        g = ((x + 0.02 * y) // 34 % 2).astype(np.float32)   # bleu et terracotta : distincts des bordures argent, jaune et noire
+        a = np.stack([70 + 130 * g, 95 + 35 * g, 150 - 80 * g], -1)
     else:   # motifs : tissu à carreaux et petites fleurs
         y, x = np.mgrid[0:H, 0:W]
         chk = ((x // 90 + y // 90) % 2).astype(np.float32)
@@ -141,13 +145,33 @@ def _quad(dst, cw, ch, mm):
     f = lambda u, v: ((k[0] * u + k[1] * v + k[2]) / (k[6] * u + k[7] * v + 1), (k[3] * u + k[4] * v + k[5]) / (k[6] * u + k[7] * v + 1))
     (x0, y0), (x1, y1) = mm; return [f(x0, y0), f(x1, y0), f(x1, y1), f(x0, y1)]
 
+# reflets placés (fractions de la carte : x0, y0, x1, y1) : sur l'illustration, ou sur le nom / le numéro d'un jeu (retour du 3 déc.)
+GLARE_AT = {'art': (0.22, 0.16, 0.78, 0.42),
+            'pk-nom': (0.06, 0.03, 0.5, 0.12), 'pk-numero': (0.03, 0.895, 0.36, 0.975),
+            'op-numero': (0.62, 0.895, 0.97, 0.975),
+            'mg-nom': (0.06, 0.035, 0.5, 0.115), 'mg-numero': (0.03, 0.9, 0.36, 0.985)}
+
+def holo_img(c, game, **kw):
+    """Carte holo : l'illustration couverte de bandes irisées (la carte des tests de reflets du 3 déc.)."""
+    im = card_img(c, game, **kw); W, H = im.size; K = W / 63
+    box = {'pk': (6, 11, 57, 45), 'op': (2.5, 2.5, 60.5, 62), 'mg': (5.5, 10.6, 57.5, 48.5)}[game]
+    lay = Image.new('RGBA', im.size, (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+    for k in range(-12, 24):
+        col = [(255, 80, 200), (80, 220, 255), (255, 240, 90), (120, 255, 150)][k % 4]
+        x = box[0] * K + k * 3.2 * K
+        d.polygon([(x, box[1] * K), (x + 2 * K, box[1] * K), (x + 2 * K - 18 * K, box[3] * K), (x - 18 * K, box[3] * K)], fill=col + (90,))
+    clip = Image.new('L', im.size, 0); ImageDraw.Draw(clip).rectangle([box[0] * K, box[1] * K, box[2] * K, box[3] * K], fill=255)
+    lay.putalpha(Image.composite(lay.getchannel('A'), Image.new('L', im.size, 0), clip))
+    a = im.getchannel('A'); im = Image.alpha_composite(im, lay); im.putalpha(a); return im
+
 def photo(card, bg='sombre', W=1500, H=2000, rot=0.0, persp=0.0, size=0.78, noise=5, blur=0.0, shift=(0, 0), glare=False,
           toploader=False, seed=3, fmt='PNG'):
     """La carte posée sur un fond. Rend (octets de l'image, coins [haut-gauche, haut-droit, bas-droit, bas-gauche] de la carte dans la photo)."""
     cw, ch = card.size; card = card.copy()
-    if glare:   # reflet : grande tache blanche saturée sur l'illustration
-        gl = Image.new('L', card.size, 0); ImageDraw.Draw(gl).ellipse([cw * 0.22, ch * 0.16, cw * 0.78, ch * 0.42], fill=255)
-        gl = gl.filter(ImageFilter.GaussianBlur(cw * 0.03))
+    if glare:   # reflet : tache blanche saturée sur l'illustration (True / 'art'), ou sur une zone lue (GLARE_AT : nom, numéro selon le jeu)
+        box = GLARE_AT.get(glare, GLARE_AT['art']); small = glare not in (True, 'art')
+        gl = Image.new('L', card.size, 0); ImageDraw.Draw(gl).ellipse([cw * box[0], ch * box[1], cw * box[2], ch * box[3]], fill=255)
+        gl = gl.filter(ImageFilter.GaussianBlur(cw * (0.012 if small else 0.03)))
         white = Image.new('RGBA', card.size, (255, 255, 255, 255)); a = card.getchannel('A')
         card = Image.composite(white, card, gl); card.putalpha(a)
     hh = H * size / 2; hw = hh * 63 / 88

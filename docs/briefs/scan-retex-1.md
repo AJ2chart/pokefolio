@@ -1,0 +1,83 @@
+Gleamvault — brief « Scan & gradation : RETEX 1 »
+Décidé le 3 déc. 2026, suite aux premiers retours sur le scan en mode document (v-160). Suite directe de `gleamvault-brief-scan-document.md`. 8 points en 3 lots, à traiter dans l'ordre : le lot A rend les retours suivants exploitables, il passe donc en premier.
+Lot A — Diagnostic et ergonomie du scan
+A1. Journal du scan (point 3)
+
+* Noter dans le journal d'erreurs pourquoi la photo automatique ne part pas, avec un code par raison : `pas_de_contour`, `proportions`, `carte_coupee`, `flou`, `reflet_nom`, `reflet_numero`, `carte_bouge`, `trop_petite`.
+* Pas une ligne par image analysée : une ligne quand la raison change (ou au plus une toutes les 2 s), plus un résumé à la sortie du scan (durée, raison la plus fréquente, photo auto prise oui/non, ajustement manuel utilisé oui/non).
+* Aucune image dans le journal. Taille du journal plafonnée comme aujourd'hui.
+
+A2. Fenêtre « Ajuster les coins » (point 1)
+
+* Pré-placement : partir du dernier contour vu par la caméra, même gris ou instable, ramené à la pleine résolution. Rectangle centré seulement s'il n'y a jamais eu de contour.
+* Déplacer tout le cadre : glisser à l'intérieur du quadrilatère déplace les 4 coins ensemble, sans sortir de l'image. Les poignées gardent leur rôle coin par coin.
+* Plus grand : la photo prend toute la place disponible dans la fenêtre. Zoom par pincement et par boutons +/−, avec déplacement de la vue. La loupe actuelle reste.
+* Au clavier sur PC : flèches = coin sélectionné, Maj+flèches = cadre entier.
+* Même composant pour l'outil de gradation, si c'est le cas aujourd'hui.
+
+A3. Reflets et photo automatique (point 2)
+
+* Masque des zones saturées sur la carte redressée, croisé avec les zones OCR du jeu (nom, numéro / code d'extension).
+* La photo automatique n'est bloquée que si le reflet tombe sur une de ces zones, avec la consigne « Reflet sur le nom, incline un peu » (ou « sur le numéro »).
+* Reflet ailleurs : la photo part quand même, avec l'avertissement « Reflet sur la carte, vérifie le résultat ».
+* Le déclencheur manuel n'est jamais bloqué.
+* Tests : carte holo synthétique avec reflet sur l'illustration (photo prise + avertissement), sur le nom (bloquée), sur le numéro (bloquée).
+
+Lot B — Précision du contour
+B1. Bord extérieur perdu en mode direct (point 6)
+
+* L'analyse sur 320 px ne garde que 16 droites, et le bord de la carte en est parfois exclu, alors que l'import le trouve. Le problème existait avant la v-160.
+* Pistes, à mesurer avant de choisir :
+   * garder plus de droites (32 à 48) avec une suppression des quasi-doublons (angle et position proches) pour éviter que les droites parallèles d'un même motif prennent toute la place ;
+   * réserver des places aux droites longues proches du bord du cadre ;
+   * si aucun quadrilatère n'est trouvé sur une image stable, refaire une seule analyse de cette image à 640 px.
+* Critère : en direct, le contour est trouvé sur les mêmes images de test que l'import. Fluidité à vérifier avec un processeur ralenti ×6.
+
+B2. Cartes à double bord (point 4)
+
+* Cas : pochette noire et bordure argent (exemple : Zorua). Le contour n'est juste qu'à quelques % près, et parfois un peu de travers.
+* Ajouter un affinage sur la photo en pleine résolution : pour chaque côté du contour trouvé, chercher le bord réel dans une bande étroite (± quelques % de la largeur), ajuster une droite, puis recalculer les coins par intersection.
+* En cas de contours imbriqués, retenir celui dont les proportions sont les plus proches de 63/88.
+* Test synthétique : carte argentée dans une pochette noire, tournée et en perspective, avec un objectif d'erreur sur les coins inférieur à 1 % de la largeur de la carte et d'angle inférieur à 0,5°.
+
+B3. Veine du bois au coin (point 5)
+
+* Le cas rate encore 2 fois sur 12, et le test l'affiche à chaque passage.
+* Pistes : pénaliser les droites qui ont beaucoup de voisines parallèles (signature d'une veine ou d'un motif) ; vérifier que chaque côté retenu sépare bien deux zones de couleur différentes sur toute sa longueur (carte d'un côté, fond de l'autre).
+* Objectif : 12/12. Si ce n'est pas atteignable, le test garde l'affichage du cas, et le compte rendu explique pourquoi.
+
+Lot C — Gradation et étuis
+Principe commun : mieux vaut aucune mesure qu'une mesure fausse. En cas de doute, afficher « Mesure incertaine, sors la carte de son étui » plutôt qu'un centrage.
+C1. Étui qui remplit presque toute la photo (point 7)
+
+* Si le contour trouvé touche ou frôle les bords de la photo, ne pas le prendre pour la carte : chercher un contour intérieur aux proportions 63/88.
+* S'il n'y en a pas, ne donner aucune mesure et afficher la consigne « Recule un peu : la carte doit être entière dans la photo, avec un peu de fond autour ».
+
+C2. Étui au rebord clair sur fond sombre (point 8)
+
+* L'ancienne règle de l'étui se trompe parfois sur un verso bleu posé sur fond sombre. Il faut une signature d'étui plus sûre : un second contour intérieur parallèle à écart à peu près constant sur les 4 côtés, avec une bande claire étroite et uniforme entre les deux. Un verso bleu n'a pas ce double contour.
+* Étendre le message « sors-la de son étui » une fois cette règle fiable.
+* Tests obligatoires dans les deux sens : étui à rebord clair sur fond sombre (doit être détecté), verso bleu sur fond sombre (ne doit pas l'être), plus les cas actuels.
+
+Règles communes
+
+* Rien ne change pour la CSP, aucun `on…=`, aucune bibliothèque, aucune photo gardée ni envoyée.
+* Chaque texte en FR et en EN.
+* Chaque point laisse un test permanent dans `tests/`, et chaque détecteur est vérifié en sabotant le calcul.
+* Version partout à jour (`tools/bump.mjs`), notes du projet et carte du code mises à jour.
+* À la fin des 3 lots : Contrôle béton.
+
+À valider par l'utilisateur après la mise à jour
+
+* Fenêtre des coins : pré-placement, déplacement du cadre, zoom, sur téléphone.
+* Carte holo sous une lampe : photo prise avec avertissement, ou bloquée seulement si le reflet tombe sur le nom ou le numéro.
+* Zorua (double bord) et une carte posée sur la table en bois.
+* Gradation : carte en étui qui remplit la photo, étui à rebord clair sur fond sombre, verso bleu sur fond sombre sans étui.
+* Envoyer le journal d'erreurs après quelques scans ratés.
+
+RETEX
+Retours à noter ici (date, ce qui a marché ou pas).
+- 3 déc. 2026 — Lot A fait. A1 : journal du scan (source `scan`), une ligne quand la raison change (au plus une toutes les 2 s) + résumé à la sortie (durée, direct / import, raison la plus fréquente, photo auto, coins à la main) ; le journal reste à 20 lignes, dont 12 au plus pour le scan, qui partent les premières (une vraie erreur n'est jamais chassée). Les tests et le Contrôle béton ne comptent pas ces lignes comme des erreurs. Code `proportions` : quadrilatère aux côtés nets refusé pour ses seules proportions (les 12 plus grands sont réessayés, seulement quand rien n'est retenu).
+- Constat A1 (mesuré) : en direct, le seuil de flou (0,035) n'est franchi sur l'aperçu qu'au-delà de ≈ 45 px de flou sur une photo de 1 500 px (netteté 1,34 nette, 0,50 à 14 px, 0,05 à 40 px) ; le code `flou` y sera donc rare. La photo en pleine résolution reste contrôlée (« Photo floue »). Réglage non changé (pas demandé) : à revoir avec les journaux reçus.
+- A2 : la fenêtre des coins part du dernier contour vu par la caméra (même gris), ramené à la pleine résolution ; glisser à l'intérieur déplace le cadre (sans sortir de la photo) ; zoom au pincement, aux boutons + / −, à la molette et aux touches + / − ; vue déplacée au doigt hors du cadre quand on a zoomé ; Maj + flèches = cadre entier (5 px d'écran par appui ; avant : coin choisi × 10). La gradation n'utilise pas cette fenêtre (elle ajuste des lignes).
+- A3 : reflet = pixels brûlés (≥ 250 sur les 3 couleurs) ; zone lue gênée au-delà de 5 % (Pokémon : nom + 2 zones du numéro ; One Piece : numéro ; Magic : nom + code d'extension). Reflet ailleurs : photo prise, consigne « Reflet sur la carte, vérifie le résultat » en direct, puis avertissement sous l'échec ou ajouté au message du résultat. Déclencheur : jamais bloqué (pas d'écran « Reflet sur le nom » après une photo prise au déclencheur, seulement l'avertissement). Photo importée : reflet sur une zone lue → écran Reprendre / Continuer quand même / Ajuster.

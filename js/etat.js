@@ -12,7 +12,11 @@ new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(n.no
   for(const im of n.matches?.('img[data-err]')?[n]:n.querySelectorAll?.('img[data-err]')||[])if(im.complete&&im.src)imgEv(im,im.naturalWidth>0)}}).observe(document.documentElement,{childList:true,subtree:true});
 document.addEventListener('click',e=>{const b=e.target.closest?.('[data-act]');if(b&&b.dataset.act==='reload')location.reload()});
 /* error journal (Settings → Help): the last 20 errors, kept on the device, to diagnose a problem seen on a phone */
-function logErr(msg,src){try{const l=JSON.parse(localStorage.getItem('pf_errlog')||'[]');l.unshift({t:Date.now(),v:typeof APP_VERSION==='string'?APP_VERSION:'',m:String(msg||'').slice(0,300),s:String(src||'').slice(0,200),h:location.hash});localStorage.setItem('pf_errlog',JSON.stringify(l.slice(0,20)))}catch(_){}}
+function logErr(msg,src){try{const l=JSON.parse(localStorage.getItem('pf_errlog')||'[]');l.unshift({t:Date.now(),v:typeof APP_VERSION==='string'?APP_VERSION:'',m:String(msg||'').slice(0,300),s:String(src||'').slice(0,200),h:location.hash});localStorage.setItem('pf_errlog',JSON.stringify(logTrim(l)))}catch(_){}}
+// journal plafonné à 20 lignes (le plus récent en tête) ; les lignes du scan (diagnostic, source 'scan', 3 déc. 2026) sont au plus 12
+// et partent les premières : elles ne chassent jamais une vraie erreur
+function logTrim(l){let n=0;l=l.filter(r=>!(r&&r.s==='scan')||++n<=12);
+  while(l.length>20){const i=l.map(r=>r&&r.s).lastIndexOf('scan');l.splice(i<0?l.length-1:i,1)}return l}
 addEventListener('error',e=>{if(e.message)logErr(e.message,(e.filename||'').split('/').pop()+':'+e.lineno+':'+e.colno)});
 addEventListener('unhandledrejection',e=>{const r=e.reason;logErr('promise: '+(r&&(r.message||r.name)||r),r&&r.stack&&String(r.stack).split('\n').slice(0,3).join(' | '))});
 /* ============ constants ============ */

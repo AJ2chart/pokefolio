@@ -43,6 +43,14 @@ def slab_photo():    # boîtier gradé (plastique transparent, ≈ 0,59) avec so
     C = [(cx0, cy0), (cx0 + cw, cy0), (cx0 + cw, cy0 + ch), (cx0, cy0 + ch)]
     return jpeg(out), C
 
+# carte holo (bandes irisées sur l'illustration) avec un reflet sur l'illustration ('art'), le nom ('nom') ou le numéro ('numero')
+def holo_photo(game, where, i=0, **pose):
+    c = cs.cards(game, 2)[i]; kw = dict(bg='sombre', rot=2, size=0.76); kw.update(pose)
+    return cs.photo(cs.holo_img(c, game), glare=where if where == 'art' else f'{game}-{where}', seed=c['seed'] * 10 + 5, fmt='JPEG', **kw)
+def rect_photo():   # un rectangle net presque carré (≈ 0,87 : boîte, carnet…) qui n'a pas les proportions d'une carte, sur fond sombre
+    W, H = 1500, 2000; im = Image.fromarray(np.clip(cs.background('sombre', W, H, 7), 0, 255).astype(np.uint8))
+    ImageDraw.Draw(im).rectangle([450, 655, 1050, 1345], fill=(210, 205, 195)); return jpeg(im)
+
 def photo(game, cond, i=0, **over):
     c = cs.cards(game, 2)[i]; name, kw = [x for x in cs.CONDITIONS if x[0] == cond][0]
     b, dst = cs.photo(cs.card_img(c, game), seed=c['seed'] * 10 + 1, fmt='JPEG', **{**kw, **over}); return b, dst, c
@@ -79,7 +87,8 @@ def tap_scan(pg, game='pk'):   # comme le doigt sur le bouton photo (le label en
 
 def body(s, only):
     for name, f in [('coins', coins), ('etui', etui), ('image', image), ('flux', flux), ('qualite', qualite), ('coins_main', coins_main),
-                    ('direct', direct), ('fluide', fluide), ('reglages', reglages), ('ecrans', ecrans)]:
+                    ('cadre', cadre), ('reflets', reflets), ('journal', journal), ('direct', direct), ('fluide', fluide), ('reglages', reglages),
+                    ('ecrans', ecrans)]:
         if only in (None, name): f(s)
 
 DETECT = """async([b,dst,live])=>{const i=await __b64img(b),o=cgPixels(i,2400),k=o.w/i.naturalWidth;let f;
@@ -220,18 +229,18 @@ def flux(s):
 def qualite(s):
     ctx, pg = open_add(s)
     T = lambda k: pg.evaluate('k=>t(k)', k)
-    for cond, over, key in [('reflet', {}, 'scan_q_glare'), ('sombre droite', {'blur': 7}, 'scan_q_blur')]:
-        b, _, _ = photo('pk', cond, **over)
+    for b, key in [(holo_photo('pk', 'nom')[0], 'scan_q_glare_nom'), (holo_photo('pk', 'numero')[0], 'scan_q_glare_numero'),
+                   (photo('pk', 'sombre droite', blur=7)[0], 'scan_q_blur')]:
         run_file(pg, b, 'noise'); txt = pg.evaluate("document.querySelector('.modal')?.innerText||''")
         s.check(T(key) in txt, f'qualité {key} : la raison est donnée')
         s.check(all(pg.locator(x).count() == 1 for x in ['[data-retake]', '[data-anyway]', '[data-cgadj]']), f'qualité {key} : Reprendre / Continuer quand même / Ajuster les coins')
         s.check(not pg.evaluate('window.__zones.length'), f'qualité {key} : rien n\'est lu avant le choix')
     pg.locator('[data-anyway]').click(); pg.wait_for_function("window.__zones.length>0||document.querySelector('[data-rescan]')", timeout=60000)
     s.check(pg.evaluate('window.__zones.length') > 0, 'qualité : « Continuer quand même » lit la carte')
-    b, _, _ = photo('pk', 'reflet'); run_file(pg, b, 'noise')
+    b, _ = holo_photo('pk', 'nom'); run_file(pg, b, 'noise')
     pg.evaluate('window.__camera=null'); pg.locator('[data-retake]').click(); pg.wait_for_timeout(200)
     s.check(pg.evaluate('window.__camera') == 'scanInput' and not pg.locator('#scanStatus').count(), 'qualité : « Reprendre » rouvre la photo de ce jeu')
-    for cond in ['sombre droite', 'bois perspective', 'toploader', 'petite et floue']:
+    for cond in ['sombre droite', 'bois perspective', 'toploader', 'petite et floue', 'reflet']:
         b, _, _ = photo('pk', cond); run_file(pg, b, 'noise')
         s.check(not pg.locator('[data-anyway]').count(), f'qualité : photo correcte ({cond}) non signalée')
     s.errors(pg, 'qualité', journal=False); ctx.close()
@@ -246,7 +255,7 @@ def coins_main(s):
     s.check(pg.locator('[data-cgc]').count() == 4, 'coins à la main : 4 boutons de coin')
     small = pg.evaluate("[...document.querySelectorAll('.cg-ed ~ * button, [data-cgc], [data-cgok], [data-cgreset]')].filter(b=>{const r=b.getBoundingClientRect();return r.width<24||r.height<24}).length")
     s.check(small == 0, f'coins à la main : boutons ≥ 24 px ({small} trop petits)')
-    names = pg.evaluate("[...document.querySelectorAll('.cg-ed canvas.cg-cv,[data-cgc],[data-cgok],[data-cgreset]')].every(e=>(e.getAttribute('aria-label')||e.textContent).trim())")
+    names = pg.evaluate("[...document.querySelectorAll('.cg-ed canvas.cg-cv,[data-cgc],[data-cgz],[data-cgok],[data-cgreset]')].every(e=>(e.getAttribute('aria-label')||e.textContent).trim())")
     s.check(names, 'coins à la main : chaque commande a un nom')
     d = pg.evaluate("(()=>{const c=document.querySelector('.cg-cv').getBoundingClientRect();return{x:c.left,y:c.top,w:c.width}})()")
     w, h = 420, 588; D = pg.evaluate(f'cgDefault({w},{h})'); sc = d['w'] / w
@@ -256,14 +265,14 @@ def coins_main(s):
     s.check(pg.evaluate("!document.querySelector('.cg-loupe').hidden"), 'coins à la main : loupe pendant le geste')
     pg.mouse.up()
     s.check(pg.evaluate("document.querySelector('.cg-loupe').hidden"), 'coins à la main : loupe cachée ensuite')
-    # au clavier : coin haut gauche, Maj + flèche droite × 3 (10 px chacune), puis bas gauche, flèche haut × 5
-    pg.locator('[data-cgc="0"]').click(); [pg.keyboard.press('Shift+ArrowRight') for _ in range(3)]
+    # au clavier : coin haut gauche, flèche droite × 30, puis bas gauche, flèche haut × 5 (1 px chacune)
+    pg.locator('[data-cgc="0"]').click(); [pg.keyboard.press('ArrowRight') for _ in range(30)]
     pg.locator('[data-cgc="3"]').click(); [pg.keyboard.press('ArrowUp') for _ in range(5)]
     pg.evaluate('window.__Cs=[]'); pg.locator('[data-cgok]').click(); pg.wait_for_function('window.__Cs.length', timeout=60000)
     C = pg.evaluate('window.__Cs[0]')
     near = lambda a, b, tol=2.5: abs(a - b) <= tol
     s.check(near(C[1][0], D[1][0] - 40 / sc) and near(C[1][1], D[1][1] + 30 / sc), f'coins à la main : coin déplacé au doigt ({C[1]} attendu ≈ {[D[1][0] - 40 / sc, D[1][1] + 30 / sc]})')
-    s.check(near(C[0][0], D[0][0] + 30 / sc) and near(C[0][1], D[0][1]), f'coins à la main : coin déplacé au clavier, Maj = 10 px ({C[0]})')
+    s.check(near(C[0][0], D[0][0] + 30 / sc) and near(C[0][1], D[0][1]), f'coins à la main : coin déplacé au clavier ({C[0]})')
     s.check(near(C[3][1], D[3][1] - 5 / sc) and near(C[3][0], D[3][0]), f'coins à la main : flèche = 1 px ({C[3]})')
     # Recentrer : le rectangle du départ revient
     pg.locator('[data-cgadj]').click(); pg.wait_for_timeout(200)
@@ -271,6 +280,204 @@ def coins_main(s):
     C = pg.evaluate('window.__Cs[0]')
     s.check(all(near(C[i][0], D[i][0], 1) and near(C[i][1], D[i][1], 1) for i in range(4)), f'coins à la main : « Recentrer » remet le rectangle du départ ({C})')
     s.errors(pg, 'coins à la main', journal=False); ctx.close()
+
+# ---------- A2 (retour du 3 déc.) : fenêtre « Ajuster les coins » ----------
+def ed_box(pg):
+    return pg.evaluate("(()=>{const c=document.querySelector('.cg-cv').getBoundingClientRect();return{x:c.left,y:c.top,w:c.width,h:c.height}})()")
+def ed_ok(pg):   # « Valider » : les coins passés au redressement
+    pg.evaluate('window.__Cs=[]'); pg.locator('[data-cgok]').click(); pg.wait_for_function('window.__Cs.length', timeout=60000)
+    return pg.evaluate('window.__Cs[0]')
+def ed_pix(pg):   # empreinte de ce que montre la photo (pour voir le zoom et la vue bouger)
+    return pg.evaluate("(()=>{const c=document.querySelector('.cg-cv'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let a=0;for(let i=0;i<d.length;i+=97)a=(a*31+d[i])%1000003;return a})()")
+SPY_WARP = "()=>{if(window.__ws)return;window.__ws=1;const w=cgWarp;window.__Cs=[];window.cgWarp=(o,C,W,H)=>{__Cs.push(C.map(p=>[...p]));return w(o,C,W,H)}}"
+PINCH = """([x,y,d0,d1])=>{const c=document.querySelector('.cg-cv'),ev=(t,id,px)=>c.dispatchEvent(new PointerEvent(t,{pointerId:id,clientX:px,clientY:y,bubbles:true,cancelable:true,pointerType:'touch'}));
+  ev('pointerdown',11,x-d0);ev('pointerdown',12,x+d0);for(let k=1;k<=5;k++){const d=d0+(d1-d0)*k/5;ev('pointermove',11,x-d);ev('pointermove',12,x+d)}ev('pointerup',11,x-d1);ev('pointerup',12,x+d1)}"""
+
+def cadre(s):
+    near = lambda a, b, tol=1.5: abs(a - b) <= tol
+    same = lambda C, D, dx=0, dy=0, tol=1.5: all(near(C[i][0], D[i][0] + dx, tol) and near(C[i][1], D[i][1] + dy, tol) for i in range(4))
+    for vw, vh, label in [(390, 844, 'téléphone'), (340, 640, 'petit téléphone'), (1280, 800, 'PC')]:
+        ctx, pg = open_add(s, vw=vw, vh=vh); pg.evaluate(SPY_WARP)
+        run_file(pg, noise_photo(), 'noise')
+        # la photo prend toute la place libre : toute la largeur de la fenêtre, ou toute la hauteur de l'écran
+        r = pg.evaluate("""(()=>{const c=document.querySelector('.cg-cv').getBoundingClientRect(),b=document.getElementById('scanEd').clientWidth,
+          m=document.querySelector('.modal').getBoundingClientRect();return{cw:c.width,bw:b,mh:m.height,vh:innerHeight}})()""")
+        s.check(r['cw'] >= r['bw'] - 2 or r['mh'] >= r['vh'] - 20, f'cadre {label} : la photo prend toute la place libre ({r})')
+        ctx.close()
+    ctx, pg = open_add(s); pg.evaluate(SPY_WARP)
+    run_file(pg, noise_photo(), 'noise')
+    d = ed_box(pg); w, h = 420, 588; D = pg.evaluate(f'cgDefault({w},{h})'); sc = d['w'] / w
+    cx, cy = d['x'] + d['w'] / 2, d['y'] + d['h'] / 2
+    # glisser à l'intérieur du cadre : les 4 coins bougent ensemble
+    pg.mouse.move(cx, cy); pg.mouse.down(); pg.mouse.move(cx + 15, cy + 10); pg.mouse.move(cx + 30, cy + 20); pg.mouse.up()
+    C = ed_ok(pg)
+    s.check(same(C, D, 30 / sc, 20 / sc), f'cadre : glisser à l\'intérieur déplace les 4 coins ensemble ({C})')
+    # sans sortir de la photo, et sans se déformer
+    pg.locator('[data-cgadj]').click(); pg.wait_for_timeout(200); d = ed_box(pg); cx, cy = d['x'] + d['w'] / 2, d['y'] + d['h'] / 2
+    pg.mouse.move(cx, cy); pg.mouse.down(); pg.mouse.move(cx - 400, cy - 900, steps=4); pg.mouse.up()
+    C2 = ed_ok(pg)
+    s.check(near(min(p[0] for p in C2), 0, 0.6) and near(min(p[1] for p in C2), 0, 0.6) and near(C2[1][0] - C2[0][0], C[1][0] - C[0][0], 0.6),
+            f'cadre : le cadre s\'arrête au bord de la photo, sans se déformer ({C2})')
+    # Maj + flèches : le cadre entier (5 px d'écran par appui)
+    pg.locator('[data-cgadj]').click(); pg.wait_for_timeout(200); pg.locator('[data-cgreset]').click(); sc = ed_box(pg)['w'] / w
+    pg.locator('[data-cgc="2"]').click(); [pg.keyboard.press('Shift+ArrowRight') for _ in range(2)]; [pg.keyboard.press('Shift+ArrowDown') for _ in range(3)]
+    C = ed_ok(pg)
+    s.check(same(C, D, 10 / sc, 15 / sc), f'cadre : Maj + flèches déplace le cadre entier ({C})')
+    # bouton + : zoom ×1,5 → une flèche déplace le coin de 1 px d'écran = 1 / 1,5 px de la vue d'avant
+    pg.locator('[data-cgadj]').click(); pg.wait_for_timeout(200); pg.locator('[data-cgreset]').click(); sc = ed_box(pg)['w'] / w
+    p0 = ed_pix(pg); pg.locator('[data-cgz="1"]').click()
+    s.check(ed_pix(pg) != p0, 'cadre : le bouton + zoome')
+    pg.locator('[data-cgc="0"]').click(); [pg.keyboard.press('ArrowRight') for _ in range(6)]
+    C = ed_ok(pg)
+    s.check(near(C[0][0], D[0][0] + 6 / (sc * 1.5), 0.5),
+            f'cadre : après +, une flèche déplace le coin plus finement ({C[0][0] - D[0][0]:.2f} px, attendu {6 / (sc * 1.5):.2f})')
+    # bouton − : retour à la vue entière
+    pg.locator('[data-cgadj]').click(); pg.wait_for_timeout(200); pg.locator('[data-cgreset]').click(); p0 = ed_pix(pg)
+    pg.locator('[data-cgz="1"]').click(); pg.locator('[data-cgz="-1"]').click()
+    s.check(ed_pix(pg) == p0, 'cadre : le bouton − dézoome')
+    # pincement ×2 au milieu → une flèche = 1 / 2 px
+    d = ed_box(pg); sc = d['w'] / w; pg.evaluate(PINCH, [d['x'] + d['w'] / 2, d['y'] + d['h'] / 2, 30, 60])
+    s.check(ed_pix(pg) != p0, 'cadre : le pincement zoome')
+    pg.locator('[data-cgc="0"]').click(); [pg.keyboard.press('ArrowDown') for _ in range(8)]
+    C = ed_ok(pg)
+    s.check(near(C[0][1], D[0][1] + 8 / (sc * 2), 0.5), f'cadre : pincement ×2 ({C[0][1] - D[0][1]:.2f} px, attendu {8 / (sc * 2):.2f})')
+    # molette près du coin haut gauche de la photo (hors du cadre), puis la vue glissée au doigt : les coins ne bougent pas
+    pg.locator('[data-cgadj]').click(); pg.wait_for_timeout(200); pg.locator('[data-cgreset]').click(); d = ed_box(pg); p0 = ed_pix(pg)
+    pg.mouse.move(d['x'] + 6, d['y'] + 6); [pg.mouse.wheel(0, -100) for _ in range(3)]; pg.wait_for_timeout(100)
+    p1 = ed_pix(pg); s.check(p1 != p0, 'cadre : la molette zoome (PC)')
+    pg.mouse.move(d['x'] + 6, d['y'] + 6); pg.mouse.down(); pg.mouse.move(d['x'] + 6 - 25, d['y'] + 6 - 25, steps=3); pg.mouse.up()
+    s.check(ed_pix(pg) != p1, 'cadre : zoomé, glisser hors du cadre déplace la vue')
+    C = ed_ok(pg)
+    s.check(same(C, D, 0, 0, 0.5), f'cadre : déplacer la vue ne bouge pas les coins ({C})')
+    s.errors(pg, 'cadre', journal=False); ctx.close()
+    # pré-placement : le dernier contour vu par la caméra, même gris (carte trop petite), ramené à la pleine résolution
+    b, dst, _ = photo('pk', 'sombre droite', size=0.3)
+    ctx, pg = open_add(s); pg.evaluate(SPY_WARP); cam_img(pg, b)
+    tap_scan(pg); pg.wait_for_timeout(2500); pg.locator('[data-sclshot]').click()
+    pg.wait_for_selector('.cg-ed', timeout=60000)
+    C = ed_ok(pg); k = 720 / 1500
+    err = max(min(((C[i][0] - dst[j][0] * k) ** 2 + (C[i][1] - dst[j][1] * k) ** 2) ** 0.5 for j in range(4)) for i in range(4))
+    s.check(err < 15, f'cadre : coins placés sur le dernier contour vu par la caméra ({err:.1f} px)')
+    s.errors(pg, 'cadre contour vu', journal=False); ctx.close()
+    # jamais de contour : le rectangle centré
+    ctx, pg = open_add(s); pg.evaluate(SPY_WARP); cam_img(pg, None)
+    tap_scan(pg); pg.wait_for_timeout(1500); pg.locator('[data-sclshot]').click()
+    pg.wait_for_selector('.cg-ed', timeout=60000)
+    C = ed_ok(pg); D = pg.evaluate('cgDefault(720,960)')
+    s.check(same(C, D, 0, 0, 1), f'cadre : aucun contour vu → rectangle centré ({C})')
+    s.errors(pg, 'cadre sans contour', journal=False); ctx.close()
+
+# ---------- A3 (retour du 3 déc.) : reflets ----------
+GLARE = """async([b,dst,game,live])=>{const i=await __b64img(b);let o=cgPixels(i,2400);const k=o.w/i.naturalWidth;let D=dst.map(([x,y])=>[x*k,y*k]);
+  if(live){const z=320/Math.max(o.w,o.h),c=document.createElement('canvas');c.width=Math.round(o.w*z);c.height=Math.round(o.h*z);c.getContext('2d').drawImage(i,0,0,c.width,c.height);
+    D=D.map(([x,y])=>[x*c.width/o.w,y*c.height/o.h]);o={d:c.getContext('2d').getImageData(0,0,c.width,c.height).data,w:c.width,h:c.height}}
+  const w=live?cgWarp(o,D,126,176):cgWarp(o,D,63*12,88*12),q=cgQuality(w,live?2:12);return{z:scanGlareZone(w,game),g:q.glare,lim:SCAN_GLARE}}"""
+
+def reflets(s):
+    ctx, pg = open_add(s)
+    # le masque des zones brûlées croisé avec les zones lues de chaque jeu, sur l'aperçu (direct) et sur la photo
+    for game in ['pk', 'op', 'mg']:
+        for where in ['art', 'nom', 'numero']:
+            if game == 'op' and where == 'nom': continue   # One Piece : seul le numéro est lu
+            b, dst = holo_photo(game, where)
+            for live in (True, False):
+                r = pg.evaluate(GLARE, [b64(b), dst, game, live]); want = '' if where == 'art' else where
+                s.check(r['z'] == want, f'reflets {game} {where} {"direct" if live else "photo"} : zone « {want or "aucune"} » ({r})')
+                if where == 'art': s.check(r['g'] > r['lim'], f'reflets {game} art {"direct" if live else "photo"} : reflet vu (avertissement) ({r})')
+    b, dst, _ = photo('pk', 'sombre droite'); r = pg.evaluate(GLARE, [b64(b), dst, 'pk', False])
+    s.check(r['z'] == '' and r['g'] <= r['lim'], f'reflets : carte sans reflet → rien ({r})')
+    # photo importée : reflet sur l'illustration → lue quand même, avertissement sous le résultat (échec) ou en message (réussite)
+    b, _ = holo_photo('pk', 'art'); T = lambda k: pg.evaluate('k=>t(k)', k)
+    run_file(pg, b, 'noise')
+    s.check(not pg.locator('[data-anyway]').count() and pg.evaluate('window.__zones.length') > 0, 'reflets : reflet sur l\'illustration → la carte est lue')
+    s.check(pg.locator('.scan-warn').count() == 1 and T('scan_glare_warn') in pg.inner_text('.scan-warn'), 'reflets : avertissement sous le résultat')
+    run_file(pg, b, 'pk')
+    toast = pg.evaluate("document.querySelector('.toast')?.textContent||''")
+    s.check(T('scan_glare_warn') in toast and not pg.locator('#scanStatus').count(), f'reflets : carte trouvée → avertissement en message ({toast})')
+    pg.evaluate("document.querySelectorAll('.toast').forEach(x=>x.remove())")
+    b, _, _ = photo('pk', 'sombre droite'); run_file(pg, b, 'pk')
+    toast = pg.evaluate("document.querySelector('.toast')?.textContent||''")
+    s.check(T('scan_glare_warn') not in toast, 'reflets : carte sans reflet → aucun avertissement')
+    # déclencheur : jamais bloqué, même avec un reflet sur le nom (lue, avec l'avertissement)
+    b, _ = holo_photo('pk', 'nom')
+    pg.evaluate("""async b=>{document.querySelectorAll('.ov').forEach(x=>x.remove());window.__zones=[];window.__ocr='noise';window.__done=0;const i=await __b64img(b),o=cgPixels(i,2400);
+      scanCard({pixels:o,corners:null,manual:true},{cards:[],sets:{}},'fr',()=>{}).finally(()=>__done=1)}""", b64(b))
+    pg.wait_for_function("window.__done||document.querySelector('[data-anyway],.cg-ed')", timeout=60000); pg.wait_for_timeout(200)
+    s.check(not pg.locator('[data-anyway]').count() and pg.evaluate('window.__zones.length') > 0 and pg.locator('.scan-warn').count() == 1,
+            'reflets : au déclencheur, un reflet sur le nom ne bloque pas (lue, avec avertissement)')
+    s.errors(pg, 'reflets', journal=False); ctx.close()
+    # caméra en direct : reflet sur l'illustration → photo prise ; sur le nom ou le numéro → pas de photo, consigne
+    for where, shot, hint in [('art', True, 'scan_glare_warn'), ('nom', False, 'scan_live_glare_name'), ('numero', False, 'scan_live_glare_num')]:
+        ctx, pg = open_add(s); cam_img(pg, holo_photo('pk', where)[0]); spy_run(pg, 'pk'); tap_scan(pg)
+        try: pg.wait_for_function('window.__shots.length', timeout=4000)
+        except Exception: pass
+        n = pg.evaluate('window.__shots.length'); hs = pg.evaluate('[...window.__hints]')
+        s.check((n == 1) == shot, f'reflets direct {where} : photo {"prise" if shot else "bloquée"} ({n})')
+        s.check(T(hint) in hs, f'reflets direct {where} : consigne « {T(hint)} » ({hs})')
+        if not shot:
+            pg.locator('[data-sclshot]').click(); pg.wait_for_timeout(300)
+            s.check(pg.evaluate('window.__shots.length') == 1, f'reflets direct {where} : le déclencheur n\'est jamais bloqué')
+        s.errors(pg, 'reflets direct ' + where); ctx.close()
+
+# ---------- A1 (retour du 3 déc.) : journal du scan ----------
+def scan_log(pg): return pg.evaluate("JSON.parse(localStorage.getItem('pf_errlog')||'[]').filter(r=>r&&r.s==='scan').map(r=>r.m)")
+
+def journal(s):
+    b_ok, _, _ = photo('pk', 'sombre droite')
+    cases = [('pas_de_contour', None, ''), ('carte_coupee', photo('pk', 'sombre droite', shift=(0.33, 0))[0], ''),
+             ('trop_petite', photo('pk', 'sombre droite', size=0.3)[0], ''), ('proportions', rect_photo(), ''),
+             ('reflet_nom', holo_photo('pk', 'nom')[0], ''), ('reflet_numero', holo_photo('pk', 'numero')[0], ''),
+             ('carte_bouge', b_ok, 'move'),
+             # flou : l'aperçu (≈ 320 px) ne voit le flou qu'au-delà de ≈ 45 px de flou sur la photo (mesuré le 3 déc. ; noté au RETEX)
+             ('flou', photo('pk', 'sombre droite', blur=60)[0], '')]
+    for code, b, mode in cases:
+        ctx, pg = open_add(s); cam_img(pg, b); spy_run(pg, 'pk')
+        if mode: pg.evaluate(f"__cam.mode='{mode}'")
+        tap_scan(pg); pg.wait_for_timeout(3000); pg.evaluate('closeModal()'); pg.wait_for_timeout(200)
+        L = scan_log(pg)
+        s.check('scan : ' + code in L, f'journal {code} : la raison est notée ({L})')
+        s.check(bool(L) and L[0].startswith('scan fin : ') and 'photo auto : non' in L[0] and f'raison la plus fréquente : {code}' in L[0],
+                f'journal {code} : résumé à la sortie ({L[:1]})')
+        s.check(all(len(m) < 300 and 'data:' not in m and 'base64' not in m for m in L), f'journal {code} : aucune image, lignes courtes')
+        s.check(len([m for m in L if m.startswith('scan : ')]) <= 3, f'journal {code} : pas une ligne par image analysée ({len(L)} lignes)')
+        ctx.close()
+    # une ligne quand la raison change, au plus une toutes les 2 s (la raison change toutes les 250 ms pendant 5 s)
+    ctx, pg = open_add(s); spy_run(pg, 'pk')
+    pg.evaluate("async([a,b])=>{window.__ia=await __b64img(a);window.__ib=await __b64img(b);__cam.img=__ia;let k=0;setInterval(()=>{__cam.img=++k%2?__ib:__ia},250)}",
+                [b64(photo('pk', 'sombre droite', shift=(0.33, 0))[0]), b64(rect_photo())])
+    tap_scan(pg); pg.wait_for_timeout(5200)
+    t = pg.evaluate("JSON.parse(localStorage.getItem('pf_errlog')||'[]').filter(r=>r.s==='scan').map(r=>r.t).reverse()")
+    s.check(2 <= len(t) <= 3 and all(t[i + 1] - t[i] >= 1990 for i in range(len(t) - 1)), f'journal : au plus une ligne toutes les 2 s ({len(t)} lignes, {t})')
+    ctx.close()
+    # photo automatique prise, carte lue : « photo auto : oui », coins à la main : non
+    ctx, pg = open_add(s); cam_img(pg, b_ok)
+    pg.evaluate("window.__ocr='pk';window.openCard=()=>{}")
+    tap_scan(pg); pg.wait_for_function("!document.querySelector('.scl')&&!document.getElementById('scanStatus')", timeout=30000); pg.wait_for_timeout(200)
+    L = scan_log(pg)
+    s.check(bool(L) and L[0].startswith('scan fin : ') and '· direct ·' in L[0] and 'photo auto : oui' in L[0] and 'coins à la main : non' in L[0],
+            f'journal : photo auto prise → résumé « oui » ({L[:1]})')
+    import re as _re
+    s.check(bool(L) and _re.match(r'scan fin : \d+\.\d s ·', L[0]) is not None, f'journal : le résumé donne la durée ({L[:1]})')
+    ctx.close()
+    # rien trouvé, déclencheur, coins à la main : « coins à la main : oui »
+    ctx, pg = open_add(s); cam_img(pg, None); tap_scan(pg); pg.wait_for_timeout(1500); pg.locator('[data-sclshot]').click()
+    pg.wait_for_selector('.cg-ed', timeout=60000); pg.evaluate('closeModal()'); pg.wait_for_timeout(200)
+    L = scan_log(pg)
+    s.check(bool(L) and 'photo auto : non' in L[0] and 'coins à la main : oui' in L[0] and 'raison la plus fréquente : pas_de_contour' in L[0],
+            f'journal : coins à la main → résumé « oui » ({L[:1]})')
+    ctx.close()
+    # photo importée : un résumé à elle seule
+    ctx, pg = open_add(s); run_file(pg, noise_photo(), 'noise'); pg.evaluate('closeModal()'); pg.wait_for_timeout(200)
+    L = scan_log(pg)
+    s.check(len(L) == 1 and '· import ·' in L[0] and 'coins à la main : oui' in L[0], f'journal : photo importée → un résumé ({L})')
+    # journal plafonné comme avant (20 lignes) ; au plus 12 lignes du scan, qui partent les premières (les vraies erreurs restent)
+    r = pg.evaluate("""()=>{localStorage.setItem('pf_errlog','[]');for(let i=0;i<15;i++)logErr('vraie '+i,'test');const S=scanSessStart('direct');
+      for(let i=0;i<30;i++)scanReason(S,'c'+(i%2),i*3000);const l=JSON.parse(localStorage.getItem('pf_errlog'));const a={n:l.length,vraies:l.filter(r=>r.s==='test').length};
+      localStorage.setItem('pf_errlog','[]');for(let i=0;i<30;i++)scanReason(S,'c'+(i%2),1e6+i*3000);a.scan=JSON.parse(localStorage.getItem('pf_errlog')).length;
+      for(let i=0;i<30;i++)logErr('vraie '+i,'test');a.fin=JSON.parse(localStorage.getItem('pf_errlog')).length;scanSess=null;return a}""")
+    s.check(r['n'] == 20 and r['vraies'] == 15, f'journal : 20 lignes au plus, les vraies erreurs ne sont pas chassées ({r})')
+    s.check(r['scan'] == 12 and r['fin'] == 20, f'journal : 12 lignes du scan au plus, 20 lignes en tout ({r})')
+    pg.evaluate("localStorage.removeItem('pf_errlog')"); s.errors(pg, 'journal'); ctx.close()
 
 def cam_img(pg, b):
     pg.evaluate("async b=>{window.__cam.img=b?await __b64img(b):null}", b64(b) if b else None)
@@ -355,15 +562,17 @@ def direct(s):
         s.check(pg.evaluate("window.__shots.length==1&&window.__shots[0]!=='file'"), f'direct {game} : caméra en direct et photo seule')
         s.errors(pg, 'direct ' + game); ctx.close()
     ctx, pg = open_add(s, extra={'autoScan': False}); spy_run(pg, 'pk'); seen = set()
-    for b in [None, photo('pk', 'sombre droite', shift=(0.33, 0))[0], photo('pk', 'reflet')[0], b_ok]:
+    for b in [None, photo('pk', 'sombre droite', shift=(0.33, 0))[0], holo_photo('pk', 'nom')[0], holo_photo('pk', 'numero')[0], b_ok]:
         cam_img(pg, b); tap_scan(pg); pg.wait_for_timeout(5200 if b is None else 2500)
         seen |= set(pg.evaluate('[...window.__hints]')); pg.evaluate('closeModal()'); pg.wait_for_timeout(150)
     ctx.close()
-    ctx, pg = open_add(s); cam_img(pg, b_ok); spy_run(pg, 'pk'); tap_scan(pg); pg.wait_for_timeout(2500)
-    seen |= set(pg.evaluate('[...window.__hints]')); ctx.close()
+    for b in [b_ok, holo_photo('pk', 'art')[0]]:
+        ctx, pg = open_add(s); cam_img(pg, b); spy_run(pg, 'pk'); tap_scan(pg); pg.wait_for_timeout(2500)
+        seen |= set(pg.evaluate('[...window.__hints]')); ctx.close()
     ctx, pg = open_add(s); spy_run(pg, 'pk'); pg.evaluate("__cam.mode='deny'"); tap_scan(pg); pg.wait_for_timeout(500)
     seen |= set(pg.evaluate('[...window.__hints]'))
-    keys = ['scan_live_starting', 'scan_live_closer', 'scan_live_cut', 'scan_live_glare', 'scan_live_still', 'scan_live_bg', 'scan_live_tap', 'scan_live_nocam']
+    keys = ['scan_live_starting', 'scan_live_closer', 'scan_live_cut', 'scan_live_glare_name', 'scan_live_glare_num', 'scan_glare_warn', 'scan_live_still',
+            'scan_live_bg', 'scan_live_tap', 'scan_live_nocam']
     miss = [k for k in keys if T(pg, k) not in seen]
     s.check(not miss, f'direct : chaque conseil apparaît dans sa situation (manquent : {miss})')
     ctx.close()
@@ -414,10 +623,10 @@ def ecrans(s):
             s.check(vis, f'{where} caméra : le conseil est visible')
             pg.evaluate('closeModal()'); pg.wait_for_timeout(150)
             run_file(pg, noise_photo(), 'noise')
-            fits(pg, where + ' coins à la main', s, '[data-cgc], [data-cgok], [data-cgreset], .mclose')
+            fits(pg, where + ' coins à la main', s, '[data-cgc], [data-cgz], [data-cgok], [data-cgreset], .mclose')
             cw = pg.evaluate("(()=>{const c=document.querySelector('.cg-cv').getBoundingClientRect(),m=document.querySelector('.modal').getBoundingClientRect();return c.left>=m.left&&c.right<=m.right})()")
             s.check(cw, f'{where} coins à la main : la photo tient dans la fenêtre')
-            b, _, _ = photo('pk', 'reflet'); run_file(pg, b, 'noise')
+            b, _ = holo_photo('pk', 'nom'); run_file(pg, b, 'noise')
             fits(pg, where + ' photo signalée', s, '.scan-btns button, .mclose')
             s.errors(pg, where, journal=False); ctx.close()
 
@@ -431,7 +640,7 @@ SABOTAGES = {
     'proportions': {'js': [('const CG_RMIN=0.65,CG_RMAX=0.84;', 'const CG_RMIN=0.5,CG_RMAX=0.84;')], 'only': 'coins'},
     'marge': {'js': [('c.Q.every(p=>cgInside(p,big))', 'c.Q.every(p=>cgInside(p,best.Q))')], 'only': 'coins'},
     'sous-plastique': {'js': [('&&Math.abs(b.n-pn)>12)', ')')], 'only': 'coins'},
-    'coupee': {'js': [("return{why:cands.length||cgCut(G,E,L)?'cut':'none',G};", "return{why:cands.length?'cut':'none',G};")], 'only': 'direct'},
+    'coupee': {'js': [("return{why:cands.length||cgCut(G,E,L)?'cut':'none',G,ratio};", "return{why:cands.length?'cut':'none',G,ratio};")], 'only': 'direct'},
     'affinage': {'js': [('  if(out.some((p,i)=>Math.hypot(p[0]-C[i][0],p[1]-C[i][1])>size*0.03))return null;', '  out.forEach(p=>{p[0]+=9});')], 'only': 'coins'},
     'chemin': {'js': [('import(PHASH_URL())', "import('./tools/phash.mjs')")], 'only': 'image'},
     'empreinte': {'js': [("const fp=img.cgCard?mod.cardFingerprints(g,w,hh,game):", "const fp=0?mod.cardFingerprints(g,w,hh,game):"),
@@ -440,22 +649,49 @@ SABOTAGES = {
     'retournee': {'js': [('return scanGo(ui,px,cgTurn(C),o,1,res,true);', 'return;')], 'only': 'flux'},
     'retour-inutile': {'js': [("    closeModal();apply(q);\n    if(found.length===1)", "    if(!last)return{retry:true,r};closeModal();apply(q);\n    if(found.length===1)")], 'only': 'flux'},
     'nom-retourne': {'js': [("const nm=/\\p{L}{3,}/u.test(prev?.top||'')?prev.top:top;", "const nm=top;")], 'only': 'flux'},
-    'reflet': {'js': [('const SCAN_SHARP=0.035,SCAN_GLARE=0.02;', 'const SCAN_SHARP=0.035,SCAN_GLARE=2;')], 'only': 'qualite'},
+    'reflet': {'js': [('const SCAN_SHARP=0.035,SCAN_GLARE=0.02;', 'const SCAN_SHARP=0.035,SCAN_GLARE=2;')], 'only': 'reflets'},
+    'reflet-zone': {'js': [('const SCAN_ZGLARE=0.05;', 'const SCAN_ZGLARE=2;')], 'only': 'reflets'},
+    'reflet-partout': {'js': [("why=gz&&!ui.manual?'scan_q_glare_'+gz:", "why=(gz||q.glare>SCAN_GLARE)&&!ui.manual?'scan_q_glare_'+(gz||'nom'):")], 'only': 'reflets'},
+    'reflet-direct': {'js': [("    if(gz){stableAt=now;scanReason(", "    if(gz||q&&q.glare>SCAN_GLARE){stableAt=now;scanReason(")], 'only': 'reflets'},
+    'reflet-avert': {'js': [('ui.warn=!why&&(!!gz||q.glare>SCAN_GLARE);', 'ui.warn=false;')], 'only': 'reflets'},
+    'reflet-manuel': {'js': [("why=gz&&!ui.manual?", "why=gz?")], 'only': 'reflets'},
+    'reflet-numero': {'js': [("if((Z.num||Z.foot||[]).some(z=>part(z)>SCAN_ZGLARE))return 'numero';", "")], 'only': 'reflets'},
+    'journal-raison': {'js': [("S.logged=code;S.logAt=now;logErr('scan : '+code,'scan')", "S.logged=code;S.logAt=now")], 'only': 'journal'},
+    'journal-cadence': {'js': [("if(code&&code!==S.logged&&now-S.logAt>=2000)", "if(code&&code!==S.logged)")], 'only': 'journal'},
+    'journal-chaque': {'js': [("if(code&&code!==S.logged&&now-S.logAt>=2000)", "if(code&&now-S.logAt>=0)")], 'only': 'journal'},
+    'journal-resume': {'js': [("  const S=scanSess;if(!S)return;scanSess=null;", "  const S=scanSess;if(!S)return;scanSess=null;return;")], 'only': 'journal'},
+    'journal-auto': {'js': [("if(now-stableAt>=SCAN_STILL&&sharp){S.auto=true;", "if(now-stableAt>=SCAN_STILL&&sharp){")], 'only': 'journal'},
+    'journal-manuel': {'js': [("if(scanSess)scanSess.manual=true;", "")], 'only': 'journal'},
+    'journal-plafond': {'js': [("l=l.filter(r=>!(r&&r.s==='scan')||++n<=12);", "")], 'only': 'journal'},
+    'journal-chasse': {'js': [("const i=l.map(r=>r&&r.s).lastIndexOf('scan');l.splice(i<0?l.length-1:i,1)", "l.pop()")], 'only': 'journal'},
+    'journal-proportions': {'js': [("const ratio=!cands.length&&", "const ratio=false&&")], 'only': 'journal'},
+    'journal-flou': {'js': [("scanReason(S,!steady?'carte_bouge':!sharp?'flou':'',now);", "scanReason(S,!steady?'carte_bouge':'',now);")], 'only': 'journal'},
+    'cadre-glisser': {'js': [("    else if(cgInside(p,C)){ev.preventDefault();mode='frame';", "    else if(0){ev.preventDefault();mode='frame';")], 'only': 'cadre'},
+    'cadre-bord': {'js': [("dx=Math.max(-Math.min(...xs),Math.min(o.w-Math.max(...xs),dx));", "")], 'only': 'cadre'},
+    'cadre-maj': {'js': [("if(ev.shiftKey)shift(C,d[0]*5,d[1]*5);else ", "")], 'only': 'cadre'},
+    'cadre-zoom': {'js': [("box.querySelectorAll('[data-cgz]').forEach(b=>b.onclick=()=>{zoomAt(", "box.querySelectorAll('[data-cgz]').forEach(b=>b.onclick=()=>{(()=>{})(")], 'only': 'cadre'},
+    'cadre-pincement': {'js': [("    if(mode==='pinch'&&pts.size===2){", "    if(0){")], 'only': 'cadre'},
+    'cadre-molette': {'js': [("cv.addEventListener('wheel',ev=>{ev.preventDefault();", "cv.addEventListener('wheel',ev=>{ev.preventDefault();return;")], 'only': 'cadre'},
+    'cadre-vue': {'js': [("    else if(z>1){ev.preventDefault();mode='pan';", "    else if(0){ev.preventDefault();mode='pan';")], 'only': 'cadre'},
+    'cadre-petit': {'js': [("const sc=Math.min(avW/o.w,avH/o.h),", "const sc=Math.min(avW/o.w,avH/o.h)*0.6,")], 'only': 'cadre'},
+    'cadre-vu': {'js': [("if(!C)return scanAdjust(ui,px,seen||cgDefault(px.w,px.h),o,'scan_nocard');", "if(!C)return scanAdjust(ui,px,cgDefault(px.w,px.h),o,'scan_nocard');")], 'only': 'cadre'},
+    'cadre-vu-gris': {'js': [("    if(f.corners)seen={C:f.corners,o};", "    if(ok)seen={C:f.corners,o};")], 'only': 'cadre'},
     'flou': {'js': [('const SCAN_SHARP=0.035,SCAN_GLARE=0.02;', 'const SCAN_SHARP=0.5,SCAN_GLARE=0.02;')], 'only': 'qualite'},
     'clavier': {'js': [("ArrowUp:[0,-st],ArrowDown:[0,st]}[ev.key];", "ArrowUp:[0,-st],ArrowDown:[0,st]}[ev.key+'x'];")], 'only': 'coins_main'},
     'loupe': {'js': [('  function showLoupe(i){', '  function showLoupe(i){return;')], 'only': 'coins_main'},
-    'recentrer': {'js': [("box.querySelector('[data-cgreset]').onclick=()=>{C=cgDefault(o.w,o.h);paint()};", "box.querySelector('[data-cgreset]').onclick=()=>{paint()};")], 'only': 'coins_main'},
+    'recentrer': {'js': [("box.querySelector('[data-cgreset]').onclick=()=>{C=cgDefault(o.w,o.h);z=1;", "box.querySelector('[data-cgreset]').onclick=()=>{z=1;")], 'only': 'coins_main'},
     'stable': {'js': [('    if(!steady)stableAt=now;\n', '')], 'only': 'direct'},
     'trop-tot': {'js': [('const SCAN_STILL=500;', 'const SCAN_STILL=0;')], 'only': 'direct'},
     'camera-ouverte': {'js': [('const stop=()=>{alive=false;cancelAnimationFrame(raf);scanCamStop();', 'const stop=()=>{alive=false;cancelAnimationFrame(raf);')], 'only': 'direct'},
     'arriere-plan': {'js': [('const vis=()=>{if(document.hidden){scanCamStop();cancelAnimationFrame(raf)}', 'const vis=()=>{if(document.hidden){cancelAnimationFrame(raf)}')], 'only': 'direct'},
-    'option': {'js': [("    if(settings.autoScan===false){say('scan_live_tap');return}\n", '')], 'only': 'direct'},
+    'option': {'js': [("    if(settings.autoScan===false){scanReason(S,'',now);say('scan_live_tap');return}\n", '')], 'only': 'direct'},
     'refus': {'js': [("    catch(_){return nocam()}", "    catch(_){return}")], 'only': 'direct'},
     'double-ecoute': {'js': [('input.scanRun=run;if(input.scanWired)return;input.scanWired=1;', 'input.scanRun=run;')], 'only': 'direct'},
     'cadence': {'js': [('next=now+Math.max(100,2.5*dt);', 'next=0;')], 'only': 'fluide'},
     'interrupteur': {'js': [("q('#sAuto').onclick=()=>{settings.autoScan=settings.autoScan===false;saveSettings();render()};", "q('#sAuto').onclick=()=>{};")], 'only': 'reglages'},
     'deborde': {'css': '.scl-btns{width:900px}', 'only': 'ecrans'},
     'petit-bouton': {'css': '.cg-corners .chip{min-height:0;padding:0 4px;font-size:9px;line-height:10px}', 'only': 'ecrans'},
+    'petit-zoom': {'css': '.cg-zoom .chip{min-height:0;min-width:0;padding:0 2px;font-size:9px;line-height:10px}', 'only': 'ecrans'},
 }
 
 if __name__ == '__main__':

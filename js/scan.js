@@ -125,7 +125,35 @@ function scanHelp(outEl,tipsKey,inputId,adjust){
 }
 /* ---------- live camera: card outline over the picture, hints, automatic shot when the card stays still ---------- */
 const SCAN_STILL=500;   // ms of a steady outline before the automatic shot
-const SCAN_SHARP=0.035,SCAN_GLARE=0.02;   // straightened card refused below this sharpness / above this share of burnt pixels
+const SCAN_SHARP=0.035,SCAN_GLARE=0.02;   // straightened card refused below this sharpness / reflection warned above this share of burnt pixels
+const SCAN_GAME={scanInput:'pk',oScan:'op',mScan:'mg'};   // file input of each game
+/* reflets (retour du 3 déc. 2026) : une photo n'est bloquée que si le reflet tombe sur une zone lue du jeu (nom, numéro / code
+   d'extension) ; ailleurs (illustration d'une carte holo), elle part quand même, avec un avertissement */
+const SCAN_ZGLARE=0.05;   // zone lue gênée au-delà de 5 % de pixels brûlés
+// carte redressée w → 'nom', 'numero' (reflet sur une zone lue) ou '' (reflet ailleurs, ou aucun)
+function scanGlareZone(w,game){
+  const Z=SCAN_ZONES[game]||SCAN_ZONES.pk,st=Math.max(1,Math.round(w.w/300)),d=w.d;
+  const part=z=>{let n=0,b=0;const x1=Math.min(w.w,Math.ceil(z[1]*w.w)),y1=Math.min(w.h,Math.ceil(z[3]*w.h));
+    for(let y=Math.floor(z[2]*w.h);y<y1;y+=st)for(let x=Math.floor(z[0]*w.w);x<x1;x+=st){n++;const k=(y*w.w+x)*4;if(d[k]>=250&&d[k+1]>=250&&d[k+2]>=250)b++}
+    return n?b/n:0};
+  if(Z.name&&part(Z.name)>SCAN_ZGLARE)return 'nom';
+  if((Z.num||Z.foot||[]).some(z=>part(z)>SCAN_ZGLARE))return 'numero';
+  return '';
+}
+/* journal du scan (retour du 3 déc. 2026) : pourquoi la photo automatique ne part pas, une ligne quand la raison change (au plus une
+   toutes les 2 s), et un résumé à la sortie du scan ; aucune image, source 'scan' (au plus 12 lignes, voir logTrim) */
+let scanSess=null;
+function scanSessStart(mode){scanSessEnd();scanSess={t0:performance.now(),mode,time:{},cur:'',at:0,logged:'',logAt:-1e9,auto:false,manual:false};return scanSess}
+function scanReason(S,code,now){
+  if(!S)return;if(S.at)S.time[S.cur]=(S.time[S.cur]||0)+now-S.at;S.cur=code;S.at=now;
+  if(code&&code!==S.logged&&now-S.logAt>=2000){S.logged=code;S.logAt=now;logErr('scan : '+code,'scan')}
+}
+function scanSessEnd(){
+  const S=scanSess;if(!S)return;scanSess=null;const now=performance.now();if(S.at)S.time[S.cur]=(S.time[S.cur]||0)+now-S.at;
+  const top=Object.entries(S.time).filter(e=>e[0]).sort((a,b)=>b[1]-a[1])[0];
+  logErr(`scan fin : ${((now-S.t0)/1000).toFixed(1)} s · ${S.mode} · raison la plus fréquente : ${top?top[0]:'aucune'} · photo auto : ${
+    S.auto?'oui':'non'} · coins à la main : ${S.manual?'oui':'non'}`,'scan');
+}
 let scanCam=null;   // the open camera stream (one at a time), stopped on close and when the app goes to the background
 function scanCamStop(){if(scanCam){try{scanCam.getTracks().forEach(k=>k.stop())}catch(_){}scanCam=null}}
 async function scanLive(input,run){
@@ -136,8 +164,11 @@ async function scanLive(input,run){
     }<button type="button" class="scl-shot" data-sclshot aria-label="${esc(t('scan_live_shot'))}" disabled></button></div></div>`,'sm scanlive');
   const video=m.querySelector('.scl-v'),ov=m.querySelector('.scl-o'),hint=m.querySelector('.scl-hint'),shot=m.querySelector('[data-sclshot]');
   const say=k=>{const s=t(k);if(hint.textContent!==s)hint.textContent=s};
-  let alive=true,raf=0,next=0,last=null,stableAt=0,miss=0,t0=0,starting=false;
-  const stop=()=>{alive=false;cancelAnimationFrame(raf);scanCamStop();document.removeEventListener('visibilitychange',vis);mo.disconnect()};
+  let alive=true,raf=0,next=0,last=null,stableAt=0,miss=0,t0=0,starting=false,seen=null,shotTaken=false;
+  const game=SCAN_GAME[input&&input.id]||'pk',S=scanSessStart('direct');
+  // fermée sans photo : le scan s'arrête là (résumé dans le journal) ; avec une photo, il continue dans scanStart
+  const stop=()=>{alive=false;cancelAnimationFrame(raf);scanCamStop();document.removeEventListener('visibilitychange',vis);mo.disconnect();
+    if(!shotTaken&&scanSess===S)scanSessEnd()};
   const mo=new MutationObserver(()=>{if(!m.isConnected)stop()});mo.observe(document.getElementById('modalRoot'),{childList:true});
   // retour dans l'appli : la caméra n'est rouverte que si elle a vraiment été arrêtée (jamais deux à la fois)
   const vis=()=>{if(document.hidden){scanCamStop();cancelAnimationFrame(raf)}else if(alive&&m.isConnected&&!scanCam&&!starting)start()};
@@ -164,17 +195,21 @@ async function scanLive(input,run){
     const o={d:sx.getImageData(0,0,small.width,small.height).data,w:small.width,h:small.height};
     const f=cgDetect(o,{max:320,lines:16,prev:last&&last.C}),dt=performance.now()-now;
     next=now+Math.max(100,2.5*dt);
-    let ok=!!f.corners&&!f.why,q=null;
-    if(ok){const w=cgWarp(o,f.corners,126,176);q=w&&cgQuality(w,2)}
+    let ok=!!f.corners&&!f.why,q=null,gz='';
+    if(f.corners)seen={C:f.corners,o};   // dernier contour vu, même gris : départ des coins à la main
+    if(ok){const w=cgWarp(o,f.corners,126,176);q=w&&cgQuality(w,2);gz=w?scanGlareZone(w,game):''}
     const tol=Math.min(o.w,o.h)*0.015,steady=ok&&last&&last.C&&f.corners.every((p,i)=>Math.hypot(p[0]-last.C[i][0],p[1]-last.C[i][1])<tol);
     if(!steady)stableAt=now;
     last={C:ok?f.corners:null,o};miss=ok?0:miss+1;
     draw(f,ok,vw/o.w);
-    if(!ok){say(f.why==='cut'?'scan_live_cut':now-t0>4000&&miss>8?'scan_live_bg':'scan_live_closer');return}
-    if(q&&q.glare>SCAN_GLARE){stableAt=now;say('scan_live_glare');return}
-    if(settings.autoScan===false){say('scan_live_tap');return}
-    say('scan_live_still');
-    if(now-stableAt>=SCAN_STILL&&q&&q.sharp>=SCAN_SHARP)take(f.corners.map(([x,y])=>[x/o.w,y/o.h]));
+    if(!ok){scanReason(S,f.why==='cut'?'carte_coupee':f.why==='small'?'trop_petite':f.ratio?'proportions':'pas_de_contour',now);
+      say(f.why==='cut'?'scan_live_cut':now-t0>4000&&miss>8?'scan_live_bg':'scan_live_closer');return}
+    if(gz){stableAt=now;scanReason(S,'reflet_'+gz,now);say(gz==='nom'?'scan_live_glare_name':'scan_live_glare_num');return}
+    if(settings.autoScan===false){scanReason(S,'',now);say('scan_live_tap');return}
+    const sharp=!!q&&q.sharp>=SCAN_SHARP;
+    scanReason(S,!steady?'carte_bouge':!sharp?'flou':'',now);
+    say(q&&q.glare>SCAN_GLARE?'scan_glare_warn':'scan_live_still');   // reflet ailleurs : la photo part quand même
+    if(now-stableAt>=SCAN_STILL&&sharp){S.auto=true;take(f.corners.map(([x,y])=>[x/o.w,y/o.h]))}
   }
   // outline drawn over the picture (video shown whole, « contain »): green = a card is found, grey = nothing reliable
   function draw(f,ok,s){
@@ -187,12 +222,13 @@ async function scanLive(input,run){
     x.beginPath();C.forEach(([px,py],i)=>{const X=ox+px*s*k,Y=oy+py*s*k;i?x.lineTo(X,Y):x.moveTo(X,Y)});x.closePath();x.stroke();
   }
   // the photo itself: the full picture of the camera (corners found on the small copy, given as fractions)
-  function take(frac){
+  // manual : déclencheur (jamais bloqué par un reflet) ; seen : dernier contour vu, pour placer les coins à la main
+  function take(frac,manual){
     if(!alive)return;
-    const o=cgPixels(video,2400);stop();closeModal();
-    run({pixels:o,corners:frac&&frac.map(([a,b])=>[a*o.w,b*o.h])});
+    const o=cgPixels(video,2400),sn=seen&&seen.C.map(([x,y])=>[x/seen.o.w*o.w,y/seen.o.h*o.h]);shotTaken=true;stop();closeModal();
+    run({pixels:o,corners:frac&&frac.map(([a,b])=>[a*o.w,b*o.h]),seen:sn,manual:!!manual});
   }
-  shot.onclick=()=>take(last&&last.C?last.C.map(([x,y])=>[x/last.o.w,y/last.o.h]):null);
+  shot.onclick=()=>take(last&&last.C?last.C.map(([x,y])=>[x/last.o.w,y/last.o.h]):null,true);
   start();
 }
 /* ---------- the same steps for the 3 games: photo → corners → straightened card → quality → reading → second try turned over ---------- */
@@ -216,23 +252,28 @@ async function scanStart(src,o){
   const m=openModal(`<div class="mpad"><h2 style="margin:0 40px 12px 0">📷 ${t('scan_title')}</h2><div id="scanEd"></div>
     <div class="scan-res"><canvas id="scanPrev" class="scan-pv" role="img" aria-label="${esc(t('scan_prev'))}" width="150" height="210"></canvas>
     <div class="scan-txt"><p id="scanStatus"><span class="spin"></span> ${t('scan_loading')}</p><div id="scanOut" class="small"></div></div></div></div>`,'sm scanm');
-  const ui={m,st:m.querySelector('#scanStatus'),outEl:m.querySelector('#scanOut'),ed:m.querySelector('#scanEd'),inputId:o.inputId};
-  let px=null,C=null;
-  if(src&&src.pixels){px=src.pixels;C=src.corners||null}
+  const ui={m,st:m.querySelector('#scanStatus'),outEl:m.querySelector('#scanOut'),ed:m.querySelector('#scanEd'),inputId:o.inputId,
+    game:SCAN_GAME[o.inputId]||'pk',manual:!!(src&&src.manual)};
+  // le scan s'arrête quand cette fenêtre se ferme (résumé dans le journal) ; photo importée : un scan à elle seule
+  const S=src&&src.pixels&&scanSess||scanSessStart('import'),mo=new MutationObserver(()=>{if(!m.isConnected){mo.disconnect();if(scanSess===S)scanSessEnd()}});
+  mo.observe(document.getElementById('modalRoot'),{childList:true});
+  let px=null,C=null,seen=null;
+  if(src&&src.pixels){px=src.pixels;C=src.corners||null;seen=src.seen||null}
   else{let img;try{img=await fileToImage(src)}catch(e){ui.st.textContent=t('import_bad');return}
     px=cgPixels(img,2400);try{URL.revokeObjectURL(img.src)}catch(_){}}
   ui.st.innerHTML=`<span class="spin"></span> ${t('scan_finding')}`;await scanTick();
   if(!C){const f=cgDetect(px,{max:400});if(f.corners&&!f.why)C=f.corners}
   if(C)C=cgRefineEdges(px,C)||C;
-  ui.adjust=()=>scanAdjust(ui,px,C||cgDefault(px.w,px.h),o,'cg_adjust_d');
-  if(!C)return scanAdjust(ui,px,cgDefault(px.w,px.h),o,'scan_nocard');
+  // coins à la main : le contour trouvé, sinon le dernier vu par la caméra (même gris), sinon un rectangle centré
+  ui.adjust=()=>scanAdjust(ui,px,C||seen||cgDefault(px.w,px.h),o,'cg_adjust_d');
+  if(!C)return scanAdjust(ui,px,seen||cgDefault(px.w,px.h),o,'scan_nocard');
   return scanGo(ui,px,C,o,0,null,false);
 }
 // the 4 corners by hand (nothing found, or asked with « Ajuster les coins »)
 function scanAdjust(ui,px,C,o,msgKey){
   if(!ui.m.isConnected)return;
   ui.m.querySelector('.scan-res').hidden=false;ui.m.querySelector('.scan-res').classList.add('editing');ui.outEl.innerHTML='';
-  ui.st.innerHTML=`<b>${t(msgKey)}</b>`;
+  ui.st.innerHTML=`<b>${t(msgKey)}</b>`;if(scanSess)scanSess.manual=true;
   cgCornerEditor(ui.ed,px,C,N=>{ui.ed.innerHTML='';ui.m.querySelector('.scan-res').classList.remove('editing');ui.adjust=()=>scanAdjust(ui,px,N,o,'cg_adjust_d');scanGo(ui,px,N,o,0,null,true)});
   ui.ed.querySelector('.cg-cv')?.focus({preventScroll:true});
 }
@@ -246,7 +287,9 @@ async function scanGo(ui,px,C,o,attempt,prev,force){
   const card=document.createElement('canvas');card.width=w.w;card.height=w.h;card.getContext('2d').putImageData(new ImageData(w.d,w.w,w.h),0,0);card.cgCard=true;
   const pv=ui.m.querySelector('#scanPrev');pv.getContext('2d').drawImage(card,0,0,pv.width,pv.height);
   if(!attempt&&!force){
-    const q=cgQuality(w,K),why=q.glare>SCAN_GLARE?'scan_q_glare':q.sharp<SCAN_SHARP?'scan_q_blur':'';
+    // reflet sur le nom ou le numéro : photo refusée (sauf au déclencheur) ; ailleurs : lue quand même, avec un avertissement
+    const q=cgQuality(w,K),gz=scanGlareZone(w,ui.game),why=gz&&!ui.manual?'scan_q_glare_'+gz:q.sharp<SCAN_SHARP?'scan_q_blur':'';
+    ui.warn=!why&&(!!gz||q.glare>SCAN_GLARE);
     if(why){
       st.innerHTML=`<b>${t(why)}</b>`;
       outEl.innerHTML=`<div class="scan-btns"><button class="btn primary" type="button" data-retake>📷 ${t('scan_retake')}</button>${''
@@ -259,6 +302,9 @@ async function scanGo(ui,px,C,o,attempt,prev,force){
   }
   const res=await o.read(card,ui,attempt>0,prev);
   if(res&&res.retry&&!attempt&&ui.m.isConnected)return scanGo(ui,px,cgTurn(C),o,1,res,true);
+  if(ui.warn){ui.warn=false;   // résultat montré : sous l'échec, ou en message (ajouté à celui du résultat s'il y en a un)
+    if(ui.m.isConnected)ui.outEl.insertAdjacentHTML('afterbegin',`<p class="scan-warn">⚠️ ${t('scan_glare_warn')}</p>`);
+    else{const tt=document.querySelector('.toast');if(tt)tt.prepend(t('scan_glare_warn')+' · ');else toast(t('scan_glare_warn'))}}
 }
 // Pokémon: name at the top, number at the bottom (left on recent cards, right on older ones)
 function scanCard(src,data,lang,apply){return scanStart(src,{inputId:'scanInput',read:(img,ui,last,prev)=>scanReadPk(img,ui,last,prev,data,lang,apply)})}

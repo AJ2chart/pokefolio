@@ -109,7 +109,8 @@ class Suite:
     def errors(self, pg, where, journal=True):
         """Script errors of the page; journal=False when the test provoked logged failures on purpose (network cut…)."""
         log = json.loads(pg.evaluate("localStorage.getItem('pf_errlog')||'[]'") or '[]') if journal else []
-        errs = pg.errs + ['journal: ' + x.get('m', '') for x in log if isinstance(x, dict)]
+        # lignes 'scan' : diagnostic du scan en direct (pourquoi la photo ne part pas, résumé), pas des erreurs
+        errs = pg.errs + ['journal: ' + x.get('m', '') for x in log if isinstance(x, dict) and x.get('s') != 'scan']
         self.check(not errs, f'{where}: no script error' + ('' if not errs else ' — ' + ' | '.join(errs)[:400]))
         pg.errs.clear(); pg.evaluate("localStorage.removeItem('pf_errlog')")
 

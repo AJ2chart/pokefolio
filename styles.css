@@ -999,8 +999,12 @@ canvas{max-width:100%}
 .cg-cv:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .cg-loupe{position:absolute;border-radius:50%;border:2px solid #fff;box-shadow:0 4px 16px rgba(0,0,0,.5);pointer-events:none}
 .cg-loupe[hidden]{display:none}
-.cg-corners{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.cg-bar{display:flex;gap:6px 10px;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;margin:0 0 10px}
+.cg-corners{display:flex;gap:6px;flex-wrap:wrap}
 .cg-corners .chip{min-height:32px;padding:6px 12px}
+.cg-zoom{display:flex;gap:6px}
+.cg-zoom .chip{min-height:32px;min-width:40px;padding:4px 10px;font-size:18px;font-weight:700;line-height:1}
+.scan-warn{margin:0 0 8px;font-weight:600;color:var(--gc-lim)}
 #scanEd:empty{display:none}
 #scanEd{margin-bottom:12px}
 .scan-res.editing .scan-pv{display:none}

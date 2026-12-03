@@ -161,7 +161,8 @@ def run(selftest_patch=None, combos=(), datasets=('normal',), timing=True, varia
             for cat, msg in pg.evaluate(DETECT, safe): add(where, cat, msg)
             for e in pg.errs: add(where, 'js', e)
             pg.errs.clear()
-            for x in json.loads(pg.evaluate("localStorage.getItem('pf_errlog')||'[]'")): add(where, 'js', 'error journal: ' + x['m'] + ' @ ' + x['s'])
+            for x in json.loads(pg.evaluate("localStorage.getItem('pf_errlog')||'[]'")):   # lignes 'scan' : diagnostic du scan, pas des erreurs
+                if x.get('s') != 'scan': add(where, 'js', 'error journal: ' + x['m'] + ' @ ' + x['s'])
             pg.evaluate("localStorage.removeItem('pf_errlog')")
 
         def screens(pg, where, safe, data):
