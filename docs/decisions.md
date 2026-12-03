@@ -38,6 +38,7 @@ Les notes détaillées restent dans le Projet claude.ai « Gleamvault » ; ce fi
 - 2 déc. 2026 — Scan en mode document (brief `docs/briefs/scan-document.md`) : la carte est détectée en direct, détourée et redressée avant la reconnaissance, car une photo prise au hasard puis recadrée après coup fait échouer l'empreinte d'image et la lecture du texte ; v1 d'abord, puis réglages au fil des retours d'expérience.
 - 2 déc. 2026 — Les briefs de chantier sont déposés dans `docs/briefs/` pour que Claude Code y ait accès (le dépôt étant public, ils ne contiennent rien de privé).
 - 2 déc. 2026 — Scan v1 : la détection des coins et le redressement sont mis en commun avec « Vérifier pour la gradation » dans `js/cardgeom.js`, écrits à la main sans OpenCV ni autre bibliothèque (demande de l'utilisateur : rien de lourd à télécharger, tout reste dans le téléphone) ; l'étape 2 attend ses retours.
+- 3 déc. 2026 — Conseil du scan : « Pose la carte sur un fond uni, d'une autre couleur que son bord » plutôt que « fond uni sombre » du brief, car un fond sombre est le mauvais cas pour les cartes à bord noir (validé par l'utilisateur), et v-158 publiée avec son accord.
 
 ## Idées gardées de côté
 - (aucune pour l'instant)
