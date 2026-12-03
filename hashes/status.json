@@ -1,55 +1,55 @@
 {
- "started": "2026-12-01T20:57:21.592Z",
+ "started": "2026-12-03T02:08:28.181Z",
  "sets": {
   "pk-fr": {
-   "cards": 22342,
+   "cards": 22349,
    "withPicture": 18486,
    "before": 18470,
    "added": 0,
    "errors": 16,
    "sampleErrors": [
-    "base3-32: HTTP 404",
-    "sv08-102: HTTP 404",
+    "xy1-125: HTTP 404",
+    "swsh11-188: HTTP 404",
+    "base3-1: HTTP 404",
     "sv02-108: HTTP 404",
-    "sm5-147: HTTP 404",
-    "ecard1-16: HTTP 404"
+    "sm5-147: HTTP 404"
    ],
    "after": 18470,
    "remaining": 0,
    "updated": "2026-11-22T17:25:21.629Z"
   },
   "pk-en": {
-   "cards": 23912,
+   "cards": 23919,
    "withPicture": 22131,
    "before": 22120,
    "added": 0,
    "errors": 11,
    "sampleErrors": [
-    "sm3-165: HTTP 404",
-    "swsh6-181: HTTP 404",
     "30th-R: HTTP 404",
-    "sv10-028: HTTP 404",
-    "g1-19: HTTP 404"
+    "ex7-88: HTTP 404",
+    "dc1-1: HTTP 404",
+    "xy10-79: HTTP 404",
+    "sm3-165: HTTP 404"
    ],
    "after": 22120,
    "remaining": 0,
    "updated": "2026-11-22T17:26:59.391Z"
   },
   "pk-ja": {
-   "cards": 13156,
-   "withPicture": 3882,
+   "cards": 13361,
+   "withPicture": 4010,
    "before": 3878,
-   "added": 0,
+   "added": 128,
    "errors": 4,
    "sampleErrors": [
-    "S9a-062: HTTP 404",
-    "SV1V-072: HTTP 404",
+    "SV1a-043: HTTP 404",
     "S12a-055: HTTP 404",
-    "SV1a-043: HTTP 404"
+    "S9a-062: HTTP 404",
+    "SV1V-072: HTTP 404"
    ],
-   "after": 3878,
+   "after": 4006,
    "remaining": 0,
-   "updated": "2026-11-22T17:27:19.215Z"
+   "updated": "2026-12-03T02:08:31.537Z"
   },
   "op": {
    "cards": 3750,
