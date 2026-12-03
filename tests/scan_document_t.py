@@ -605,6 +605,18 @@ def direct(s):
             f'direct : caméra arrière, haute résolution, sans micro ({c})')
     s.check(tracks_ended(pg) and not pg.locator('.scl').count(), 'direct : après la photo, caméra arrêtée et fenêtre fermée')
     s.errors(pg, 'direct immobile'); ctx.close()
+    # téléphone lent (Contrôle béton du 3 déc.) : chaque analyse prend 250 ms (une tous les ≈ 0,6 s) ; la ½ s de contour stable ne
+    # suffit pas, il faut 3 analyses stables d'affilée : photo à la 4e analyse au plus tôt (avant : dès la 2e, une carte qui bougeait
+    # pouvait tomber deux fois au même endroit)
+    ctx, pg = open_add(s); cam_img(pg, b_ok); spy_run(pg, 'pk')
+    pg.evaluate("""(()=>{window.__nd=0;window.__ndShot=0;const f=window.cgDetect;window.cgDetect=(...a)=>{const t=performance.now();while(performance.now()-t<250);
+      __nd++;return f(...a)};const p=__shots.push.bind(__shots);__shots.push=(...a)=>{__ndShot=__nd;return p(...a)}})()""")
+    tap_scan(pg)
+    try: pg.wait_for_function('window.__shots.length', timeout=20000)
+    except Exception: pass
+    n = pg.evaluate('[window.__shots.length,window.__ndShot]')
+    s.check(n[0] == 1 and n[1] >= 4, f'direct : téléphone lent → photo seulement après 3 analyses stables d\'affilée (photos, analyses avant la photo : {n})')
+    s.errors(pg, 'direct lent'); ctx.close()
     # carte qui bouge : jamais de photo ; fermeture → caméra arrêtée
     ctx, pg = open_add(s); cam_img(pg, b_ok); spy_run(pg, 'pk'); pg.evaluate("__cam.mode='move'")
     tap_scan(pg); pg.wait_for_timeout(4000)
@@ -779,7 +791,8 @@ SABOTAGES = {
     'clavier': {'js': [("ArrowUp:[0,-st],ArrowDown:[0,st]}[ev.key];", "ArrowUp:[0,-st],ArrowDown:[0,st]}[ev.key+'x'];")], 'only': 'coins_main'},
     'loupe': {'js': [('  function showLoupe(i){', '  function showLoupe(i){return;')], 'only': 'coins_main'},
     'recentrer': {'js': [("box.querySelector('[data-cgreset]').onclick=()=>{C=cgDefault(o.w,o.h);z=1;", "box.querySelector('[data-cgreset]').onclick=()=>{z=1;")], 'only': 'coins_main'},
-    'stable': {'js': [('    if(!steady)stableAt=now;\n', '')], 'only': 'direct'},
+    'stable': {'js': [('    if(!steady){stableAt=now;still=0}else still++;\n', '    still++;\n')], 'only': 'direct'},
+    'images-stables': {'js': [('&&still>=SCAN_STILL_N&&', '&&')], 'only': 'direct'},
     'trop-tot': {'js': [('const SCAN_STILL=500;', 'const SCAN_STILL=0;')], 'only': 'direct'},
     'camera-ouverte': {'js': [('const stop=()=>{alive=false;cancelAnimationFrame(raf);scanCamStop();', 'const stop=()=>{alive=false;cancelAnimationFrame(raf);')], 'only': 'direct'},
     'arriere-plan': {'js': [('const vis=()=>{if(document.hidden){scanCamStop();cancelAnimationFrame(raf)}', 'const vis=()=>{if(document.hidden){cancelAnimationFrame(raf)}')], 'only': 'direct'},

@@ -125,6 +125,9 @@ function scanHelp(outEl,tipsKey,inputId,adjust){
 }
 /* ---------- live camera: card outline over the picture, hints, automatic shot when the card stays still ---------- */
 const SCAN_STILL=500;   // ms of a steady outline before the automatic shot
+// et au moins 3 analyses stables d'affilée (Contrôle béton du 3 déc. : sur un téléphone lent, la ½ s ne comptait parfois que 2 images,
+// et une carte qui bougeait pouvait tomber deux fois au même endroit)
+const SCAN_STILL_N=3;
 // taille de l'aperçu analysé : 360 px (320 avant le 3 déc. 2026) ; mesuré sur 102 photos de test, cartes trouvées en direct : 320 px → 69,
 // 360 px → 74 (import : 72), car à 320 px la bande de plastique d'un étui ne fait que 4 à 5 px et la règle de l'étui ne la voit plus ;
 // 32 ou 48 droites au lieu de 16 : 69, nouvel essai à 640 px : 69 à 71 (point B1 du brief scan-retex-1)
@@ -168,7 +171,7 @@ async function scanLive(input,run){
     }<button type="button" class="scl-shot" data-sclshot aria-label="${esc(t('scan_live_shot'))}" disabled></button></div></div>`,'sm scanlive');
   const video=m.querySelector('.scl-v'),ov=m.querySelector('.scl-o'),hint=m.querySelector('.scl-hint'),shot=m.querySelector('[data-sclshot]');
   const say=k=>{const s=t(k);if(hint.textContent!==s)hint.textContent=s};
-  let alive=true,raf=0,next=0,last=null,stableAt=0,miss=0,t0=0,starting=false,seen=null,shotTaken=false;
+  let alive=true,raf=0,next=0,last=null,stableAt=0,still=0,miss=0,t0=0,starting=false,seen=null,shotTaken=false;
   const game=SCAN_GAME[input&&input.id]||'pk',S=scanSessStart('direct');
   // fermée sans photo : le scan s'arrête là (résumé dans le journal) ; avec une photo, il continue dans scanStart
   const stop=()=>{alive=false;cancelAnimationFrame(raf);scanCamStop();document.removeEventListener('visibilitychange',vis);mo.disconnect();
@@ -186,7 +189,7 @@ async function scanLive(input,run){
     catch(_){return nocam()}finally{starting=false}
     if(!alive||!m.isConnected||document.hidden){s.getTracks().forEach(k=>k.stop());return}
     scanCamStop();scanCam=s;video.srcObject=s;try{await video.play()}catch(_){}
-    shot.disabled=false;t0=performance.now();last=null;stableAt=0;raf=requestAnimationFrame(tick);
+    shot.disabled=false;t0=performance.now();last=null;stableAt=0;still=0;raf=requestAnimationFrame(tick);
   }
   // analysis of a small copy of the picture (SCAN_PREVIEW px), 8 to 10 times a second at most: slower phones skip more frames
   const small=document.createElement('canvas'),sx=small.getContext('2d',{willReadFrequently:true});
@@ -203,17 +206,17 @@ async function scanLive(input,run){
     if(f.corners)seen={C:f.corners,o};   // dernier contour vu, même gris : départ des coins à la main
     if(ok){const w=cgWarp(o,f.corners,126,176);q=w&&cgQuality(w,2);gz=w?scanGlareZone(w,game):''}
     const tol=Math.min(o.w,o.h)*0.015,steady=ok&&last&&last.C&&f.corners.every((p,i)=>Math.hypot(p[0]-last.C[i][0],p[1]-last.C[i][1])<tol);
-    if(!steady)stableAt=now;
+    if(!steady){stableAt=now;still=0}else still++;
     last={C:ok?f.corners:null,o};miss=ok?0:miss+1;
     draw(f,ok,vw/o.w);
     if(!ok){scanReason(S,f.why==='cut'?'carte_coupee':f.why==='small'?'trop_petite':f.ratio?'proportions':'pas_de_contour',now);
       say(f.why==='cut'?'scan_live_cut':now-t0>4000&&miss>8?'scan_live_bg':'scan_live_closer');return}
-    if(gz){stableAt=now;scanReason(S,'reflet_'+gz,now);say(gz==='nom'?'scan_live_glare_name':'scan_live_glare_num');return}
+    if(gz){stableAt=now;still=0;scanReason(S,'reflet_'+gz,now);say(gz==='nom'?'scan_live_glare_name':'scan_live_glare_num');return}
     if(settings.autoScan===false){scanReason(S,'',now);say('scan_live_tap');return}
     const sharp=!!q&&q.sharp>=SCAN_SHARP;
     scanReason(S,!steady?'carte_bouge':!sharp?'flou':'',now);
     say(q&&q.glare>SCAN_GLARE?'scan_glare_warn':'scan_live_still');   // reflet ailleurs : la photo part quand même
-    if(now-stableAt>=SCAN_STILL&&sharp){S.auto=true;take(f.corners.map(([x,y])=>[x/o.w,y/o.h]))}
+    if(now-stableAt>=SCAN_STILL&&still>=SCAN_STILL_N&&sharp){S.auto=true;take(f.corners.map(([x,y])=>[x/o.w,y/o.h]))}
   }
   // outline drawn over the picture (video shown whole, « contain »): green = a card is found, grey = nothing reliable
   function draw(f,ok,s){
