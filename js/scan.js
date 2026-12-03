@@ -125,6 +125,10 @@ function scanHelp(outEl,tipsKey,inputId,adjust){
 }
 /* ---------- live camera: card outline over the picture, hints, automatic shot when the card stays still ---------- */
 const SCAN_STILL=500;   // ms of a steady outline before the automatic shot
+// taille de l'aperçu analysé : 360 px (320 avant le 3 déc. 2026) ; mesuré sur 102 photos de test, cartes trouvées en direct : 320 px → 69,
+// 360 px → 74 (import : 72), car à 320 px la bande de plastique d'un étui ne fait que 4 à 5 px et la règle de l'étui ne la voit plus ;
+// 32 ou 48 droites au lieu de 16 : 69, nouvel essai à 640 px : 69 à 71 (point B1 du brief scan-retex-1)
+const SCAN_PREVIEW=360;
 const SCAN_SHARP=0.035,SCAN_GLARE=0.02;   // straightened card refused below this sharpness / reflection warned above this share of burnt pixels
 const SCAN_GAME={scanInput:'pk',oScan:'op',mScan:'mg'};   // file input of each game
 /* reflets (retour du 3 déc. 2026) : une photo n'est bloquée que si le reflet tombe sur une zone lue du jeu (nom, numéro / code
@@ -184,16 +188,16 @@ async function scanLive(input,run){
     scanCamStop();scanCam=s;video.srcObject=s;try{await video.play()}catch(_){}
     shot.disabled=false;t0=performance.now();last=null;stableAt=0;raf=requestAnimationFrame(tick);
   }
-  // analysis of a small copy of the picture (≈ 320 px), 8 to 10 times a second at most: slower phones skip more frames
+  // analysis of a small copy of the picture (SCAN_PREVIEW px), 8 to 10 times a second at most: slower phones skip more frames
   const small=document.createElement('canvas'),sx=small.getContext('2d',{willReadFrequently:true});
   function tick(now){
     if(!alive||!m.isConnected)return;
     raf=requestAnimationFrame(tick);
     if(now<next||!video.videoWidth)return;
-    const vw=video.videoWidth,vh=video.videoHeight,k=Math.min(1,320/Math.max(vw,vh));
+    const vw=video.videoWidth,vh=video.videoHeight,k=Math.min(1,SCAN_PREVIEW/Math.max(vw,vh));
     small.width=Math.round(vw*k);small.height=Math.round(vh*k);sx.drawImage(video,0,0,small.width,small.height);
     const o={d:sx.getImageData(0,0,small.width,small.height).data,w:small.width,h:small.height};
-    const f=cgDetect(o,{max:320,lines:16,prev:last&&last.C}),dt=performance.now()-now;
+    const f=cgDetect(o,{max:SCAN_PREVIEW,lines:16,prev:last&&last.C}),dt=performance.now()-now;
     next=now+Math.max(100,2.5*dt);
     let ok=!!f.corners&&!f.why,q=null,gz='';
     if(f.corners)seen={C:f.corners,o};   // dernier contour vu, même gris : départ des coins à la main

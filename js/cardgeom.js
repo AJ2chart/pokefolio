@@ -239,6 +239,15 @@ function cgRatioOf(Q){const L=i=>Math.hypot(Q[(i+1)%4][0]-Q[i][0],Q[(i+1)%4][1]-
 function cgConvex(Q){let sg=0;for(let i=0;i<4;i++){const a=Q[i],b=Q[(i+1)%4],c=Q[(i+2)%4];const z=(b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]);
   const ang=Math.acos(Math.max(-1,Math.min(1,((a[0]-b[0])*(c[0]-b[0])+(a[1]-b[1])*(c[1]-b[1]))/(Math.hypot(a[0]-b[0],a[1]-b[1])*Math.hypot(c[0]-b[0],c[1]-b[1])||1))));
   if(ang<0.87||ang>2.27)return false;if(!sg)sg=Math.sign(z);else if(Math.sign(z)!==sg)return false}return true}
+// le côté P→Q sépare-t-il deux zones différentes sur toute sa longueur ? part des points où l'intérieur (côté du centre c) et l'extérieur,
+// à d pixels de part et d'autre, diffèrent nettement, et toujours dans le même sens (bord d'une carte : oui ; veine du bois, ligne de
+// carrelage aux couleurs alternées : non) — point B3 du 3 déc. 2026
+function cgSep(G,P,Q,cx,cy){
+  const dx=Q[0]-P[0],dy=Q[1]-P[1],L=Math.hypot(dx,dy)||1;let nx=-dy/L,ny=dx/L;if(((P[0]+Q[0])/2-cx)*nx+((P[1]+Q[1])/2-cy)*ny>0){nx=-nx;ny=-ny}
+  const d=Math.max(2,Math.min(G.w,G.h)*0.012),at=(x,y)=>{x=Math.round(x);y=Math.round(y);return x>=0&&y>=0&&x<G.w&&y<G.h?G.g[y*G.w+x]:null},v=[];
+  for(let k=0;k<24;k++){const t=0.08+0.84*k/23,x=P[0]+dx*t,y=P[1]+dy*t,i=at(x+nx*d,y+ny*d),o=at(x-nx*d,y-ny*d);if(i!=null&&o!=null)v.push(i-o)}
+  if(v.length<12)return 0;const sg=Math.sign(cgMedian(v))||1;return v.filter(x=>x*sg>15).length/v.length;
+}
 const CG_RMIN=0.65,CG_RMAX=0.84;   // proportions acceptées (63/88 = 0,716, déformé par la perspective) ; un boîtier gradé (≈ 0,59), ou un mélange de ses bords et de ceux de la carte (≈ 0,62), est écarté
 // note d'un quadrilatère candidat Q (coins ordonnés, dans la petite image) ; null s'il ne ressemble pas à une carte
 // rq : liste où garder les quadrilatères refusés pour leurs seules proportions (journal du scan : code « proportions ») ; anyR : sans
@@ -248,12 +257,14 @@ function cgScore(G,E,Q,rq,anyR){
   if(!cgConvex(Q))return null;
   const area=cgArea(Q)/(G.w*G.h);if(area<0.04||area>0.97)return null;
   const out=Q.some(([x,y])=>x<-1||y<-1||x>G.w||y>G.h);
-  let sup=0,minS=1,cont=0;
+  let sup=0,minS=1,cont=0;const qx=(Q[0][0]+Q[1][0]+Q[2][0]+Q[3][0])/4,qy=(Q[0][1]+Q[1][1]+Q[2][1]+Q[3][1])/4;
   for(let i=0;i<4;i++){const P=Q[i],R=Q[(i+1)%4],sd=cgSide(G,E,P,R,0.06,0.94,36);if(sd.in<0.5)return null;
     sup+=sd.f;minS=Math.min(minS,sd.f);
-    // le côté ne doit pas se prolonger au-delà des coins (sinon c'est une ligne du décor : carreaux, lattes…)
-    const a=cgSide(G,E,P,R,-0.22,-0.04,12),b=cgSide(G,E,P,R,1.04,1.22,12);cont=Math.max(cont,((a.in>0.5?a.f:0)+(b.in>0.5?b.f:0))/2)}
-  if(minS<0.5||cont>0.55)return null;
+    // le côté ne doit pas se prolonger au-delà des coins (sinon c'est une ligne du décor : carreaux, lattes…), sauf s'il sépare nettement
+    // deux zones sur toute sa longueur : c'est alors un bord de carte, prolongé par une veine du bois qui passe juste au coin
+    const a=cgSide(G,E,P,R,-0.22,-0.04,12),b=cgSide(G,E,P,R,1.04,1.22,12),c=((a.in>0.5?a.f:0)+(b.in>0.5?b.f:0))/2;
+    if(c>0.55&&cgSep(G,P,R,qx,qy)<0.85)return null;cont=Math.max(cont,c)}
+  if(minS<0.5)return null;
   return{Q,area,r,sup:sup/4,minS,cont,out,score:area*area*(sup/4)*(1-0.3*cont)};   // à qualité égale, le plus grand (bord de la carte, pas son cadre intérieur)
 }
 const cgInside=(p,Q)=>{let s=0;for(let i=0;i<4;i++){const a=Q[i],b=Q[(i+1)%4],z=(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);if(!s)s=Math.sign(z);else if(Math.sign(z)!==s)return false}return true};
@@ -361,12 +372,42 @@ function cgRefineEdges(o,C){
       if(bi<2||bi>2*N-2||bv<8)continue;
       const a=Math.abs(prof[bi]-prof[bi-2]),b=Math.abs(prof[bi+1]-prof[bi-1]),c=Math.abs(prof[bi+2]-prof[bi]),den=a-2*b+c,f=den<0?0.5*(a-c)/den:0;
       const off=(bi+Math.max(-0.5,Math.min(0.5,f))-N)/2;pts.push([bx+nx*off,by+ny*off])}
-    if(pts.length<12)return null;
+    if(pts.length<12)return cgSleeve(o,C);
+    lines.push(cgFitLine(pts));
+  }
+  const out=[];for(let s=0;s<4;s++){const p=cgCross(lines[(s+3)%4],lines[s]);if(!p)return cgSleeve(o,C);out.push(p)}
+  // garde-fou : un affinage qui déplace un coin de plus de 3 % de la taille de la carte s'est accroché à autre chose
+  if(out.some((p,i)=>Math.hypot(p[0]-C[i][0],p[1]-C[i][1])>size*0.03))return cgSleeve(o,C);
+  return cgSleeve(o,out)||out;
+}
+/* carte dans une pochette à bord noir (point B2 du 3 déc. 2026, Zorua : bordure argent, pochette noire) : le contour trouvé est celui
+   de la pochette, 1 à 2 mm trop grand. Signature : juste à l'intérieur de chaque côté, une bande sombre et uniforme, étroite (0,6 à 2 mm),
+   puis un bord net vers plus clair (la bordure de la carte), à écart à peu près constant sur les 4 côtés. La carte est alors ce contour
+   intérieur (droites ajustées, coins par intersection). Les proportions seules ne peuvent pas trancher : pochette 0,7235, carte 0,716,
+   soit 1 % d'écart, moins que ce que fausse une légère perspective (2 à 3 %). Une bordure noire de carte (One Piece, Magic : 2,5 mm et
+   plus) n'est jamais prise pour une pochette ; dans une pochette noire, elle est invisible et le contour de la pochette reste retenu. */
+function cgSleeve(o,C){
+  const L=i=>Math.hypot(C[(i+1)%4][0]-C[i][0],C[(i+1)%4][1]-C[i][1]),mm=(L(0)+L(2))/2/63,px=[0,0,0];if(mm<2)return null;
+  const cx=C.reduce((a,p)=>a+p[0],0)/4,cy=C.reduce((a,p)=>a+p[1],0)/4,lum=(x,y)=>{cgAt(o,x,y,px);return 0.299*px[0]+0.587*px[1]+0.114*px[2]};
+  const st=Math.max(0.5,mm*0.1),i0=Math.round(2.5*mm/st),N=i0+Math.round(2.8*mm/st),lines=[];
+  for(let s=0;s<4;s++){
+    const P=C[s],Q=C[(s+1)%4],dx=Q[0]-P[0],dy=Q[1]-P[1],len=Math.hypot(dx,dy);let nx=dy/len,ny=-dx/len;
+    if(((P[0]+Q[0])/2-cx)*nx+((P[1]+Q[1])/2-cy)*ny>0){nx=-nx;ny=-ny}   // normale vers l'intérieur
+    // profil de 2,5 mm à l'extérieur à 2,8 mm à l'intérieur du côté trouvé (qui peut être celui de la pochette, de la carte, ou un mélange)
+    const pts=[];
+    for(let k=0;k<30;k++){const t=0.15+0.7*k/29,bx=P[0]+dx*t,by=P[1]+dy*t,pr=new Float32Array(N+1);
+      for(let i=0;i<=N;i++)pr[i]=lum(bx+nx*(i-i0)*st,by+ny*(i-i0)*st);
+      const g=i=>pr[Math.min(N,i+1)]-pr[Math.max(0,i-1)];
+      // A : le bord vers le sombre (celui de la pochette), à l'extérieur du côté trouvé ou à 0,6 mm au plus vers l'intérieur : un liseré sombre imprimé dans la bordure
+      // d'une carte sans pochette est plus à l'intérieur, il n'est jamais pris ; B : le bord net de sombre à clair juste après (la carte)
+      let best=null;const a0=1,a1=i0+Math.ceil(0.6*mm/st);
+      for(let a=a0;a<=a1;a++){if(-g(a)<25)continue;
+        for(let b=a+Math.ceil(0.6*mm/st);b<=Math.min(N-1,a+Math.floor(2*mm/st));b++)if(g(b)>=25&&(!best||g(b)-g(a)>best.v))best={b,v:g(b)-g(a)}}
+      if(best)pts.push([bx+nx*(best.b-i0)*st,by+ny*(best.b-i0)*st])}
+    if(pts.length<18)return null;   // le bord de la carte sur les 3/5 du côté au moins, sur chacun des 4 côtés (une carte peut être décalée dans sa pochette)
     lines.push(cgFitLine(pts));
   }
   const out=[];for(let s=0;s<4;s++){const p=cgCross(lines[(s+3)%4],lines[s]);if(!p)return null;out.push(p)}
-  // garde-fou : un affinage qui déplace un coin de plus de 3 % de la taille de la carte s'est accroché à autre chose
-  if(out.some((p,i)=>Math.hypot(p[0]-C[i][0],p[1]-C[i][1])>size*0.03))return null;
   return out;
 }
 // la carte tournée d'un demi-tour (photo prise à l'envers) : mêmes coins, dans l'autre sens

@@ -193,6 +193,9 @@ def photo(card, bg='sombre', W=1500, H=2000, rot=0.0, persp=0.0, size=0.78, nois
         dl.line(tl + [tl[0]], fill=(95, 95, 110, 210), width=4); dl.line(ti + [ti[0]], fill=(230, 230, 240, 150), width=3)
         dl.polygon(_quad(dst, cw, ch, ((-1.2, -1.2), (64.2, 89.2))), fill=(22, 22, 28, 255))   # pochette à bord noir
         out = Image.alpha_composite(out, lay)
+    if toploader == 'pochette':   # point B2 du 3 déc. (Zorua) : pochette souple à bord noir, 1,2 mm plus grande que la carte, sans étui rigide
+        lay = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(lay).polygon(_quad(dst, cw, ch, ((-1.2, -1.2), (64.2, 89.2))), fill=(22, 22, 28, 255)); out = Image.alpha_composite(out, lay)
     warped = card.transform((W, H), Image.PERSPECTIVE, _coeffs(dst, [(0, 0), (cw, 0), (cw, ch), (0, ch)]), Image.BICUBIC)
     out = Image.alpha_composite(out, warped).convert('RGB')
     if toploader is True:   # le plastique au-dessus de la carte : léger voile

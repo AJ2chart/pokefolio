@@ -3,11 +3,20 @@
 # coins   : 3 jeux × 2 cartes × 10 situations (fonds, rotation, perspective, grain, flou, reflet, à l'envers, toploader) : coins à
 #           quelques pixels près ; photo sans carte : rien ; boîtier gradé : jamais pris pour une carte
 # etui    : retour du 3 déc. (carte à bordure argent dans un étui rigide sur du bois clair, rebord de l'étui plus sombre que le fond,
-#           pochette à bord noir) : 3 jeux × 2 cartes × 3 poses, en photo (400 px) et en direct (320 px) : la carte, jamais l'étui ni un
+#           pochette à bord noir) : 3 jeux × 2 cartes × 3 poses, en photo (400 px) et en direct (SCAN_PREVIEW) : la carte, jamais l'étui ni un
 #           mélange carte + étui (aussi des cartes Pokémon à bordure jaune) ; carte au bord orangé sur du bois foncé, sans étui : la carte entière
 # image   : reconnaissance par l'image sur la carte redressée (chemin de tools/phash.mjs : bug du 1er déc., page servie depuis /)
 # flux    : lecture limitée aux zones du nom et du numéro, nouvel essai avec la carte retournée (et seulement si rien n'est trouvé)
 # qualite : photo floue / reflet → raison + « Reprendre » / « Continuer quand même » / « Ajuster les coins » ; photo nette : rien
+# apercu  : B1 (3 déc.) : les 102 photos de la mesure : en direct (SCAN_PREVIEW) au moins autant de cartes qu'à l'import, chacune
+#           trouvée à l'import l'est aussi en direct (sauf limite connue affichée : One Piece en étui sur fond sombre)
+# pochette: B2 (3 déc., Zorua) : carte argentée dans une pochette noire, 3 jeux × 2 cartes × 3 fonds × 4 poses : Pokémon à moins de
+#           1 % de la largeur et 0,5° ; One Piece / Magic : la carte ou sa pochette, jamais rognée
+# cadre   : A2 (3 déc.) : fenêtre « Ajuster les coins » : dernier contour vu, cadre glissé (sans sortir), Maj+flèches, zoom
+#           (boutons, pincement, molette), vue déplacée, photo grande
+# reflets : A3 (3 déc.) : carte holo, reflet sur l'illustration (photo prise + avertissement), sur le nom ou le numéro (bloquée),
+#           déclencheur jamais bloqué
+# journal : A1 (3 déc.) : codes de raison, une ligne quand elle change (≤ 1 / 2 s), résumé à la sortie, 12 lignes de scan au plus
 # coins_main : pas de carte trouvée → 4 poignées (doigt + loupe, clavier, Recentrer, Valider) ; « Ajuster les coins » sur demande
 # direct  : fausse caméra (canvas.captureStream) : carte immobile → photo seule, carte qui bouge → pas de photo, option coupée →
 #           déclencheur, caméra arrêtée à la fermeture et en arrière-plan, caméra refusée → import, conseils, 3 jeux, chaque conseil vu
@@ -87,14 +96,14 @@ def tap_scan(pg, game='pk'):   # comme le doigt sur le bouton photo (le label en
 
 def body(s, only):
     for name, f in [('coins', coins), ('etui', etui), ('image', image), ('flux', flux), ('qualite', qualite), ('coins_main', coins_main),
-                    ('cadre', cadre), ('reflets', reflets), ('journal', journal), ('direct', direct), ('fluide', fluide), ('reglages', reglages),
+                    ('apercu', apercu), ('pochette', pochette), ('cadre', cadre), ('reflets', reflets), ('journal', journal), ('direct', direct), ('fluide', fluide), ('reglages', reglages),
                     ('ecrans', ecrans)]:
         if only in (None, name): f(s)
 
 DETECT = """async([b,dst,live])=>{const i=await __b64img(b),o=cgPixels(i,2400),k=o.w/i.naturalWidth;let f;
-  if(live){const c=document.createElement('canvas'),z=320/Math.max(o.w,o.h);c.width=Math.round(o.w*z);c.height=Math.round(o.h*z);   // aperçu de la caméra
+  if(live){const P=SCAN_PREVIEW,c=document.createElement('canvas'),z=P/Math.max(o.w,o.h);c.width=Math.round(o.w*z);c.height=Math.round(o.h*z);   // aperçu de la caméra
     c.getContext('2d').drawImage(i,0,0,c.width,c.height);const sm={d:c.getContext('2d').getImageData(0,0,c.width,c.height).data,w:c.width,h:c.height};
-    f=cgDetect(sm,{max:320,lines:16});if(f.corners)f.corners=f.corners.map(([x,y])=>[x*o.w/sm.w,y*o.h/sm.h])}
+    f=cgDetect(sm,{max:P,lines:16});if(f.corners)f.corners=f.corners.map(([x,y])=>[x*o.w/sm.w,y*o.h/sm.h])}
   else f=cgDetect(o,{max:400});
   if(!f.corners||f.why)return{why:f.why||'none'};
   const C=cgRefineEdges(o,f.corners)||f.corners;if(!dst)return{C,r:cgRatioOf(C)};
@@ -125,10 +134,13 @@ def coins(s):
     s.errors(pg, 'coins'); ctx.close()
 
 ETUI_POSES = [dict(rot=-1.5, persp=0.02, size=0.72), dict(rot=-7, size=0.62), dict(rot=2, persp=0.03, size=0.68, shift=(-0.02, 0.01))]
-# limite connue (signalée à l'utilisateur le 3 déc.) : une veine du bois parallèle au haut de l'étui, qui passe juste au coin de la
-# carte, s'associe aux côtés de l'étui ; la règle refuse alors de trancher (son garde-fou « côté commun » évite de prendre le cadre
-# intérieur de cartes sans étui : coins motifs / petite et floue). Cette pose est mesurée et affichée à chaque passage.
+# limite connue (signalée à l'utilisateur le 3 déc., point B3 du RETEX 1 mesuré le même jour) : une veine du bois parallèle au haut de
+# l'étui, qui passe juste au coin de la carte, s'associe aux côtés de l'étui ; la règle refuse alors de trancher (son garde-fou « côté
+# commun » évite de prendre le cadre intérieur de cartes sans étui : coins motifs / petite et floue). Les bords de la pochette sont bien
+# parmi les droites trouvées : c'est le contour mélangé qui gagne. Pistes mesurées sans gain (10/12) : plus de droites, côté qui doit
+# séparer deux zones, un côté « autre » admis ; voisines parallèles pénalisées : 7/12. Affiché à chaque passage, jamais sous 10/12.
 ETUI_LIMITE = dict(rot=4, persp=0.05, size=0.66, shift=(0.03, -0.02))
+ETUI_LIMITE_MIN = 10   # mesuré le 3 déc. (sur 12)
 
 def bord_photo(c, k, **pose):   # carte à bordure argent dont le bord gauche est orangé (illustration jusqu'au bord), sur du bois foncé
     im = cs.card_img(c, 'pk', silver=True); K = im.size[0] / 63
@@ -166,6 +178,7 @@ def etui(s):
         for live in (False, True):
             r = pg.evaluate(DETECT, [b64(b), dst, live])
             s.check('err' in r and r['err'] <= 0.03 * r['h'], f'etui bord orangé sur bois {k} {"direct" if live else "photo"} : la carte, pas son cadre intérieur ({r})')
+    s.check(lim[1] >= ETUI_LIMITE_MIN, f'etui : veine du bois au coin, au moins {ETUI_LIMITE_MIN}/{lim[0]} cas trouvés ({lim[1]})')
     print(f'INFO etui : limite connue (veine du bois au coin de la carte) : {lim[1]}/{lim[0]} cas trouvés', flush=True)
     s.errors(pg, 'etui'); ctx.close()
 
@@ -281,6 +294,75 @@ def coins_main(s):
     s.check(all(near(C[i][0], D[i][0], 1) and near(C[i][1], D[i][1], 1) for i in range(4)), f'coins à la main : « Recentrer » remet le rectangle du départ ({C})')
     s.errors(pg, 'coins à la main', journal=False); ctx.close()
 
+# ---------- B1 (retour du 3 déc.) : en direct, la carte est trouvée sur les mêmes photos que l'import ----------
+RAYURES = [dict(rot=6, persp=0.04, size=0.7), dict(rot=-4, size=0.66, shift=(0.03, 0)), dict(rot=12, persp=0.06, size=0.72)]
+def jeu_complet():
+    """Les 102 photos de la mesure B1 : 10 situations, 4 poses en étui sur du bois clair, 3 sur des rayures ; 3 jeux × 2 cartes."""
+    for game in ['pk', 'op', 'mg']:
+        for i in range(2):
+            c = cs.cards(game, 2)[i]
+            for cond, _ in cs.CONDITIONS:
+                b, dst, _ = photo(game, cond, i); yield f'{game}{i} {cond}', b, dst
+            for k, pose in enumerate(ETUI_POSES + [ETUI_LIMITE]):
+                b, dst = cs.photo(cs.card_img(c, game, silver=True), bg='boisclair', toploader='epais', seed=c['seed'] * 10 + (7 + k if k < 3 else 8), fmt='JPEG', **pose)
+                yield f'{game}{i} etui{k}', b, dst
+            for k, pose in enumerate(RAYURES):
+                b, dst = cs.photo(cs.card_img(c, game, silver=game == 'pk'), bg='rayures', seed=c['seed'] * 10 + 30 + k, fmt='JPEG', **pose)
+                yield f'{game}{i} rayures{k}', b, dst
+# limite connue (mesurée le 3 déc.) : carte One Piece (bord noir) dans un étui transparent sur fond sombre : son bord se voit à peine,
+# l'aperçu garde l'étui ; l'import (plus fin) trouve la carte. Affiché à chaque passage.
+APERCU_LIMITES = {'op0 toploader', 'op1 toploader'}
+
+def apercu(s):
+    ctx, pg = open_add(s); n = [0, 0, 0]; lim = []
+    for name, b, dst in jeu_complet():
+        rp = pg.evaluate(DETECT, [b64(b), dst, False]); rl = pg.evaluate(DETECT, [b64(b), dst, True])
+        okp = 'err' in rp and rp['err'] <= 0.03 * rp['h']; okl = 'err' in rl and rl['err'] <= 0.03 * rl['h']
+        n[0] += 1; n[1] += okp; n[2] += okl
+        if okp and not okl:
+            if name in APERCU_LIMITES: lim.append(name)
+            else: s.check(False, f'apercu {name} : trouvée à l\'import, ratée en direct ({rl})')
+    s.check(n[2] >= n[1], f'apercu : en direct, au moins autant de cartes qu\'à l\'import ({n[2]} contre {n[1]} sur {n[0]})')
+    print(f'INFO apercu : {n[2]}/{n[0]} trouvées en direct, {n[1]}/{n[0]} à l\'import ; limite connue (One Piece en étui sur fond sombre) : {", ".join(lim) or "aucune"}', flush=True)
+    s.errors(pg, 'apercu'); ctx.close()
+
+# ---------- B2 (retour du 3 déc., Zorua) : carte argentée dans une pochette souple à bord noir ----------
+POCHETTE_POSES = [dict(rot=-8, persp=0.05, size=0.7), dict(rot=4, persp=0.03, size=0.74, shift=(0.02, -0.01)), dict(rot=15, persp=0.06, size=0.66), dict(rot=-2, size=0.72)]
+POCHETTE = """async([b,dst])=>{const i=await __b64img(b),o=cgPixels(i,2400),k=o.w/i.naturalWidth,f=cgDetect(o,{max:400});if(!f.corners||f.why)return{why:f.why||'none'};
+  const C=cgRefineEdges(o,f.corners)||f.corners,D=dst.map(([x,y])=>[x*k,y*k]),e=K=>Math.max(...K.map((p,j)=>Math.hypot(p[0]-D[j][0],p[1]-D[j][1])));
+  const K=e(C)<=e(cgTurn(C))?C:cgTurn(C),w=Math.hypot(D[1][0]-D[0][0],D[1][1]-D[0][1]),ang=(P,Q)=>Math.atan2(Q[1]-P[1],Q[0]-P[0]);
+  let a=0;for(let s=0;s<4;s++){let d=Math.abs(ang(K[s],K[(s+1)%4])-ang(D[s],D[(s+1)%4]))*180/Math.PI;a=Math.max(a,Math.min(d,360-d))}
+  return{e:e(K)/w*100,a,inside:K.every(p=>cgInside(p,D))}}"""
+
+def pochette(s):
+    """Pokémon (bordure argent visible à travers le bord noir) : coins à moins de 1 % de la largeur et côtés à moins de 0,5° ;
+    One Piece et Magic (bordure noire, invisible dans la pochette noire) : la carte ou le bord de la pochette, jamais rognée."""
+    ctx, pg = open_add(s); n = [0, 0]
+    for game in ['pk', 'op', 'mg']:
+        for i in range(2):
+            c = cs.cards(game, 2)[i]
+            for bg in ['boisclair', 'clair', 'bois']:
+                for k, pose in enumerate(POCHETTE_POSES):
+                    b, dst = cs.photo(cs.card_img(c, game, silver=True), bg=bg, toploader='pochette', seed=c['seed'] * 10 + 50 + k, fmt='JPEG', **pose)
+                    r = pg.evaluate(POCHETTE, [b64(b), dst]); where = f'pochette {game}{i} {bg} pose {k}'
+                    if game == 'pk':
+                        ok = 'e' in r and r['e'] < 1 and r['a'] < 0.5; n[0] += 1; n[1] += ok
+                        s.check(ok, f'{where} : coins < 1 % de la largeur, côtés < 0,5° ({r})')
+                    else:
+                        ok = 'e' in r and r['e'] < 4 and (not r['inside'] or r['e'] < 1)
+                        s.check(ok, f'{where} : la carte ou sa pochette, jamais rognée ({r})')
+    # garde-fou : carte sans pochette, avec un liseré sombre imprimé dans la bordure (0,8 mm, à 1,2 mm du bord) : jamais rognée au liseré
+    # (fonds où le bord de la carte se voit : sur un fond de la teinte de la bordure, la détection prend le liseré, avec ou sans affinage)
+    for k, (game, bg, pose) in enumerate([('pk', 'sombre', POCHETTE_POSES[0]), ('mg', 'clair', POCHETTE_POSES[1]), ('pk', 'sombre', POCHETTE_POSES[3]),
+                                          ('mg', 'clair', POCHETTE_POSES[3])]):
+        c = cs.cards(game, 2)[k % 2]; im = cs.card_img(c, game, silver=k == 2); K = im.size[0] / 63
+        ImageDraw.Draw(im).rectangle([1.2 * K, 1.2 * K, im.size[0] - 1.2 * K, im.size[1] - 1.2 * K], outline=(25, 25, 30, 255), width=round(0.8 * K))
+        im.putalpha(cs.card_img(c, game).getchannel('A'))
+        b, dst = cs.photo(im, bg=bg, seed=c['seed'] * 10 + 70 + k, fmt='JPEG', **pose); r = pg.evaluate(POCHETTE, [b64(b), dst])
+        s.check('e' in r and r['e'] < 1 and r['a'] < 0.5, f'pochette : carte sans pochette à liseré sombre {game} {bg} : pas rognée au liseré ({r})')
+    print(f'INFO pochette : Pokémon {n[1]}/{n[0]} à moins de 1 % et 0,5°', flush=True)
+    s.errors(pg, 'pochette'); ctx.close()
+
 # ---------- A2 (retour du 3 déc.) : fenêtre « Ajuster les coins » ----------
 def ed_box(pg):
     return pg.evaluate("(()=>{const c=document.querySelector('.cg-cv').getBoundingClientRect();return{x:c.left,y:c.top,w:c.width,h:c.height}})()")
@@ -369,7 +451,7 @@ def cadre(s):
 
 # ---------- A3 (retour du 3 déc.) : reflets ----------
 GLARE = """async([b,dst,game,live])=>{const i=await __b64img(b);let o=cgPixels(i,2400);const k=o.w/i.naturalWidth;let D=dst.map(([x,y])=>[x*k,y*k]);
-  if(live){const z=320/Math.max(o.w,o.h),c=document.createElement('canvas');c.width=Math.round(o.w*z);c.height=Math.round(o.h*z);c.getContext('2d').drawImage(i,0,0,c.width,c.height);
+  if(live){const z=SCAN_PREVIEW/Math.max(o.w,o.h),c=document.createElement('canvas');c.width=Math.round(o.w*z);c.height=Math.round(o.h*z);c.getContext('2d').drawImage(i,0,0,c.width,c.height);
     D=D.map(([x,y])=>[x*c.width/o.w,y*c.height/o.h]);o={d:c.getContext('2d').getImageData(0,0,c.width,c.height).data,w:c.width,h:c.height}}
   const w=live?cgWarp(o,D,126,176):cgWarp(o,D,63*12,88*12),q=cgQuality(w,live?2:12);return{z:scanGlareZone(w,game),g:q.glare,lim:SCAN_GLARE}}"""
 
@@ -666,6 +748,10 @@ SABOTAGES = {
     'journal-chasse': {'js': [("const i=l.map(r=>r&&r.s).lastIndexOf('scan');l.splice(i<0?l.length-1:i,1)", "l.pop()")], 'only': 'journal'},
     'journal-proportions': {'js': [("const ratio=!cands.length&&", "const ratio=false&&")], 'only': 'journal'},
     'journal-flou': {'js': [("scanReason(S,!steady?'carte_bouge':!sharp?'flou':'',now);", "scanReason(S,!steady?'carte_bouge':'',now);")], 'only': 'journal'},
+    'pochette': {'js': [('function cgSleeve(o,C){', 'function cgSleeve(o,C){return null;')], 'only': 'pochette'},
+    'pochette-bord': {'js': [('a1=i0+Math.ceil(0.6*mm/st);', 'a1=i0+Math.ceil(2.5*mm/st);')], 'only': 'pochette'},
+    'separe': {'js': [('if(c>0.55&&cgSep(G,P,R,qx,qy)<0.85)return null', 'if(c>0.55)return null')], 'only': 'etui'},
+    'apercu-320': {'js': [('const SCAN_PREVIEW=360;', 'const SCAN_PREVIEW=320;')], 'only': 'apercu'},
     'cadre-glisser': {'js': [("    else if(cgInside(p,C)){ev.preventDefault();mode='frame';", "    else if(0){ev.preventDefault();mode='frame';")], 'only': 'cadre'},
     'cadre-bord': {'js': [("dx=Math.max(-Math.min(...xs),Math.min(o.w-Math.max(...xs),dx));", "")], 'only': 'cadre'},
     'cadre-maj': {'js': [("if(ev.shiftKey)shift(C,d[0]*5,d[1]*5);else ", "")], 'only': 'cadre'},
