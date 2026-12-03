@@ -510,7 +510,7 @@ def journal(s):
              ('trop_petite', photo('pk', 'sombre droite', size=0.3)[0], ''), ('proportions', rect_photo(), ''),
              ('reflet_nom', holo_photo('pk', 'nom')[0], ''), ('reflet_numero', holo_photo('pk', 'numero')[0], ''),
              ('carte_bouge', b_ok, 'move'),
-             # flou : l'aperçu (≈ 320 px) ne voit le flou qu'au-delà de ≈ 45 px de flou sur la photo (mesuré le 3 déc. ; noté au RETEX)
+             # flou : l'aperçu (≈ 320 à 360 px) ne voit le flou qu'au-delà de ≈ 45 px de flou sur la photo (mesuré le 3 déc. ; noté au RETEX)
              ('flou', photo('pk', 'sombre droite', blur=60)[0], '')]
     for code, b, mode in cases:
         ctx, pg = open_add(s); cam_img(pg, b); spy_run(pg, 'pk')
@@ -560,6 +560,19 @@ def journal(s):
     s.check(r['n'] == 20 and r['vraies'] == 15, f'journal : 20 lignes au plus, les vraies erreurs ne sont pas chassées ({r})')
     s.check(r['scan'] == 12 and r['fin'] == 20, f'journal : 12 lignes du scan au plus, 20 lignes en tout ({r})')
     pg.evaluate("localStorage.removeItem('pf_errlog')"); s.errors(pg, 'journal'); ctx.close()
+    # le journal plein (12 lignes de scan, résumé le plus long, vraies erreurs très longues) dans Réglages → Aide : rien ne déborde
+    long = 'scan fin : 123.4 s · direct · raison la plus fréquente : pas_de_contour · photo auto : non · coins à la main : oui'
+    for vw, vh, theme, lang in [(320, 640, 'dark', 'fr'), (390, 844, 'light', 'en'), (1280, 800, 'light', 'fr')]:
+        ctx, pg = open_add(s, 'pk', vw, vh, theme, lang)
+        pg.evaluate("""l=>{for(let i=0;i<14;i++)logErr(i%3?'scan : reflet_numero':l,'scan');
+          for(let i=0;i<8;i++)logErr('TypeError: Cannot read properties of undefined (reading '+'x'.repeat(180)+')','js/scan.js:'+i);openErrLog()}""", long)
+        pg.wait_for_selector('.el-pre')
+        r = pg.evaluate(r"""(()=>{const p=document.querySelector('.el-pre'),m=document.querySelector('.modal'),t=p.textContent;
+          return{side:document.scrollingElement.scrollWidth>innerWidth+1||m.scrollWidth>m.clientWidth+1||p.scrollWidth>p.clientWidth+1,
+            scan:(t.match(/\(scan\)/g)||[]).length,err:(t.match(/TypeError/g)||[]).length,fin:t.includes('scan fin')}})()""")
+        s.check(not r['side'] and r['scan'] == 12 and r['err'] == 8 and r['fin'],
+                f'journal plein dans Réglages ({vw} px {theme} {lang}) : 12 lignes de scan au plus, vraies erreurs gardées, rien ne déborde ({r})')
+        s.errors(pg, f'journal plein {vw}', journal=False); ctx.close()
 
 def cam_img(pg, b):
     pg.evaluate("async b=>{window.__cam.img=b?await __b64img(b):null}", b64(b) if b else None)
