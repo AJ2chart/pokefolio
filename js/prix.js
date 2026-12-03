@@ -20,7 +20,10 @@ function priceRange(p){
 }
 // value: manual value (graded) > price the user saw (myPrice) > Cardmarket estimate.
 // myPrice is "calibrated": it keeps the user's gap to Cardmarket (v/est) and follows the market from there; fixed only when there is no estimate.
-const myValue=(mp,est)=>mp.est>0&&est>0?Math.round(est*mp.v/mp.est*100)/100:mp.v;
+// The gap is followed only while it stays believable (at most 5× either way): a reference saved while Cardmarket was wrong
+// (0.43 € for a card seen at 160 €) gave × 372, so 29 674 € once Cardmarket came back to 79 €. Beyond that, the price as typed.
+const myCal=(mp,est)=>mp.est>0&&est>0&&mp.v/mp.est<=5&&mp.v/mp.est>=0.2;
+const myValue=(mp,est)=>myCal(mp,est)?Math.round(est*mp.v/mp.est*100)/100:mp.v;
 // suspicious-price detector: TCGdex sometimes maps a card to the wrong Cardmarket product (often on brand-new sets),
 // e.g. a Special Illustration Rare at 0.43 €. Checks: a floor by rarity, and a cross-check with TCGplayer (USD).
 let USD_EUR=(r=>r>0.3&&r<3?r:0.9)(+(LS.get('pf_fx',{}).r));   // dollar → euro, ECB rate of the day (Frankfurter), last known rate kept offline

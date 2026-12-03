@@ -142,7 +142,9 @@ async function openSheet(lang,id,opts={}){
   const myTargets=()=>[...copies().filter(x=>x.variant===st.variant&&!x.grade?.co),...(wishE()?[wishE()]:[])];
   const myOf=()=>myTargets().find(x=>x.myPrice?.v>0)?.myPrice||(st.pendingMy?.variant===st.variant?st.pendingMy:null);
   function setMy(v,src){
-    const est=priceFor(st.variant)?.value||0,mp={v,est,src,d:today()},tg=myTargets();
+    // a suspicious Cardmarket price (detector) is never kept as the reference: the price then stays as typed
+    const p=priceFor(st.variant),bad=p&&priceCheck({uid:any?.uid,price:p,rarity:card.rarity,tcp:d?.pricing?.tcgplayer||any?.tcp,variant:st.variant});
+    const est=bad?0:p?.value||0,mp={v,est,src,d:today()},tg=myTargets();
     if(tg.length){tg.forEach(x=>{x.myPrice=mp;x.upd=Date.now()});saveCollection();render()}else st.pendingMy={...mp,variant:st.variant};
   }
   function clearMy(){myTargets().forEach(x=>{if(x.myPrice){delete x.myPrice;x.upd=Date.now()}});st.pendingMy=null;saveCollection();render()}
@@ -176,7 +178,7 @@ async function openSheet(lang,id,opts={}){
         ${det}</div>`;
     }
     if(my){
-      const now=myValue(my,p?.value),gap=my.est>0?(my.v-my.est)/my.est*100:(p?.value?(my.v-p.value)/p.value*100:null),cal=my.est>0&&p?.value>0;
+      const now=myValue(my,p?.value),cal=myCal(my,p?.value),gap=cal?(my.v-my.est)/my.est*100:(p?.value?(my.v-p.value)/p.value*100:null);
       return `<div class="sh-price">
         <div class="sh-plab"><span>${t('my_price')} · ${t('v_'+st.variant)} <span class="sh-srctag">${t('src_'+my.src)}</span></span><span>${my.d?fmtDate(my.d):''}</span></div>
         <div class="sh-pval">${fmtEur(now)}</div>
@@ -357,7 +359,7 @@ async function openSheet(lang,id,opts={}){
       rarity:card.rarity,image:card.image,variant,cond:f.cond.value,qty:Math.max(1,parseInt(f.qty.value)||1),
       buy:parseFloat(String(f.buy.value).replace(',','.'))||0,date:f.date.value,status:'owned',notes:f.notes.value.trim(),added:Date.now(),
       price:priceFor(variant),tcp:d?.pricing?.tcgplayer||null,hist:[],upd:Date.now(),...readExtra(f)};
-    if(st.pendingMy?.variant===variant)e.myPrice={v:st.pendingMy.v,src:st.pendingMy.src,d:st.pendingMy.d};
+    if(st.pendingMy?.variant===variant)e.myPrice={v:st.pendingMy.v,est:st.pendingMy.est,src:st.pendingMy.src,d:st.pendingMy.d};
     pushHistory(e);
     const plain=x=>!x.buy&&!x.grade&&!x.manual&&!x.alert&&!x.notes;
     const same=plain(e)&&collection.find(x=>x.cardId===e.cardId&&x.lang===e.lang&&x.variant===e.variant&&x.cond===e.cond&&x.status==='owned'&&plain(x));

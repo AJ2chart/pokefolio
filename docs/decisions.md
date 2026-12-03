@@ -39,6 +39,7 @@ Les notes détaillées restent dans le Projet claude.ai « Gleamvault » ; ce fi
 - 2 déc. 2026 — Les briefs de chantier sont déposés dans `docs/briefs/` pour que Claude Code y ait accès (le dépôt étant public, ils ne contiennent rien de privé).
 - 2 déc. 2026 — Scan v1 : la détection des coins et le redressement sont mis en commun avec « Vérifier pour la gradation » dans `js/cardgeom.js`, écrits à la main sans OpenCV ni autre bibliothèque (demande de l'utilisateur : rien de lourd à télécharger, tout reste dans le téléphone) ; l'étape 2 attend ses retours.
 - 3 déc. 2026 — Conseil du scan : « Pose la carte sur un fond uni, d'une autre couleur que son bord » plutôt que « fond uni sombre » du brief, car un fond sombre est le mauvais cas pour les cartes à bord noir (validé par l'utilisateur), et v-158 publiée avec son accord.
+- 3 déc. 2026 — « Mon prix » calé sur le marché : l'écart avec Cardmarket n'est suivi que s'il reste entre ×0,2 et ×5 (sinon le prix tel que saisi), et une référence jugée suspecte par le détecteur n'est jamais gardée, car une référence aberrante (0,43 € pour 160 €) faisait afficher 29 674 € (validé par l'utilisateur).
 
 ## Idées gardées de côté
 - (aucune pour l'instant)
