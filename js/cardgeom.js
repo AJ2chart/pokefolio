@@ -355,7 +355,7 @@ function cgDetect(o,opt={}){
     }
   }
   const corners=best.Q.map(([x,y])=>[x*G.s,y*G.s]);
-  return{corners,area:best.area,why:best.area<0.12?'small':'',G,E,score:best,etui};
+  return{corners,area:best.area,why:best.area<0.12?'small':'',G,E,score:best,etui,cands:inImg};
 }
 // coins précisés sur la photo en pleine résolution : sur chaque côté, 40 profils perpendiculaires, passage le plus net (au dixième
 // de pixel) près de la position trouvée, droite ajustée en écartant les points aberrants, coins = intersections
@@ -409,6 +409,31 @@ function cgSleeve(o,C){
   }
   const out=[];for(let s=0;s<4;s++){const p=cgCross(lines[(s+3)%4],lines[s]);if(!p)return null;out.push(p)}
   return out;
+}
+// rebord clair d'un étui rigide (point C2 du 3 déc.) : juste à l'intérieur du contour C, une bande claire étroite (0,3 à 2,2 mm) avec, de
+// part et d'autre, le fond (dehors, et à travers le plastique : de 10 plus sombre à 60 plus clair), sur les 3/5 de chacun des 4 côtés, de
+// largeur à peu près constante. Un verso bleu ou une bordure de carte n'a pas ce double contour (la bordure fait ≈ 3 mm, et derrière
+// elle, l'illustration, pas le fond).
+function cgRim(o,C){
+  const L=i=>Math.hypot(C[(i+1)%4][0]-C[i][0],C[(i+1)%4][1]-C[i][1]),mm=(L(0)+L(2))/2/66,px=[0,0,0];if(mm<2)return false;
+  const cx=C.reduce((a,p)=>a+p[0],0)/4,cy=C.reduce((a,p)=>a+p[1],0)/4,lum=(x,y)=>{cgAt(o,x,y,px);return 0.299*px[0]+0.587*px[1]+0.114*px[2]};
+  const st=Math.max(0.5,mm*0.1),i0=Math.round(1.5*mm/st),N=i0+Math.round(4*mm/st),m1=Math.ceil(mm/st),ws=[];
+  for(let s=0;s<4;s++){
+    const P=C[s],Q=C[(s+1)%4],dx=Q[0]-P[0],dy=Q[1]-P[1],len=Math.hypot(dx,dy);let nx=dy/len,ny=-dx/len;
+    if(((P[0]+Q[0])/2-cx)*nx+((P[1]+Q[1])/2-cy)*ny>0){nx=-nx;ny=-ny}   // normale vers l'intérieur
+    const gs=[];
+    for(let k=0;k<30;k++){const t=0.15+0.7*k/29,bx=P[0]+dx*t,by=P[1]+dy*t,pr=new Float32Array(N+1);
+      for(let i=0;i<=N;i++)pr[i]=lum(bx+nx*(i-i0)*st,by+ny*(i-i0)*st);
+      const g=i=>pr[Math.min(N,i+1)]-pr[Math.max(0,i-1)];let best=null;
+      for(let a=1;a<N;a++){if(g(a)<30)continue;   // a : vers le clair (dehors → rebord) ; b : vers le sombre (rebord → plastique)
+        for(let b=a+Math.ceil(0.3*mm/st);b<=Math.min(N-1,a+Math.ceil(2.2*mm/st));b++){if(-g(b)<30)continue;
+          const out=cgMedian(pr.slice(Math.max(0,a-1-m1),Math.max(1,a-1))),inn=cgMedian(pr.slice(b+2,Math.min(N+1,b+2+m1)));
+          if(inn-out>60||inn-out<-10)continue;
+          const v=g(a)-g(b);if(!best||v>best.v)best={v,w:(b-a)*st/mm}}}
+      if(best)gs.push(best.w)}
+    if(gs.length<18)return false;ws.push(cgMedian(gs));
+  }
+  return Math.max(...ws)<=1.8*Math.min(...ws);
 }
 // la carte tournée d'un demi-tour (photo prise à l'envers) : mêmes coins, dans l'autre sens
 const cgTurn=C=>[C[2],C[3],C[0],C[1]];

@@ -95,6 +95,7 @@ function gcRatio(L){
 const gcPct=v=>{const a=Math.round(v)/10;return `${String(a).replace('.',settings.lang==='fr'?',':'.')}/${String(Math.round((100-a)*10)/10).replace('.',settings.lang==='fr'?',':'.')}`};
 
 /* ---------- analyse d'image : détection des coins, homographie, redressement et qualité dans js/cardgeom.js (commun avec le scan) ---------- */
+const GC_EDGE=0.02;   // contour à moins de 2 % du bord de la photo : étui qui la remplit, ou carte trop près du bord (point C1 du 3 déc.)
 const GC_SHARP=0.11,GC_GLARE=0.012;   // réglés sur les images de tests/gradation_t.py : flou de 0,4 mm accepté (± 1 point tenu), 0,6 mm refusé
 // cadre intérieur de chaque côté, en px depuis le bord de la carte redressée : couleur de la bordure (bande de 0,5 à 1 mm), puis
 // premier passage net vers une autre couleur sur 41 lignes, au dixième de pixel ; médiane. null = pas de bordure unie de ce côté.
@@ -148,15 +149,24 @@ function gcWhitening(w,auto){
   return GC_ZONES.filter(z=>cnt[z]&&hit[z]/cnt[z]>0.03);
 }
 // photo → {err} ou {w (carte redressée), auto (lignes), q (qualité)} ; err : 'cut' (carte coupée ou introuvable), 'small', 'blur', 'glare',
-// 'etui' (carte dans un étui)
+// 'etui' (carte dans un étui : mesure incertaine), 'recule' (contour au bord de la photo, sans carte entière à l'intérieur)
+// Principe (3 déc.) : mieux vaut aucune mesure qu'une mesure fausse.
 function gcAnalyze(o){
-  let f=cgFindCard(o);
+  let f=cgFindCard(o),d=null;
   // fond en bois ou à motifs (retour du 3 déc. : « Carte coupée ou introuvable ») : la tache de couleur touche le bord de la photo ; la
   // détection par les bords du scan prend alors le relais, précisée sur la photo entière. Carte dans un étui transparent : le plastique
   // et la pochette faussent les bordures (la tache englobait l'étui : centrage faux, sans alerte) ; on demande de sortir la carte
   // (seulement pour l'étui sur fond coloré : la règle de l'étui clair se trompe parfois sur un verso bleu sur fond sombre)
-  if(f.err!=='small'){const d=cgDetect(o,{max:560,blob:false});if(d.corners&&!d.why){if(d.etui==='colore')return{err:'etui'};
-    if(f.err==='cut')f={corners:cgRefineEdges(o,d.corners)||d.corners}}}
+  if(f.err!=='small'){d=cgDetect(o,{max:560,blob:false});if(d.corners&&!d.why){if(d.etui==='colore')return{err:'etui'};
+    if(f.err==='cut')f={corners:cgRefineEdges(o,d.corners)||d.corners}}else d=null}
+  // étui au rebord clair (C2) : signature sûre (double contour, bande claire étroite), pas l'ancienne règle « clair » qui se trompe
+  // parfois sur un verso bleu posé sur un fond sombre
+  if(f.corners&&cgRim(o,f.corners))return{err:'etui'};
+  // contour qui touche ou frôle le bord de la photo (C1) : ce n'est pas la carte ; une carte entière à l'intérieur (proportions 63/88)
+  // → elle est dans un étui ; sinon → reculer
+  const near=C=>!!C&&C.some(([x,y])=>Math.min(x,y,o.w-x,o.h-y)<Math.min(o.w,o.h)*GC_EDGE);
+  const outer=near(d?.corners)?d.corners:near(f.corners)?f.corners:null;
+  if(outer)return{err:gcInner(d,outer,near)?'etui':'recule'};
   if(f.err)return{err:f.err};
   const w=cgWarp(o,f.corners,GC_W,GC_H);if(!w)return{err:'cut'};
   const q=cgQuality(w,GC_K);
@@ -164,6 +174,12 @@ function gcAnalyze(o){
   if(q.sharp<GC_SHARP)return{err:'blur',q};
   return{w,q,auto:gcAutoLines(w),corners:f.corners};
 }
+
+// une carte entière à l'intérieur du contour : proportions 63/88 à 2 % près, loin du bord de la photo
+function gcInner(d,outer,near){
+  if(!d?.cands)return false;const A=cgArea(outer);
+  return d.cands.some(c=>{const Q=c.Q.map(([x,y])=>[x*d.G.s,y*d.G.s]),a=cgArea(Q)/A;
+    return a>0.5&&a<0.95&&!near(Q)&&Q.every(p=>cgInside(p,outer))&&Math.abs(cgRatioOf(Q)-63/88)<0.02})}
 
 /* ---------- parcours dans l'app ---------- */
 let GC=null;   // vérification en cours : photos redressées en mémoire seulement le temps de la fenêtre (oubliées à la fermeture)

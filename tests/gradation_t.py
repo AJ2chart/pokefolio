@@ -1,5 +1,5 @@
 # « Vérifier pour la gradation » (js/gradation.js, 1er déc. 2026) : centrage recto ET verso, bords et coins, pastille et filtre.
-#   python3 tests/gradation_t.py [--selftest] [--slow] [--only mesure|bois|faces|bareme|blanchiment|photo|sansbordure|parcours|donnees|ecrans]
+#   python3 tests/gradation_t.py [--selftest] [--slow] [--only mesure|bois|etuis|faces|bareme|blanchiment|photo|sansbordure|parcours|donnees|ecrans]
 # Les photos sont fabriquées ici (Pillow + numpy) : carte au centrage connu (bordure, illustration, coins arrondis), posée sur un fond,
 # tournée, en vraie perspective, avec du grain et un léger flou. Rien n'est mis en dur : seuils et textes sont lus dans le code.
 # mesure      : recto et verso des 3 jeux (Pokémon jaune / verso bleu, Magic bordure noire / verso brun, One Piece) à 50/50, 55/45,
@@ -8,7 +8,9 @@
 # bareme      : les seuils du code correspondent aux textes officiels relevés (PSA, CGC, BGS), statuts « candidate » / « à vérifier ».
 # blanchiment : blanchiment artificiel sur un coin du verso (3 couleurs) → bon coin signalé ; verso propre → RAS.
 # bois        : retour du 3 déc. (« Carte coupée ou introuvable ») : carte sur du bois ou un tissu à motifs : trouvée et mesurée à
-#               ± 1 point ; carte dans un étui sur du bois clair : « sors-la de son étui », jamais un centrage faux.
+#               ± 1 point ; carte dans un étui sur du bois clair (aussi quand il remplit la photo) : « sors-la de son étui », jamais un centrage faux.
+# etuis       : RETEX 1 du 3 déc. : étui qui remplit la photo → « sors-la de son étui », carte qui frôle le bord → « Recule un peu » (C1) ;
+#               étui au rebord clair sur fond sombre → reconnu ; verso bleu, bordure blanche étroite sur fond sombre, sans étui → mesurés (C2)
 # photo       : photo floue / reflet / carte coupée / carte trop petite → bonne raison et « Reprendre une photo ».
 # sansbordure : recto sans bordure → message, aucun chiffre au recto, verso mesuré quand même ; placement à la main possible.
 # parcours    : fiche → bouton → recto → lignes (doigt, clavier, Réinitialiser) → verso → résultat → liste → enregistrement ;
@@ -65,6 +67,13 @@ def _coeffs(dst, src):
         A.append([x, y, 1, 0, 0, 0, -u * x, -u * y]); B.append(u)
         A.append([0, 0, 0, x, y, 1, -v * x, -v * y]); B.append(v)
     return np.linalg.solve(np.array(A, float), np.array(B, float)).tolist()
+
+def night_card(lr, tb, bw, seed):   # bordure blanche, illustration sombre presque unie (de la teinte d'une table sombre)
+    im, tl, tt = card_img(lr, tb, border=(240, 240, 236), bw=bw, seed=seed); W, H = im.size; tot = round(2 * bw * K)
+    mL, mT = round(tot * lr / 100), round(tot * tb / 100); d = ImageDraw.Draw(im)
+    d.rectangle([mL, mT, W - (tot - mL) - 1, H - (tot - mT) - 1], fill=(52, 54, 62, 255))
+    d.ellipse([W * 0.55, H * 0.12, W * 0.75, H * 0.26], fill=(150, 150, 140, 255))   # la lune
+    return im, tl, tt
 
 def photo(card, bg=(38, 40, 46), W=1500, H=1900, rot=0, persp=0.0, size=0.82, noise=5, blur=0, shift=(0, 0), seed=3):
     """La carte posée sur un fond : rotation (degrés), perspective (le haut rétrécit), grain, flou. Rend un PNG."""
@@ -127,10 +136,50 @@ def body(s, only):
             im, tl, tt = card_img(55, 50, border=(196, 198, 204), seed=80 + k)
             r = measure(pg, cs.photo(im, bg='boisclair', toploader='epais', seed=80 + k, **pose)[0])
             s.check(r.get('err') == 'etui', f'bois: carte dans un étui {pose} → « sors-la de son étui », aucun centrage chiffré ({r})')
-        # limite connue (signalée le 3 déc.) : un étui qui remplit presque la photo n'est pas reconnu, la tache l'englobe (comme avant)
+        # étui qui remplit presque la photo (limite du 3 déc., corrigée par le point C1 du RETEX 1) : « sors-la de son étui »
         im, tl, tt = card_img(55, 50, border=(196, 198, 204), seed=82)
         r = measure(pg, cs.photo(im, bg='boisclair', toploader='epais', seed=82, rot=-6, size=0.86)[0])
-        print(f'INFO bois : limite connue (étui qui remplit la photo) : {"reconnu" if r.get("err") == "etui" else "non reconnu " + str(r)}', flush=True)
+        s.check(r.get('err') == 'etui', f'bois: étui qui remplit la photo → « sors-la de son étui », aucun centrage chiffré ({r})')
+    if part('etuis'):
+        # C1 : contour qui frôle le bord de la photo ; carte entière à l'intérieur → étui ; sinon → « Recule un peu »
+        for k, (bg, tp, size, rot) in enumerate([('boisclair', 'epais', 0.9, 3), ('sombre', True, 0.9, 2), ('clair', 'epais', 0.88, -2)]):
+            im, tl, tt = card_img(55, 50, border=(196, 198, 204), seed=90 + k)
+            r = measure(pg, cs.photo(im, bg=bg, toploader=tp, seed=90 + k, size=size, rot=rot)[0])
+            s.check(r.get('err') == 'etui', f'etuis: étui qui remplit la photo ({bg}, {size}) → « sors-la de son étui », aucun centrage ({r})')
+        for k, (lab, bc, bg) in enumerate([('Pokémon', (235, 200, 40), (40, 42, 48)), ('Magic', (18, 18, 20), (225, 225, 220))]):
+            r = measure(pg, photo(card_img(55, 50, border=bc, seed=95 + k)[0], bg=bg, size=0.975, seed=95 + k))
+            s.check(r.get('err') == 'recule', f'etuis: carte {lab} qui touche presque le bord de la photo → « Recule un peu », aucun centrage ({r})')
+        # C2 : étui au rebord clair sur fond sombre → reconnu (recto jaune, argent, verso bleu)
+        for k, pose in enumerate([dict(rot=0, size=0.7), dict(rot=6, persp=0.04, size=0.66), dict(rot=-10, size=0.72), dict(rot=2, persp=0.02, size=0.74)]):
+            for nm, bd in (('jaune', (235, 200, 40)), ('verso bleu', (32, 84, 190)), ('argent', (196, 198, 204))):
+                im, tl, tt = card_img(55, 50, border=bd, seed=100 + k)
+                r = measure(pg, cs.photo(im, bg='sombre', toploader=True, seed=100 + k, **pose)[0])
+                s.check(r.get('err') == 'etui', f'etuis: étui au rebord clair sur fond sombre, carte {nm} {pose} → « sors-la de son étui » ({r})')
+        # dans l'autre sens : sans étui, jamais « étui » ; mesuré à ± 1 point (verso bleu sur fond sombre : l'ancienne règle s'y trompait ;
+        # bordure blanche étroite ou bordure claire sur fond sombre : une bande claire, mais suivie de l'illustration, pas du fond)
+        for k, (nm, bd, bw, pose) in enumerate([('verso bleu', (32, 84, 190), 3.0, dict(rot=0)), ('verso bleu', (32, 84, 190), 3.0, dict(rot=7, persp=0.05)),
+                                                ('verso bleu', (32, 84, 190), 3.0, dict(rot=-12, noise=10)), ('verso bleu', (32, 84, 190), 3.0, dict(rot=3, size=0.7)),
+                                                ('bordure blanche de 1,2 mm', (240, 240, 236), 1.2, dict(rot=4)), ('bordure blanche de 1,6 mm', (240, 240, 236), 1.6, dict(rot=-6, persp=0.03)),
+                                                ('bordure jaune de 1,2 mm', (235, 200, 40), 1.2, dict(rot=2))]):
+            im, tl, tt = card_img(55, 50, border=bd, bw=bw, seed=120 + k)
+            r = measure(pg, photo(im, bg=(40, 42, 48), seed=120 + k, **pose))
+            ok = not r.get('err') and not r['nb'] and abs(r['lr'] - tl) <= 1 and abs(r['tb'] - tt) <= 1
+            s.check(ok, f'etuis: sans étui, {nm} sur fond sombre {pose} → mesuré, pas « étui » : G/D {r.get("lr")} (vrai {tl}), H/B {r.get("tb")} (vrai {tt}) {r.get("err") or ""}')
+        # bordure blanche et illustration sombre (scène de nuit) sur une table sombre : bande claire avec le « fond » des deux côtés,
+        # mais trop large (3 mm) pour un rebord, ou de largeur inégale (carte décentrée : 0,8 et 2 mm)
+        for k, (lr, tb, bw) in enumerate([(50, 50, 3.0), (30, 50, 1.4), (50, 30, 1.4)]):
+            im, tl, tt = night_card(lr, tb, bw, seed=130 + k)
+            r = measure(pg, photo(im, bg=(40, 42, 48), seed=130 + k, rot=[0, 3, -4][k]))
+            near = not r.get('err') and not r['nb'] and abs(r['lr'] - tl) <= 1 and abs(r['tb'] - tt) <= 1
+            # (bordure de 0,8 mm d'un côté : la mesure du centrage s'écarte de quelques points, limite connue affichée, hors du lot C)
+            ok = near if bw >= 2 else not r.get('err') and not r['nb']
+            s.check(ok, f'etuis: bordure blanche de {bw} mm ({lr}/{tb}), illustration sombre, sur fond sombre → mesuré, pas « étui » : G/D {r.get("lr")} (vrai {tl}), H/B {r.get("tb")} (vrai {tt}) {r.get("err") or ""}')
+            if bw < 2: print(f'INFO etuis : bordure de {round(bw * 2 * min(lr, 100 - lr, tb, 100 - tb) / 100, 1)} mm d\'un côté, centrage mesuré {r.get("lr")}/{r.get("tb")} (vrai {tl}/{tt}) : limite connue (bordure très fine)', flush=True)
+        # carte au cadre intérieur net (proportions ≈ 0,70), au bord de la photo : ce cadre n'est pas une carte dans un étui → « Recule un peu »
+        for k, bg in enumerate(['sombre', 'clair']):
+            c = cs.cards('pk', 2)[k]; b = cs.photo(cs.card_img(c, 'pk'), bg=bg, seed=140 + k, size=0.975, rot=0)[0]
+            r = measure(pg, b)
+            s.check(r.get('err') == 'recule', f'etuis: carte au cadre intérieur net, au bord de la photo ({bg}) → « Recule un peu » ({r})')
     if part('faces'):
         def grades(f, b, nb=False): return pg.evaluate('g=>gcGrades(g)', {'d': '2026-12-01', 'f': f, 'b': b, 'nb': nb, 'edges': {'b': []}, 'chk': [True] * 4})
         g1 = grades({'lr': 500, 'tb': 500}, {'lr': 800, 'tb': 500})
@@ -309,7 +358,7 @@ def donnees(s):
 # textes conditionnels de la vérification : chacun doit apparaître au moins une fois dans les écrans ci-dessous
 COND = ['gc_nb_f', 'gc_nb_b', 'gc_need_b', 'gc_by_f', 'gc_by_b', 'gc_by_fb', 'gc_lim', 'gc_below', 'gc_fna', 'gc_bgs_sub', 'gc_white_ok', 'gc_white_ko',
         'gc_white_na', 'gc_yes', 'gc_miss', 'gc_na', 'gc_unk', 'gc_remind_b', 'gc_noback_q', 'gc_err_blur', 'gc_err_glare', 'gc_err_cut', 'gc_err_small',
-        'gc_err_read', 'gc_checked_on', 'gc_badge_cand', 'gc_badge_check', 'gc_not_measured', 'gc_nb_short', 'gc_intro', 'gc_redo']
+        'gc_err_read', 'gc_err_etui', 'gc_err_recule', 'gc_checked_on', 'gc_badge_cand', 'gc_badge_check', 'gc_not_measured', 'gc_nb_short', 'gc_intro', 'gc_redo']
 OVER = """()=>{const m=document.querySelector('.modal')||document.body,R=m.getBoundingClientRect(),bad=[];
   const ov=document.getElementById('ov');if(ov&&ov.scrollWidth>ov.clientWidth+1)bad.push('fenêtre qui défile de côté');
   if(m.scrollWidth>m.clientWidth+1)bad.push('fenêtre plus large que l’écran');
@@ -349,7 +398,8 @@ def ecrans(s):
                 pg.click('.gc-fold summary'); look(f'fiche {uid}')
             pg.click('[data-gcgo]'); pg.wait_for_selector('#gcBox'); look('recto (consignes)')
             for lab, png in (('floue', photo(card_img()[0], blur=7)), ('reflet', photo(card_img(glare=True)[0])), ('coupée', photo(card_img()[0], shift=(0.3, 0))),
-                             ('petite', photo(card_img()[0], size=0.3))):
+                             ('petite', photo(card_img()[0], size=0.3)), ('dans un étui', cs.photo(card_img()[0], bg='sombre', toploader=True, size=0.7)[0]),
+                             ('trop près du bord', photo(card_img()[0], size=0.975))):
                 send(pg, png); look(f'photo {lab}')
             pg.set_input_files('#gcFile', {'name': 'x.png', 'mimeType': 'image/png', 'buffer': b'pas une image'}); pg.wait_for_selector('.gc-err'); look('photo illisible')
             send(pg, photo(card_img(borderless=True, seed=9)[0])); look('recto sans bordure')
@@ -378,7 +428,15 @@ def ecrans(s):
     s.check(not miss, f'ecrans: chaque texte conditionnel affiché au moins une fois (manquent : {miss})')
 
 SABOTAGES = {
-    'bois introuvable':  {'js': [("    if(f.err==='cut')f={corners:cgRefineEdges(o,d.corners)||d.corners}}}", "    }}")], 'only': 'bois'},
+    'bois introuvable':  {'js': [("    if(f.err==='cut')f={corners:cgRefineEdges(o,d.corners)||d.corners}}else d=null}", "    }else d=null}")], 'only': 'bois'},
+    'rebord':            {'js': [('function cgRim(o,C){', 'function cgRim(o,C){return false;')], 'only': 'etuis'},
+    'rebord-plastique':  {'js': [('if(inn-out>60||inn-out<-10)continue;', '')], 'only': 'etuis'},
+    'rebord-largeur':    {'js': [('b<=Math.min(N-1,a+Math.ceil(2.2*mm/st));b++){if(-g(b)<30)', 'b<=Math.min(N-1,a+Math.ceil(5*mm/st));b++){if(-g(b)<30)')], 'only': 'etuis'},
+    'rebord-constant':   {'js': [('  return Math.max(...ws)<=1.8*Math.min(...ws);', '  return true;')], 'only': 'etuis'},
+    'bord-photo':        {'js': [('const GC_EDGE=0.02;', 'const GC_EDGE=0;')], 'only': 'etuis'},
+    'bord-photo-large':  {'js': [('const GC_EDGE=0.02;', 'const GC_EDGE=0.04;')], 'only': 'mesure'},
+    'interieur':         {'js': [('  if(!d?.cands)return false;const A=cgArea(outer);', '  return false;const A=cgArea(outer);')], 'only': 'etuis'},
+    'interieur-6388':    {'js': [('&&Math.abs(cgRatioOf(Q)-63/88)<0.02})}', '})}')], 'only': 'etuis'},
     'etui mesuré':       {'js': [("if(d.etui==='colore')return{err:'etui'};", "")], 'only': 'bois'},
     'etui partout':      {'js': [("if(d.etui==='colore')return{err:'etui'};", "if(d.etui)return{err:'etui'};")], 'only': 'mesure'},
     'ratio faux':        {'js': [('return{lr:Math.round(Math.max(l,r)/(l+r)*1000)', 'return{lr:Math.round(Math.max(l,r)/(l+r)*1040)')], 'only': 'mesure'},
