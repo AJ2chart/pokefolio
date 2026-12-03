@@ -2,6 +2,9 @@
 #   python3 tests/scan_document_t.py [--slow] [--selftest] [--only <partie>]
 # coins   : 3 jeux × 2 cartes × 10 situations (fonds, rotation, perspective, grain, flou, reflet, à l'envers, toploader) : coins à
 #           quelques pixels près ; photo sans carte : rien ; boîtier gradé : jamais pris pour une carte
+# etui    : retour du 3 déc. (carte à bordure argent dans un étui rigide sur du bois clair, rebord de l'étui plus sombre que le fond,
+#           pochette à bord noir) : 3 jeux × 2 cartes × 3 poses, en photo (400 px) et en direct (320 px) : la carte, jamais l'étui ni un
+#           mélange carte + étui (aussi des cartes Pokémon à bordure jaune) ; carte au bord orangé sur du bois foncé, sans étui : la carte entière
 # image   : reconnaissance par l'image sur la carte redressée (chemin de tools/phash.mjs : bug du 1er déc., page servie depuis /)
 # flux    : lecture limitée aux zones du nom et du numéro, nouvel essai avec la carte retournée (et seulement si rien n'est trouvé)
 # qualite : photo floue / reflet → raison + « Reprendre » / « Continuer quand même » / « Ajuster les coins » ; photo nette : rien
@@ -75,11 +78,15 @@ def tap_scan(pg, game='pk'):   # comme le doigt sur le bouton photo (le label en
     pg.evaluate("id=>document.getElementById(id).dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}))", INP[game])
 
 def body(s, only):
-    for name, f in [('coins', coins), ('image', image), ('flux', flux), ('qualite', qualite), ('coins_main', coins_main),
+    for name, f in [('coins', coins), ('etui', etui), ('image', image), ('flux', flux), ('qualite', qualite), ('coins_main', coins_main),
                     ('direct', direct), ('fluide', fluide), ('reglages', reglages), ('ecrans', ecrans)]:
         if only in (None, name): f(s)
 
-DETECT = """async([b,dst])=>{const i=await __b64img(b),o=cgPixels(i,2400),k=o.w/i.naturalWidth,f=cgDetect(o,{max:400});
+DETECT = """async([b,dst,live])=>{const i=await __b64img(b),o=cgPixels(i,2400),k=o.w/i.naturalWidth;let f;
+  if(live){const c=document.createElement('canvas'),z=320/Math.max(o.w,o.h);c.width=Math.round(o.w*z);c.height=Math.round(o.h*z);   // aperçu de la caméra
+    c.getContext('2d').drawImage(i,0,0,c.width,c.height);const sm={d:c.getContext('2d').getImageData(0,0,c.width,c.height).data,w:c.width,h:c.height};
+    f=cgDetect(sm,{max:320,lines:16});if(f.corners)f.corners=f.corners.map(([x,y])=>[x*o.w/sm.w,y*o.h/sm.h])}
+  else f=cgDetect(o,{max:400});
   if(!f.corners||f.why)return{why:f.why||'none'};
   const C=cgRefineEdges(o,f.corners)||f.corners;if(!dst)return{C,r:cgRatioOf(C)};
   const D=dst.map(([x,y])=>[x*k,y*k]),e=K=>Math.max(...K.map((p,j)=>Math.hypot(p[0]-D[j][0],p[1]-D[j][1])));
@@ -107,6 +114,51 @@ def coins(s):
     b, C = slab_photo(); r = pg.evaluate(DETECT, [b64(b), C])
     s.check('why' in r or r['err'] <= 8, f'coins : boîtier gradé jamais pris pour la carte ({r})')
     s.errors(pg, 'coins'); ctx.close()
+
+ETUI_POSES = [dict(rot=-1.5, persp=0.02, size=0.72), dict(rot=-7, size=0.62), dict(rot=2, persp=0.03, size=0.68, shift=(-0.02, 0.01))]
+# limite connue (signalée à l'utilisateur le 3 déc.) : une veine du bois parallèle au haut de l'étui, qui passe juste au coin de la
+# carte, s'associe aux côtés de l'étui ; la règle refuse alors de trancher (son garde-fou « côté commun » évite de prendre le cadre
+# intérieur de cartes sans étui : coins motifs / petite et floue). Cette pose est mesurée et affichée à chaque passage.
+ETUI_LIMITE = dict(rot=4, persp=0.05, size=0.66, shift=(0.03, -0.02))
+
+def bord_photo(c, k, **pose):   # carte à bordure argent dont le bord gauche est orangé (illustration jusqu'au bord), sur du bois foncé
+    im = cs.card_img(c, 'pk', silver=True); K = im.size[0] / 63
+    ImageDraw.Draw(im).rectangle([0, 0, 3 * K, im.size[1]], fill=(226, 148, 70, 255)); im.putalpha(cs.card_img(c, 'pk').getchannel('A'))
+    return cs.photo(im, bg='bois', seed=60 + k, fmt='JPEG', **pose)
+
+def etui(s):
+    ctx, pg = open_add(s); lim = [0, 0]
+    for game in ['pk', 'op', 'mg']:
+        for i in range(2):
+            c = cs.cards(game, 2)[i]
+            for k, pose in enumerate(ETUI_POSES):
+                # bordure argent comme les cartes Pokémon récentes (celle du retour)
+                b, dst = cs.photo(cs.card_img(c, game, silver=True), bg='boisclair', toploader='epais', seed=c['seed'] * 10 + 7 + k, fmt='JPEG', **pose)
+                for live in (False, True):
+                    r = pg.evaluate(DETECT, [b64(b), dst, live])
+                    # la carte ou le bord de sa pochette noire (1,2 mm plus grand), jamais l'étui (4 à 6 mm plus grand) ni un mélange
+                    ok = 'err' in r and r['err'] <= 0.03 * r['h']
+                    s.check(ok, f'etui {game} {c["id"][:12]} pose {k} {"direct" if live else "photo"} : la carte, pas l\'étui ({r})')
+            b, dst = cs.photo(cs.card_img(c, game, silver=True), bg='boisclair', toploader='epais', seed=c['seed'] * 10 + 8, fmt='JPEG', **ETUI_LIMITE)
+            for live in (False, True):
+                r = pg.evaluate(DETECT, [b64(b), dst, live]); lim[0] += 1; lim[1] += 'err' in r and r['err'] <= 0.03 * r['h']
+    # cartes Pokémon à bordure jaune dans le même étui (bordure de teinte proche du bois, mais bien plus claire que lui)
+    for i in range(2):
+        c = cs.cards('pk', 2)[i]
+        for k, pose in enumerate(ETUI_POSES):
+            b, dst = cs.photo(cs.card_img(c, 'pk'), bg='boisclair', toploader='epais', seed=c['seed'] * 10 + 7 + k, fmt='JPEG', **pose)
+            for live in (False, True):
+                r = pg.evaluate(DETECT, [b64(b), dst, live])
+                s.check('err' in r and r['err'] <= 0.03 * r['h'], f'etui pk bordure jaune {c["id"]} pose {k} {"direct" if live else "photo"} : la carte, pas l\'étui ({r})')
+    # garde-fou : sans étui, une carte dont un seul bord a la teinte du fond (illustration orangée jusqu'au bord gauche, sur du bois
+    # foncé) : ce bord, bien plus clair que le fond, n'est pas un côté d'étui ; le contour sans la bande orangée n'est jamais pris
+    for k, pose in enumerate([dict(rot=-2, size=0.74), dict(rot=5, persp=0.04, size=0.7)]):
+        b, dst = bord_photo(cs.cards('pk', 2)[k], k, **pose)
+        for live in (False, True):
+            r = pg.evaluate(DETECT, [b64(b), dst, live])
+            s.check('err' in r and r['err'] <= 0.03 * r['h'], f'etui bord orangé sur bois {k} {"direct" if live else "photo"} : la carte, pas son cadre intérieur ({r})')
+    print(f'INFO etui : limite connue (veine du bois au coin de la carte) : {lim[1]}/{lim[0]} cas trouvés', flush=True)
+    s.errors(pg, 'etui'); ctx.close()
 
 def image(s):
     ctx, pg = open_add(s)
@@ -370,7 +422,12 @@ def ecrans(s):
             s.errors(pg, where, journal=False); ctx.close()
 
 SABOTAGES = {
-    'toploader': {'js': [('    if(inner)best=inner;', '')], 'only': 'coins'},
+    'toploader': {'js': [('    if(inner){best=inner;etui=\'clair\'}', '')], 'only': 'coins'},
+    'etui-clarte': {'js': [('a>0&&b>=0.5*a&&b<=1.12*a&&', '')], 'only': 'etui'},
+    'etui-teinte': {'js': [('Math.abs(t[2]-ring[2])<0.28})};', 'Math.abs(t[2]-ring[2])<0})};')], 'only': 'etui'},
+    'etui-cote-commun': {'js': [('if([0,1,2,3].some(j=>onLine(c.Q[j],c.Q[(j+1)%4],A,B)))sh++;else return false}', 'sh++}')], 'only': 'coins'},
+    'etui-fond-gris': {'js': [('Math.max(...ring)-Math.min(...ring)>0.15', 'true')], 'only': 'coins'},
+    'etui-melange': {'js': [('      if(inner.length){best=bestOf(inner);etui=\'colore\'}', '')], 'only': 'etui'},
     'proportions': {'js': [('const CG_RMIN=0.65,CG_RMAX=0.84;', 'const CG_RMIN=0.5,CG_RMAX=0.84;')], 'only': 'coins'},
     'marge': {'js': [('c.Q.every(p=>cgInside(p,big))', 'c.Q.every(p=>cgInside(p,best.Q))')], 'only': 'coins'},
     'sous-plastique': {'js': [('&&Math.abs(b.n-pn)>12)', ')')], 'only': 'coins'},

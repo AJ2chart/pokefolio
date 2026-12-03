@@ -147,9 +147,17 @@ function gcWhitening(w,auto){
     for(let th=0;th<=Math.PI/2;th+=0.04)for(let r=R-1.2*GC_K;r<=R-0.4*GC_K;r+=GC_K*0.2){cnt[z]++;if(test(cgAt(w,cx+sx*Math.cos(th)*r,cy+sy*Math.sin(th)*r,px),b))hit[z]++}}
   return GC_ZONES.filter(z=>cnt[z]&&hit[z]/cnt[z]>0.03);
 }
-// photo → {err} ou {w (carte redressée), auto (lignes), q (qualité)} ; err : 'cut' (carte coupée ou introuvable), 'small', 'blur', 'glare'
+// photo → {err} ou {w (carte redressée), auto (lignes), q (qualité)} ; err : 'cut' (carte coupée ou introuvable), 'small', 'blur', 'glare',
+// 'etui' (carte dans un étui)
 function gcAnalyze(o){
-  const f=cgFindCard(o);if(f.err)return{err:f.err};
+  let f=cgFindCard(o);
+  // fond en bois ou à motifs (retour du 3 déc. : « Carte coupée ou introuvable ») : la tache de couleur touche le bord de la photo ; la
+  // détection par les bords du scan prend alors le relais, précisée sur la photo entière. Carte dans un étui transparent : le plastique
+  // et la pochette faussent les bordures (la tache englobait l'étui : centrage faux, sans alerte) ; on demande de sortir la carte
+  // (seulement pour l'étui sur fond coloré : la règle de l'étui clair se trompe parfois sur un verso bleu sur fond sombre)
+  if(f.err!=='small'){const d=cgDetect(o,{max:560,blob:false});if(d.corners&&!d.why){if(d.etui==='colore')return{err:'etui'};
+    if(f.err==='cut')f={corners:cgRefineEdges(o,d.corners)||d.corners}}}
+  if(f.err)return{err:f.err};
   const w=cgWarp(o,f.corners,GC_W,GC_H);if(!w)return{err:'cut'};
   const q=cgQuality(w,GC_K);
   if(q.glare>GC_GLARE)return{err:'glare',q};

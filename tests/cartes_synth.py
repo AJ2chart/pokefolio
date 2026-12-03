@@ -55,11 +55,11 @@ def _art_in(d, box, rng):
         if rng.random() < 0.5: d.ellipse([cx - r, cy - r * 0.8, cx + r, cy + r * 0.8], fill=col)
         else: d.polygon([(cx + r * math.cos(a + k * 2.1), cy + r * math.sin(a + k * 2.1)) for k, a in enumerate([rng.random()] * 3)], fill=col)
 
-def card_img(c, game, K=16):
-    """Recto de la carte c (dict de cards()) à K px/mm, coins arrondis (RGBA)."""
+def card_img(c, game, K=16, silver=False):
+    """Recto de la carte c (dict de cards()) à K px/mm, coins arrondis (RGBA) ; silver : bordure argent (Pokémon depuis 2023)."""
     W, H = 63 * K, 88 * K; rng = random.Random(c['seed'])
     if game == 'pk':
-        im = Image.new('RGB', (W, H), (240, 205, 60)); d = ImageDraw.Draw(im)
+        im = Image.new('RGB', (W, H), (196, 198, 204) if silver else (240, 205, 60)); d = ImageDraw.Draw(im)
         d.rectangle([3 * K, 3 * K, W - 3 * K, H - 3 * K], fill=(236, 232, 214))
         d.text((5.5 * K, 4.6 * K), c['name'], font=_font(F_BOLD, 4.6 * K), fill=(20, 20, 20))
         d.text((W - 20 * K, 5.4 * K), 'PV 120', font=_font(F_BOLD, 3.2 * K), fill=(200, 30, 30))
@@ -113,6 +113,10 @@ def background(kind, W, H, seed=1):
         g = np.sin((x * 0.035 + 6 * np.sin(y * 0.004) + 3 * np.sin(y * 0.021 + x * 0.002)) * 2.0) * 0.5 + 0.5
         g = 0.65 * g + 0.35 * (np.sin(x * 0.31 + np.sin(y * 0.05) * 2) * 0.5 + 0.5)
         a = np.stack([120 + 70 * g, 75 + 45 * g, 40 + 25 * g], -1)
+    elif kind == 'boisclair':   # bois clair, veines fines presque droites (comme la table de la photo du 3 déc.)
+        y, x = np.mgrid[0:H, 0:W].astype(np.float32)
+        g = np.sin((y * 0.05 + 0.8 * np.sin(x * 0.003) + 0.6 * np.sin(x * 0.017 + y * 0.003)) * 2.0) * 0.5 + 0.5
+        a = np.stack([200 + 30 * g, 140 + 25 * g, 62 + 18 * g], -1)
     else:   # motifs : tissu à carreaux et petites fleurs
         y, x = np.mgrid[0:H, 0:W]
         chk = ((x // 90 + y // 90) % 2).astype(np.float32)
@@ -131,6 +135,12 @@ def _coeffs(dst, src):
         A.append([0, 0, 0, x, y, 1, -v * x, -v * y]); B.append(v)
     return np.linalg.solve(np.array(A, float), np.array(B, float)).tolist()
 
+def _quad(dst, cw, ch, mm):
+    """Points de la photo d'un rectangle donné en mm dans le repère de la carte (0…63 × 0…88), même perspective que la carte."""
+    k = _coeffs([(0, 0), (63, 0), (63, 88), (0, 88)], dst)   # carte (mm) → photo
+    f = lambda u, v: ((k[0] * u + k[1] * v + k[2]) / (k[6] * u + k[7] * v + 1), (k[3] * u + k[4] * v + k[5]) / (k[6] * u + k[7] * v + 1))
+    (x0, y0), (x1, y1) = mm; return [f(x0, y0), f(x1, y0), f(x1, y1), f(x0, y1)]
+
 def photo(card, bg='sombre', W=1500, H=2000, rot=0.0, persp=0.0, size=0.78, noise=5, blur=0.0, shift=(0, 0), glare=False,
           toploader=False, seed=3, fmt='PNG'):
     """La carte posée sur un fond. Rend (octets de l'image, coins [haut-gauche, haut-droit, bas-droit, bas-gauche] de la carte dans la photo)."""
@@ -146,14 +156,22 @@ def photo(card, bg='sombre', W=1500, H=2000, rot=0.0, persp=0.0, size=0.78, nois
     ang = math.radians(rot)
     dst = [(cx + x * math.cos(ang) - y * math.sin(ang), cy + x * math.sin(ang) + y * math.cos(ang)) for x, y in pts]
     out = Image.fromarray(np.clip(background(bg, W, H, seed), 0, 255).astype(np.uint8)).convert('RGBA')
-    if toploader:   # étui rigide transparent : 2 à 4 mm plus grand que la carte, bord clair et reflet du plastique
+    if toploader is True:   # étui rigide transparent : 2 à 4 mm plus grand que la carte, bord clair et reflet du plastique
         k = 1.075; tl = [(cx + (x - cx) * k, cy + (y - cy) * k * 0.985) for x, y in dst]
         lay = Image.new('RGBA', (W, H), (0, 0, 0, 0)); dl = ImageDraw.Draw(lay)
         dl.polygon(tl, fill=(255, 255, 255, 34)); dl.line(tl + [tl[0]], fill=(235, 235, 240, 230), width=9)
         out = Image.alpha_composite(out, lay)
+    if toploader == 'epais':   # retour du 3 déc. : étui rigide au rebord épais, plus sombre que le fond ; la carte dans une pochette
+        # à bord noir, calée en bas de l'étui (6 mm de jeu en haut, 4 à 5 sur les côtés, 2 en bas)
+        tl = _quad(dst, cw, ch, ((-5, -6), (67, 90))); ti = _quad(dst, cw, ch, ((-2.6, -3.6), (64.6, 87.6)))
+        lay = Image.new('RGBA', (W, H), (0, 0, 0, 0)); dl = ImageDraw.Draw(lay)
+        dl.polygon(tl, fill=(70, 72, 92, 80)); dl.polygon(ti, fill=(60, 62, 80, 45))
+        dl.line(tl + [tl[0]], fill=(95, 95, 110, 210), width=4); dl.line(ti + [ti[0]], fill=(230, 230, 240, 150), width=3)
+        dl.polygon(_quad(dst, cw, ch, ((-1.2, -1.2), (64.2, 89.2))), fill=(22, 22, 28, 255))   # pochette à bord noir
+        out = Image.alpha_composite(out, lay)
     warped = card.transform((W, H), Image.PERSPECTIVE, _coeffs(dst, [(0, 0), (cw, 0), (cw, ch), (0, ch)]), Image.BICUBIC)
     out = Image.alpha_composite(out, warped).convert('RGB')
-    if toploader:   # le plastique au-dessus de la carte : léger voile
+    if toploader is True:   # le plastique au-dessus de la carte : léger voile
         lay = Image.new('RGBA', (W, H), (0, 0, 0, 0)); ImageDraw.Draw(lay).polygon(tl, fill=(255, 255, 255, 18))
         out = Image.alpha_composite(out.convert('RGBA'), lay).convert('RGB')
     if blur: out = out.filter(ImageFilter.GaussianBlur(blur))

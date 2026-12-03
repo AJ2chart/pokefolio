@@ -254,6 +254,22 @@ function cgScore(G,E,Q){
   return{Q,area,r,sup:sup/4,minS,cont,out,score:area*area*(sup/4)*(1-0.3*cont)};   // à qualité égale, le plus grand (bord de la carte, pas son cadre intérieur)
 }
 const cgInside=(p,Q)=>{let s=0;for(let i=0;i<4;i++){const a=Q[i],b=Q[(i+1)%4],z=(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);if(!s)s=Math.sign(z);else if(Math.sign(z)!==s)return false}return true};
+// teinte d'un point de la photo : parts de rouge, vert et bleu (la même sous le plastique d'un étui, un peu plus clair ou plus sombre)
+function cgTint(o,x,y,t){const q=(Math.min(o.h-1,Math.max(0,Math.round(y)))*o.w+Math.min(o.w-1,Math.max(0,Math.round(x))))*4,s=o.d[q]+o.d[q+1]+o.d[q+2]+3;
+  t[0]+=(o.d[q]+1)/s;t[1]+=(o.d[q+1]+1)/s;t[2]+=(o.d[q+2]+1)/s}
+// teinte médiane du tour de la photo (le fond)
+function cgRingTint(o){const m=Math.min(o.w,o.h)*0.01,r=[[],[],[]];
+  for(let k=0;k<200;k++){const u=(k>>2)/50,t=[0,0,0],sd=k&3;
+    cgTint(o,sd<2?u*(o.w-1):sd===2?m:o.w-1-m,sd<2?(sd?o.h-1-m:m):u*(o.h-1),t);for(let c=0;c<3;c++)r[c].push(t[c])}
+  return r.map(cgMedian)}
+// teinte moyenne d'une bande parallèle au côté P→Q de la petite image G, décalée de off (vers l'intérieur si off > 0), lue sur la photo
+function cgBandTint(o,G,P,Q,cx,cy,off){
+  const dx=Q[0]-P[0],dy=Q[1]-P[1],L=Math.hypot(dx,dy)||1;let nx=-dy/L,ny=dx/L;
+  if(((P[0]+Q[0])/2-cx)*nx+((P[1]+Q[1])/2-cy)*ny>0){nx=-nx;ny=-ny}
+  const t=[0,0,0];let n=0;for(let k=0;k<24;k++){const u=0.15+0.7*k/23,x=P[0]+dx*u+nx*off,y=P[1]+dy*u+ny*off;
+    if(x>=0&&y>=0&&x<G.w&&y<G.h){cgTint(o,x*G.s,y*G.s,t);n++}}
+  return n?t.map(v=>v/n):null;
+}
 // photo {d, w, h} → {corners (dans la photo, ordonnés), area, why} ; why : '' (carte trouvée), 'none', 'cut' (coupée), 'small'
 // opt.max : taille de l'image d'analyse (aperçu ≈ 320, photo ≈ 560) ; opt.prev : coins précédents (aperçu : on garde la même carte)
 function cgDetect(o,opt={}){
@@ -273,7 +289,10 @@ function cgDetect(o,opt={}){
   if(!inImg.length)return{why:cands.length||cgCut(G,E,L)?'cut':'none',G};
   if(opt.prev){const pv=opt.prev.map(([x,y])=>[x/G.s,y/G.s]),tol=Math.min(G.w,G.h)*0.06;
     for(const c of inImg)if(c.Q.every((p,i)=>Math.hypot(p[0]-pv[i][0],p[1]-pv[i][1])<tol))c.score*=1.25}
-  let best=inImg.reduce((a,b)=>b.score>a.score?b:a);
+  const bestOf=a=>a.reduce((x,y)=>y.score>x.score?y:x);
+  // etui : le contour retenu d'abord était un étui transparent, la carte est à l'intérieur ('clair' : rebord plus clair que le fond ;
+  // 'colore' : sur un fond coloré, rebord plus sombre)
+  let best=bestOf(inImg),etui='';
   // étui transparent (toploader, sleeve rigide) : juste à l'intérieur du contour, on voit encore le fond à travers le plastique (à
   // peine plus clair, jamais plus sombre). La carte est alors le plus grand contour intérieur dont les 4 bords sont nets (bord opaque
   // de la carte), et pas un mélange de bords de l'étui et de la carte. Une bordure de carte, elle, tranche avec le fond.
@@ -291,10 +310,34 @@ function cgDetect(o,opt={}){
     const bx=best.Q.reduce((a,p)=>a+p[0],0)/4,by=best.Q.reduce((a,p)=>a+p[1],0)/4,big=best.Q.map(([x,y])=>[bx+(x-bx)*1.12,by+(y-by)*1.12]);
     const inner=inImg.filter(c=>c!==best&&c.area/best.area>0.72&&c.area/best.area<0.96&&c.Q.every(p=>cgInside(p,big))&&
       band(c.Q).every(b=>b&&Math.abs(b.n-b.o)>=15&&Math.abs(b.n-b.o-pl)>12&&Math.abs(b.n-pn)>12)).sort((a,b)=>b.area-a.area)[0];
-    if(inner)best=inner;
+    if(inner){best=inner;etui='clair'}
+  }
+  // étui sur un fond coloré, rebord du plastique plus sombre que le fond (retour du 3 déc.) : le contour retenu mêle un côté net de la
+  // carte à des côtés de l'étui. Côté d'étui : juste à l'intérieur, on voit le fond à travers le plastique (sa teinte, à peine plus
+  // sombre ou aussi clair). Si chaque côté du contour est soit un côté d'étui, soit sur la même droite qu'un côté d'un contour intérieur
+  // sans côté d'étui, ce contour intérieur est la carte. Un cadre intérieur de carte ne partage jamais de côté avec le bord de la carte ;
+  // sur un fond gris, ou si la bordure a la teinte du fond (elle est alors bien plus claire ou plus sombre que lui), rien ne change.
+  const ring=o.d?cgRingTint(o):null;
+  if(best===bestOf(inImg)&&ring&&Math.max(...ring)-Math.min(...ring)>0.15){   // fond coloré seulement (bois : ≈ 0,4 ; gris ou noir : < 0,1)
+    const tol=Math.min(G.w,G.h)*0.025;
+    const pls=Q=>{const cx=Q.reduce((a,p)=>a+p[0],0)/4,cy=Q.reduce((a,p)=>a+p[1],0)/4,d=Math.max(2,Math.min(G.w,G.h)*0.024);
+      return[0,1,2,3].map(i=>{const P=Q[i],R=Q[(i+1)%4],t=cgBandTint(o,G,P,R,cx,cy,d),a=cgBand(G,P,R,cx,cy,-d/2),b=cgBand(G,P,R,cx,cy,d);
+        return!!t&&a>0&&b>=0.5*a&&b<=1.12*a&&Math.abs(t[0]-ring[0])+Math.abs(t[1]-ring[1])+Math.abs(t[2]-ring[2])<0.28})};
+    const bp=pls(best.Q);
+    if(bp.some(Boolean)){
+      const onLine=(P,Q,A,B)=>{const dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy)||1;
+        return[P,Q].every(p=>Math.abs((p[0]-A[0])*dy-(p[1]-A[1])*dx)/L<tol)};
+      const mixed=c=>{let sh=0;for(let i=0;i<4;i++){if(bp[i])continue;const A=best.Q[i],B=best.Q[(i+1)%4];
+          if([0,1,2,3].some(j=>onLine(c.Q[j],c.Q[(j+1)%4],A,B)))sh++;else return false}
+        return sh>=1};
+      const bx=best.Q.reduce((a,p)=>a+p[0],0)/4,by=best.Q.reduce((a,p)=>a+p[1],0)/4,big=best.Q.map(([x,y])=>[bx+(x-bx)*1.04,by+(y-by)*1.04]);
+      const inner=inImg.filter(c=>c!==best&&c.area/best.area>0.5&&c.area/best.area<0.96&&c.Q.every(p=>cgInside(p,big))&&mixed(c)&&
+        !pls(c.Q).some(Boolean));
+      if(inner.length){best=bestOf(inner);etui='colore'}
+    }
   }
   const corners=best.Q.map(([x,y])=>[x*G.s,y*G.s]);
-  return{corners,area:best.area,why:best.area<0.12?'small':'',G,E,score:best};
+  return{corners,area:best.area,why:best.area<0.12?'small':'',G,E,score:best,etui};
 }
 // coins précisés sur la photo en pleine résolution : sur chaque côté, 40 profils perpendiculaires, passage le plus net (au dixième
 // de pixel) près de la position trouvée, droite ajustée en écartant les points aberrants, coins = intersections

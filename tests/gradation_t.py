@@ -1,5 +1,5 @@
 # « Vérifier pour la gradation » (js/gradation.js, 1er déc. 2026) : centrage recto ET verso, bords et coins, pastille et filtre.
-#   python3 tests/gradation_t.py [--selftest] [--slow] [--only mesure|faces|bareme|blanchiment|photo|sansbordure|parcours|donnees|ecrans]
+#   python3 tests/gradation_t.py [--selftest] [--slow] [--only mesure|bois|faces|bareme|blanchiment|photo|sansbordure|parcours|donnees|ecrans]
 # Les photos sont fabriquées ici (Pillow + numpy) : carte au centrage connu (bordure, illustration, coins arrondis), posée sur un fond,
 # tournée, en vraie perspective, avec du grain et un léger flou. Rien n'est mis en dur : seuils et textes sont lus dans le code.
 # mesure      : recto et verso des 3 jeux (Pokémon jaune / verso bleu, Magic bordure noire / verso brun, One Piece) à 50/50, 55/45,
@@ -7,6 +7,8 @@
 # faces       : recto 50/50 + verso 80/20 → pas de PSA 10, « limité par le verso » ; l'inverse → « limité par le recto ».
 # bareme      : les seuils du code correspondent aux textes officiels relevés (PSA, CGC, BGS), statuts « candidate » / « à vérifier ».
 # blanchiment : blanchiment artificiel sur un coin du verso (3 couleurs) → bon coin signalé ; verso propre → RAS.
+# bois        : retour du 3 déc. (« Carte coupée ou introuvable ») : carte sur du bois ou un tissu à motifs : trouvée et mesurée à
+#               ± 1 point ; carte dans un étui sur du bois clair : « sors-la de son étui », jamais un centrage faux.
 # photo       : photo floue / reflet / carte coupée / carte trop petite → bonne raison et « Reprendre une photo ».
 # sansbordure : recto sans bordure → message, aucun chiffre au recto, verso mesuré quand même ; placement à la main possible.
 # parcours    : fiche → bouton → recto → lignes (doigt, clavier, Réinitialiser) → verso → résultat → liste → enregistrement ;
@@ -18,6 +20,7 @@ import base64, io, json, math, random, re
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from commun import Suite, main, entry, SLOW
+import cartes_synth as cs
 
 K = 16   # carte dessinée à 16 px/mm, puis posée dans la photo
 BROKEN = re.compile(r'\bundefined\b|\bNaN\b|Infinity|\[object |\bgc_[a-z_]+\b|\bnull\b')
@@ -72,7 +75,9 @@ def photo(card, bg=(38, 40, 46), W=1500, H=1900, rot=0, persp=0.0, size=0.82, no
     a = math.radians(rot)
     dst = [(cx + x * math.cos(a) - y * math.sin(a), cy + x * math.sin(a) + y * math.cos(a)) for x, y in pts]
     warped = card.transform((W, H), Image.PERSPECTIVE, _coeffs(dst, [(0, 0), (cw, 0), (cw, ch), (0, ch)]), Image.BICUBIC)
-    out = Image.new('RGB', (W, H), bg); out.paste(warped, (0, 0), warped)
+    if isinstance(bg, str): out = Image.fromarray(np.clip(cs.background(bg, W, H, seed), 0, 255).astype(np.uint8))   # bois, motifs…
+    else: out = Image.new('RGB', (W, H), bg)
+    out.paste(warped, (0, 0), warped)
     if blur: out = out.filter(ImageFilter.GaussianBlur(blur))
     if noise:
         arr = np.asarray(out).astype(np.int16) + np.random.default_rng(seed).integers(-noise, noise + 1, (H, W, 3))
@@ -109,6 +114,23 @@ def body(s, only):
                     r = measure(pg, photo(im, bg=bg, seed=k, **pose))
                     ok = not r.get('err') and not r['nb'] and abs(r['lr'] - tl) <= 1 and abs(r['tb'] - tt) <= 1
                     s.check(ok, f'mesure {g} {face} {lr}/{100 - lr}·{tb}/{100 - tb} {pose}: G/D {r.get("lr")} (vrai {tl}), H/B {r.get("tb")} (vrai {tt}) {r.get("err") or ""}')
+    if part('bois'):
+        for k, (lr, tb) in enumerate([(50, 50), (55, 50)]):
+            im, tl, tt = card_img(lr, tb, border=(196, 198, 204), seed=70 + 2 * k)   # bordure argent (cartes Pokémon récentes)
+            for lab, png in (('sur du bois', photo(im, bg='bois', rot=[2, -6][k], seed=70 + 2 * k)),
+                             ('sur un tissu à motifs', cs.photo(im, bg='motifs', size=0.8, rot=[-1.5, -6][k], seed=70 + 2 * k)[0])):
+                r = measure(pg, png)
+                ok = not r.get('err') and not r['nb'] and abs(r['lr'] - tl) <= 1 and abs(r['tb'] - tt) <= 1
+                s.check(ok, f'bois: carte {lab} {lr}/{100 - lr}·{tb}/{100 - tb} trouvée et mesurée : G/D {r.get("lr")} (vrai {tl}), H/B {r.get("tb")} (vrai {tt}) {r.get("err") or ""}')
+        # dans un étui (sur du bois clair, comme la photo du retour) : jamais un centrage chiffré, la demande de sortir la carte
+        for k, pose in enumerate([dict(rot=-1.5, size=0.72), dict(rot=3, persp=0.03, size=0.8)]):
+            im, tl, tt = card_img(55, 50, border=(196, 198, 204), seed=80 + k)
+            r = measure(pg, cs.photo(im, bg='boisclair', toploader='epais', seed=80 + k, **pose)[0])
+            s.check(r.get('err') == 'etui', f'bois: carte dans un étui {pose} → « sors-la de son étui », aucun centrage chiffré ({r})')
+        # limite connue (signalée le 3 déc.) : un étui qui remplit presque la photo n'est pas reconnu, la tache l'englobe (comme avant)
+        im, tl, tt = card_img(55, 50, border=(196, 198, 204), seed=82)
+        r = measure(pg, cs.photo(im, bg='boisclair', toploader='epais', seed=82, rot=-6, size=0.86)[0])
+        print(f'INFO bois : limite connue (étui qui remplit la photo) : {"reconnu" if r.get("err") == "etui" else "non reconnu " + str(r)}', flush=True)
     if part('faces'):
         def grades(f, b, nb=False): return pg.evaluate('g=>gcGrades(g)', {'d': '2026-12-01', 'f': f, 'b': b, 'nb': nb, 'edges': {'b': []}, 'chk': [True] * 4})
         g1 = grades({'lr': 500, 'tb': 500}, {'lr': 800, 'tb': 500})
@@ -356,6 +378,9 @@ def ecrans(s):
     s.check(not miss, f'ecrans: chaque texte conditionnel affiché au moins une fois (manquent : {miss})')
 
 SABOTAGES = {
+    'bois introuvable':  {'js': [("    if(f.err==='cut')f={corners:cgRefineEdges(o,d.corners)||d.corners}}}", "    }}")], 'only': 'bois'},
+    'etui mesuré':       {'js': [("if(d.etui==='colore')return{err:'etui'};", "")], 'only': 'bois'},
+    'etui partout':      {'js': [("if(d.etui==='colore')return{err:'etui'};", "if(d.etui)return{err:'etui'};")], 'only': 'mesure'},
     'ratio faux':        {'js': [('return{lr:Math.round(Math.max(l,r)/(l+r)*1000)', 'return{lr:Math.round(Math.max(l,r)/(l+r)*1040)')], 'only': 'mesure'},
     'bords grossiers':   {'js': [('  C=cgOrder(cgRefine(o,C,bg,S,thr)||C);', '  C=cgOrder(C);')], 'only': 'mesure'},
     'verso ignoré':      {'js': [('const sf=fv==null?\'na\':gcFaceState(fv,gr.f),sb=gcFaceState(bv,gr.b);', "const sf=fv==null?'na':gcFaceState(fv,gr.f),sb='ok';")], 'only': 'faces'},
