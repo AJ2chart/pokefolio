@@ -121,9 +121,11 @@ def main(title, body, sabotages):
     t0 = time.time()
     with sync_playwright() as pw:
         if SELFTEST:
-            missed = 0
+            missed = ran = 0
             for name, sab in sabotages.items():
-                if ONLY and name != ONLY: continue
+                # --only: one sabotage by its name, or every sabotage of one section
+                if ONLY and name != ONLY and sab.get('only') != ONLY: continue
+                ran += 1
                 s = Suite(pw, sab, quiet=True)
                 try: body(s, sab.get('only'))
                 except Exception as ex: s.fails.append('run: ' + str(ex).split('\n')[0])
@@ -131,6 +133,8 @@ def main(title, body, sabotages):
                 hit = [f for f in s.fails if not f.startswith('run: sabotage not found')]
                 print(('caught ' if hit else 'MISSED ') + f'{name:14} ' + (hit[0][:120] if hit else (s.fails[0][:120] if s.fails else '')), flush=True)
                 missed += not hit
+            if not ran:   # nothing tried is not a success (« --only prix » used to say « every sabotage was caught »)
+                print(f'\n{title} selftest: no sabotage matches --only {ONLY}'); sys.exit(1)
             print(f'\n{title} selftest: ' + ('every sabotage was caught' if not missed else f'{missed} sabotage(s) missed') + f' ({int(time.time() - t0)} s)')
             sys.exit(1 if missed else 0)
         s = Suite(pw)
