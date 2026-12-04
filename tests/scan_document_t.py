@@ -586,7 +586,11 @@ def direct(s):
     b_ok, dst, _ = photo('pk', 'sombre droite')
     # carte immobile : photo seule après ½ s de contour stable, en pleine résolution, avec les coins
     ctx, pg = open_add(s); cam_img(pg, b_ok); spy_run(pg, 'pk')
-    t0 = pg.evaluate('performance.now()'); tap_scan(pg)
+    # début de la 1re analyse qui voit la carte : la ½ s se compte de là (depuis l'appui, la mise en route de la caméra et les
+    # 3 analyses stables d'affilée suffisaient à la masquer)
+    pg.evaluate("""(()=>{window.__vu=0;const f=window.cgDetect;window.cgDetect=(...a)=>{const t=performance.now(),r=f(...a);
+      if(r&&r.corners&&!r.why&&!__vu)__vu=t;return r}})()""")
+    tap_scan(pg)
     s.check(pg.locator('.scl').count() == 1, 'direct : le bouton photo ouvre la caméra en direct')
     try: pg.wait_for_function('window.__shots.length', timeout=15000)
     except Exception: pass
@@ -594,7 +598,8 @@ def direct(s):
     s.check(len(sh) == 1 and sh[0] != 'file' and sh[0]['C'], f'direct : carte immobile → photo prise seule, coins fournis ({str(sh)[:120]})')
     if sh and sh[0] != 'file':
         s.check(sh[0]['w'] >= 700, f'direct : photo à la résolution de la caméra ({sh[0]["w"]} px)')
-        s.check(sh[0]['t'] - t0 >= 500, f'direct : pas avant ½ s de contour stable ({sh[0]["t"] - t0:.0f} ms)')
+        vu = pg.evaluate('window.__vu')
+        s.check(vu and sh[0]['t'] - vu >= 490, f'direct : pas avant ½ s de contour stable ({sh[0]["t"] - vu:.0f} ms après la carte vue)')
         if sh[0]['C']:
             k = sh[0]['w'] / 1500; err = max(((sh[0]['C'][i][0] - dst[i][0] * k) ** 2 + (sh[0]['C'][i][1] - dst[i][1] * k) ** 2) ** 0.5 for i in range(4))
             s.check(err < 25, f'direct : coins de la photo au bon endroit ({err:.1f} px)')
@@ -748,7 +753,7 @@ SABOTAGES = {
     'marge': {'js': [('c.Q.every(p=>cgInside(p,big))', 'c.Q.every(p=>cgInside(p,best.Q))')], 'only': 'coins'},
     'sous-plastique': {'js': [('&&Math.abs(b.n-pn)>12)', ')')], 'only': 'coins'},
     'coupee': {'js': [("return{why:cands.length||cgCut(G,E,L)?'cut':'none',G,ratio};", "return{why:cands.length?'cut':'none',G,ratio};")], 'only': 'direct'},
-    'affinage': {'js': [('  if(out.some((p,i)=>Math.hypot(p[0]-C[i][0],p[1]-C[i][1])>size*0.03))return null;', '  out.forEach(p=>{p[0]+=9});')], 'only': 'coins'},
+    'affinage': {'js': [('  if(out.some((p,i)=>Math.hypot(p[0]-C[i][0],p[1]-C[i][1])>size*0.03))return cgSleeve(o,C);', '  out.forEach(p=>{p[0]+=9});')], 'only': 'coins'},
     'chemin': {'js': [('import(PHASH_URL())', "import('./tools/phash.mjs')")], 'only': 'image'},
     'empreinte': {'js': [("const fp=img.cgCard?mod.cardFingerprints(g,w,hh,game):", "const fp=0?mod.cardFingerprints(g,w,hh,game):"),
                          ("  const g=mod.toGray(x.getImageData(0,0,w,hh).data,w,hh);", "  const g=mod.toGray(x.getImageData(0,0,w,hh).data,w,hh).map((v,i)=>i%w<w*0.2?0:v);")], 'only': 'image'},
@@ -759,7 +764,7 @@ SABOTAGES = {
     'reflet': {'js': [('const SCAN_SHARP=0.035,SCAN_GLARE=0.02;', 'const SCAN_SHARP=0.035,SCAN_GLARE=2;')], 'only': 'reflets'},
     'reflet-zone': {'js': [('const SCAN_ZGLARE=0.05;', 'const SCAN_ZGLARE=2;')], 'only': 'reflets'},
     'reflet-partout': {'js': [("why=gz&&!ui.manual?'scan_q_glare_'+gz:", "why=(gz||q.glare>SCAN_GLARE)&&!ui.manual?'scan_q_glare_'+(gz||'nom'):")], 'only': 'reflets'},
-    'reflet-direct': {'js': [("    if(gz){stableAt=now;scanReason(", "    if(gz||q&&q.glare>SCAN_GLARE){stableAt=now;scanReason(")], 'only': 'reflets'},
+    'reflet-direct': {'js': [("    if(gz){stableAt=now;still=0;scanReason(", "    if(gz||q&&q.glare>SCAN_GLARE){stableAt=now;still=0;scanReason(")], 'only': 'reflets'},
     'reflet-avert': {'js': [('ui.warn=!why&&(!!gz||q.glare>SCAN_GLARE);', 'ui.warn=false;')], 'only': 'reflets'},
     'reflet-manuel': {'js': [("why=gz&&!ui.manual?", "why=gz?")], 'only': 'reflets'},
     'reflet-numero': {'js': [("if((Z.num||Z.foot||[]).some(z=>part(z)>SCAN_ZGLARE))return 'numero';", "")], 'only': 'reflets'},
@@ -767,7 +772,7 @@ SABOTAGES = {
     'journal-cadence': {'js': [("if(code&&code!==S.logged&&now-S.logAt>=2000)", "if(code&&code!==S.logged)")], 'only': 'journal'},
     'journal-chaque': {'js': [("if(code&&code!==S.logged&&now-S.logAt>=2000)", "if(code&&now-S.logAt>=0)")], 'only': 'journal'},
     'journal-resume': {'js': [("  const S=scanSess;if(!S)return;scanSess=null;", "  const S=scanSess;if(!S)return;scanSess=null;return;")], 'only': 'journal'},
-    'journal-auto': {'js': [("if(now-stableAt>=SCAN_STILL&&sharp){S.auto=true;", "if(now-stableAt>=SCAN_STILL&&sharp){")], 'only': 'journal'},
+    'journal-auto': {'js': [("&&still>=SCAN_STILL_N&&sharp){S.auto=true;", "&&still>=SCAN_STILL_N&&sharp){")], 'only': 'journal'},
     'journal-manuel': {'js': [("if(scanSess)scanSess.manual=true;", "")], 'only': 'journal'},
     'journal-plafond': {'js': [("l=l.filter(r=>!(r&&r.s==='scan')||++n<=12);", "")], 'only': 'journal'},
     'journal-chasse': {'js': [("const i=l.map(r=>r&&r.s).lastIndexOf('scan');l.splice(i<0?l.length-1:i,1)", "l.pop()")], 'only': 'journal'},
