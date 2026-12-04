@@ -42,6 +42,7 @@ Les notes détaillées restent dans le Projet claude.ai « Gleamvault » ; ce fi
 - 3 déc. 2026 — « Mon prix » calé sur le marché : l'écart avec Cardmarket n'est suivi que s'il reste entre ×0,2 et ×5 (sinon le prix tel que saisi), et une référence jugée suspecte par le détecteur n'est jamais gardée, car une référence aberrante (0,43 € pour 160 €) faisait afficher 29 674 € (validé par l'utilisateur).
 - 3 déc. 2026 — v-160 publiée avec l'accord de l'utilisateur : carte dans un étui sur fond coloré trouvée par le scan, gradation relayée par la détection du scan sur bois / motifs, et « sors-la de son étui » au lieu d'un centrage faux (formulation proposée par Claude) ; les améliorations restantes du scan sont traitées dans une autre fenêtre.
 - 3 déc. 2026 — Brief « Scan & gradation : RETEX 1 » (décidé par l'utilisateur) : journal du scan, fenêtre des coins agrandie, reflet bloquant seulement sur le nom ou le numéro, contour plus précis, et pour la gradation « mieux vaut aucune mesure qu'une mesure fausse » (étui → « Mesure incertaine, sors la carte de son étui », contour au bord de la photo → « Recule un peu »), car les premiers retours de la v-160 montraient des centrages faux sur des cartes en étui.
+- 4 déc. 2026 — v-161 publiée avec l'accord de l'utilisateur, après un Contrôle béton tout au vert (photo automatique : 3 analyses stables d'affilée en plus de la ½ s, pour les téléphones lents) ; sauvegarde `sauvegarde-2026-12-04`.
 
 ## Idées gardées de côté
 - (aucune pour l'instant)
