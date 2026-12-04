@@ -18,7 +18,7 @@ async function getOcr(lang){
   if(ocrWorker){try{await ocrWorker.terminate()}catch(_){}}
   ocrWorker=await Tesseract.createWorker(l);ocrLang=l;return ocrWorker;
 }
-function fileToImage(file){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)})}
+function fileToImage(file){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=e=>{try{URL.revokeObjectURL(i.src)}catch(_){}rej(e)};i.src=URL.createObjectURL(file)})}
 function cropCanvas(img,x0,x1,y0,y1,scale,filter='grayscale(1) contrast(1.7)'){
   const W=img.naturalWidth||img.width,H=img.naturalHeight||img.height,sw=(x1-x0)*W,sh=(y1-y0)*H,k=Math.min(scale,2400/sw);
   const c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);
@@ -266,7 +266,10 @@ async function scanStart(src,o){
   mo.observe(document.getElementById('modalRoot'),{childList:true});
   let px=null,C=null,seen=null;
   if(src&&src.pixels){px=src.pixels;C=src.corners||null;seen=src.seen||null}
-  else{let img;try{img=await fileToImage(src)}catch(e){ui.st.textContent=t('import_bad');return}
+  else{let img;try{img=await fileToImage(src)}catch(e){
+      // photo illisible (pas une image, ou HEIC que ce navigateur ne décode pas) : le dire clairement et proposer d'en reprendre une
+      const heic=/hei[cf]/i.test((src&&src.type||'')+' '+(src&&src.name||''));
+      m.querySelector('#scanPrev').hidden=true;ui.st.textContent=t(heic?'scan_import_heic':'scan_import_bad');scanHelp(ui.outEl,'',ui.inputId);return}
     px=cgPixels(img,2400);try{URL.revokeObjectURL(img.src)}catch(_){}}
   ui.st.innerHTML=`<span class="spin"></span> ${t('scan_finding')}`;await scanTick();
   if(!C){const f=cgDetect(px,{max:400});if(f.corners&&!f.why)C=f.corners}

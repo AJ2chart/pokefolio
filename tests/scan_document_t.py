@@ -16,6 +16,8 @@
 #           (boutons, pincement, molette), vue déplacée, photo grande
 # reflets : A3 (3 déc.) : carte holo, reflet sur l'illustration (photo prise + avertissement), sur le nom ou le numéro (bloquée),
 #           déclencheur jamais bloqué
+# importer : A4 (4 déc.) : photo de la galerie : bonne photo lue, orientation EXIF respectée, photo très grande réduite (coins
+#           justes), fichier non image et HEIC illisible → message clair + « Reprendre une photo », caméra refusée → import en avant
 # journal : A1 (3 déc.) : codes de raison, une ligne quand elle change (≤ 1 / 2 s), résumé à la sortie, 12 lignes de scan au plus
 # coins_main : pas de carte trouvée → 4 poignées (doigt + loupe, clavier, Recentrer, Valider) ; « Ajuster les coins » sur demande
 # direct  : fausse caméra (canvas.captureStream) : carte immobile → photo seule, carte qui bouge → pas de photo, option coupée →
@@ -96,7 +98,7 @@ def tap_scan(pg, game='pk'):   # comme le doigt sur le bouton photo (le label en
 
 def body(s, only):
     for name, f in [('coins', coins), ('etui', etui), ('image', image), ('flux', flux), ('qualite', qualite), ('coins_main', coins_main),
-                    ('apercu', apercu), ('pochette', pochette), ('cadre', cadre), ('reflets', reflets), ('journal', journal), ('direct', direct), ('fluide', fluide), ('reglages', reglages),
+                    ('apercu', apercu), ('pochette', pochette), ('cadre', cadre), ('reflets', reflets), ('importer', importer), ('journal', journal), ('direct', direct), ('fluide', fluide), ('reglages', reglages),
                     ('ecrans', ecrans)]:
         if only in (None, name): f(s)
 
@@ -504,6 +506,68 @@ def reflets(s):
 # ---------- A1 (retour du 3 déc.) : journal du scan ----------
 def scan_log(pg): return pg.evaluate("JSON.parse(localStorage.getItem('pf_errlog')||'[]').filter(r=>r&&r.s==='scan').map(r=>r.m)")
 
+# ---------- A4 (4 déc.) : scanner une photo déjà prise (galerie) ----------
+def run_bytes(pg, b, name, mime, ocr='pk'):
+    """Comme run_file, mais avec un vrai nom et un vrai type de fichier (la galerie du téléphone)."""
+    pg.evaluate("""([b,n,t,o])=>{document.querySelectorAll('.ov').forEach(x=>x.remove());window.__zones=[];window.__ocr=o;window.__turn=0;window.__done=0;window.__q='';
+      if(!window.__tw){const g=scanGo;window.scanGo=(...a)=>{if(a[4]===1)__turn++;return g(...a)};window.__tw=1}
+      if(!window.__pw){const g=cgPixels;window.cgPixels=(...a)=>{const r=g(...a);window.__px=[r.w,r.h];return r};window.__pw=1}
+      window.__px=null;const f=new File([Uint8Array.from(atob(b),c=>c.charCodeAt(0))],n,{type:t});
+      (window.__real&&__real.scanCard||scanCard)(f,{cards:[{id:'zz1-005',n:'Carte 5',l:'005',s:'zz1'}],sets:{zz1:{n:'Test',off:165}}},'fr',q=>{window.__q=q}).finally(()=>__done=1)}""", [b64(b), name, mime, ocr])
+    pg.wait_for_function("window.__done||document.querySelector('[data-anyway],.cg-ed,[data-rescan]')", timeout=90000)
+    pg.wait_for_timeout(300)
+
+def importer(s):
+    ctx, pg = open_add(s)
+    T = lambda k: pg.evaluate('k=>t(k)', k)
+    b, dst, _ = photo('pk', 'sombre droite')
+    # bonne photo : même parcours que la caméra (contour, redressement, zones lues), carte trouvée, fenêtre fermée
+    run_bytes(pg, b, 'IMG_2041.jpg', 'image/jpeg')
+    s.check(pg.evaluate('window.__q') != '' and not pg.locator('#scanStatus').count() and pg.evaluate('window.__turn') == 0,
+            f'importer : photo de la galerie → carte lue du premier coup ({pg.evaluate("window.__q")!r})')
+    # orientation EXIF : la photo est enregistrée couchée avec l'étiquette « tourner de 90° » (comme un téléphone tenu de côté)
+    im = Image.open(io.BytesIO(b)); W, H = im.size
+    ex = Image.Exif(); ex[0x0112] = 6; buf = io.BytesIO(); im.rotate(90, expand=True).save(buf, 'JPEG', quality=92, exif=ex)
+    run_bytes(pg, buf.getvalue(), 'IMG_2042.jpg', 'image/jpeg')
+    px = pg.evaluate('window.__px')
+    s.check(px and px[1] > px[0], f'importer : orientation EXIF respectée (photo debout : {px}, fichier couché {H}×{W})')
+    s.check(pg.evaluate('window.__q') != '' and pg.evaluate('window.__turn') == 0, f'importer : photo tournée par EXIF → carte lue du premier coup (essais retournés : {pg.evaluate("window.__turn")})')
+    # photo très grande (48 Mpx) : réduite avant l'analyse, coins toujours justes, lue
+    big = io.BytesIO(); im.resize((W * 4, H * 4), Image.BICUBIC).save(big, 'JPEG', quality=85); big = big.getvalue()
+    run_bytes(pg, big, 'IMG_2043.jpg', 'image/jpeg')
+    px = pg.evaluate('window.__px')
+    s.check(px and max(px) <= 2400, f'importer : photo de {W*4}×{H*4} réduite avant l\'analyse ({px})')
+    s.check(pg.evaluate('window.__q') != '', 'importer : photo très grande → carte lue')
+    r = pg.evaluate(DETECT, [b64(big), [[x * 4, y * 4] for x, y in dst], False])
+    s.check('err' in r and r['err'] <= 0.01 * r['h'] * 63 / 88 * 1.6, f'importer : photo très grande → coins à moins de 1 % de la largeur de la carte ({r})')
+    # fichier qui n'est pas une image : message clair, « Reprendre une photo », rien d'autre
+    run_bytes(pg, b'Ceci n\'est pas une photo', 'notes.txt', 'text/plain')
+    txt = pg.evaluate("document.getElementById('scanStatus')?.textContent||''")
+    s.check(txt == T('scan_import_bad'), f'importer : fichier non image → message clair ({txt!r})')
+    s.check(pg.locator('[data-rescan]').count() == 1, 'importer : fichier non image → « Reprendre une photo »')
+    # HEIC que le navigateur ne sait pas lire : message qui le dit, avec la solution
+    run_bytes(pg, b'\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic' + bytes(200), 'IMG_2044.HEIC', 'image/heic')
+    txt = pg.evaluate("document.getElementById('scanStatus')?.textContent||''")
+    s.check(txt == T('scan_import_heic'), f'importer : HEIC illisible → message HEIC ({txt!r})')
+    s.check(pg.locator('[data-rescan]').count() == 1, 'importer : HEIC illisible → « Reprendre une photo »')
+    s.errors(pg, 'importer', journal=False); ctx.close()
+    # caméra refusée ou absente (PC) : « Importer une photo » est le bouton principal, visible, dans l'aperçu caméra
+    for mode in ['deny', 'none']:
+        ctx, pg = open_add(s); spy_run(pg, 'pk')
+        if mode == 'deny': pg.evaluate("__cam.mode='deny'")
+        else: pg.evaluate("Object.defineProperty(navigator,'mediaDevices',{configurable:true,get:()=>undefined})")
+        tap_scan(pg); pg.wait_for_timeout(500)
+        b_imp = pg.evaluate("""(()=>{const e=document.querySelector('.scl [data-sclimp]');if(!e)return null;const r=e.getBoundingClientRect();
+          return{primary:e.classList.contains('primary'),vis:r.width>=44&&r.height>=36&&r.bottom<=innerHeight&&getComputedStyle(e).visibility!=='hidden'}})()""")
+        s.check(b_imp and b_imp['primary'] and b_imp['vis'], f'importer : caméra {"refusée" if mode=="deny" else "absente"} → « Importer une photo » en avant et visible ({b_imp})')
+        s.errors(pg, f'importer camera {mode}'); ctx.close()
+    # caméra qui marche : le bouton est là aussi, à côté du déclencheur (pas dans un menu)
+    ctx, pg = open_add(s); cam_img(pg, b); spy_run(pg, 'pk'); pg.evaluate("__cam.mode='move'")
+    tap_scan(pg); pg.wait_for_timeout(800)
+    v = pg.evaluate("""(()=>{const e=document.querySelector('.scl [data-sclimp]');if(!e)return 0;const r=e.getBoundingClientRect();return r.width>=44&&r.height>=36&&r.bottom<=innerHeight})()""")
+    s.check(v, 'importer : caméra en marche → « Importer une photo » visible sans menu')
+    pg.evaluate('closeModal()'); s.errors(pg, 'importer camera'); ctx.close()
+
 def journal(s):
     b_ok, _, _ = photo('pk', 'sombre droite')
     cases = [('pas_de_contour', None, ''), ('carte_coupee', photo('pk', 'sombre droite', shift=(0.33, 0))[0], ''),
@@ -740,6 +804,11 @@ def ecrans(s):
             s.check(cw, f'{where} coins à la main : la photo tient dans la fenêtre')
             b, _ = holo_photo('pk', 'nom'); run_file(pg, b, 'noise')
             fits(pg, where + ' photo signalée', s, '.scan-btns button, .mclose')
+            # A4 : photo HEIC illisible (le plus long des messages d'import) et caméra refusée (import en avant)
+            run_bytes(pg, b'\x00\x00\x00\x18ftypheic' + bytes(64), 'IMG_1.HEIC', 'image/heic', 'noise')
+            fits(pg, where + ' photo illisible', s, '#scanStatus, .scan-btns button, .mclose')
+            pg.evaluate("closeModal();__cam.mode='deny'"); pg.wait_for_timeout(150); tap_scan(pg); pg.wait_for_timeout(500)
+            fits(pg, where + ' caméra refusée', s, '.scl-hint, .scl button:not([hidden]), .mclose')
             s.errors(pg, where, journal=False); ctx.close()
 
 SABOTAGES = {
@@ -768,6 +837,14 @@ SABOTAGES = {
     'reflet-avert': {'js': [('ui.warn=!why&&(!!gz||q.glare>SCAN_GLARE);', 'ui.warn=false;')], 'only': 'reflets'},
     'reflet-manuel': {'js': [("why=gz&&!ui.manual?", "why=gz?")], 'only': 'reflets'},
     'reflet-numero': {'js': [("if((Z.num||Z.foot||[]).some(z=>part(z)>SCAN_ZGLARE))return 'numero';", "")], 'only': 'reflets'},
+    # Chrome applique toujours l'orientation EXIF (aucune option ne l'en empêche) : le sabotage simule un navigateur qui l'ignore (photo recouchée)
+    'import-exif': {'js': [("i.onload=()=>res(i);i.onerror=e=>", "i.onload=()=>{const c=document.createElement('canvas');c.width=i.naturalHeight;c.height=i.naturalWidth;"
+                                "const x=c.getContext('2d');x.translate(0,c.height);x.rotate(-Math.PI/2);x.drawImage(i,0,0);res(c)};i.onerror=e=>")], 'only': 'importer'},
+    'import-reduit': {'js': [("px=cgPixels(img,2400);", "px=cgPixels(img,9000);")], 'only': 'importer'},
+    'import-message': {'js': [("t(heic?'scan_import_heic':'scan_import_bad')", "t('import_bad')")], 'only': 'importer'},
+    'import-heic': {'js': [("const heic=/hei[cf]/i.test(", "const heic=0&&/hei[cf]/i.test(")], 'only': 'importer'},
+    'import-reprendre': {'js': [("scanHelp(ui.outEl,'',ui.inputId);return}", "return}")], 'only': 'importer'},
+    'import-nocam': {'js': [("m.querySelector('[data-sclimp]').classList.add('primary')}", "}")], 'only': 'importer'},
     'journal-raison': {'js': [("S.logged=code;S.logAt=now;logErr('scan : '+code,'scan')", "S.logged=code;S.logAt=now")], 'only': 'journal'},
     'journal-cadence': {'js': [("if(code&&code!==S.logged&&now-S.logAt>=2000)", "if(code&&code!==S.logged)")], 'only': 'journal'},
     'journal-chaque': {'js': [("if(code&&code!==S.logged&&now-S.logAt>=2000)", "if(code&&now-S.logAt>=0)")], 'only': 'journal'},
