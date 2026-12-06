@@ -1,5 +1,5 @@
 # « Vérifier pour la gradation » (js/gradation.js, 1er déc. 2026) : centrage recto ET verso, bords et coins, pastille et filtre.
-#   python3 tests/gradation_t.py [--selftest] [--slow] [--only mesure|bois|etuis|faces|bareme|blanchiment|photo|sansbordure|parcours|donnees|ecrans]
+#   python3 tests/gradation_t.py [--selftest] [--slow] [--only mesure|bois|etuis|faces|bareme|blanchiment|photo|sansbordure|galerie|parcours|donnees|ecrans]
 # Les photos sont fabriquées ici (Pillow + numpy) : carte au centrage connu (bordure, illustration, coins arrondis), posée sur un fond,
 # tournée, en vraie perspective, avec du grain et un léger flou. Rien n'est mis en dur : seuils et textes sont lus dans le code.
 # mesure      : recto et verso des 3 jeux (Pokémon jaune / verso bleu, Magic bordure noire / verso brun, One Piece) à 50/50, 55/45,
@@ -13,6 +13,8 @@
 #               étui au rebord clair sur fond sombre → reconnu ; verso bleu, bordure blanche étroite sur fond sombre, sans étui → mesurés (C2)
 # photo       : photo floue / reflet / carte coupée / carte trop petite → bonne raison et « Reprendre une photo ».
 # sansbordure : recto sans bordure → message, aucun chiffre au recto, verso mesuré quand même ; placement à la main possible.
+# galerie     : 6 déc. : « Importer une photo » (galerie) à côté de l'appareil photo, au recto et au verso, même analyse ;
+#               fichier non image et HEIC illisible → message clair.
 # parcours    : fiche → bouton → recto → lignes (doigt, clavier, Réinitialiser) → verso → résultat → liste → enregistrement ;
 #               verso passé → question puis « À vérifier » ; pastilles, filtre, carte gradée sans bouton, photos oubliées à la fermeture.
 # donnees     : champ gc nettoyé (sauvegarde piégée), gardé par une sauvegarde puis restauration, et par la fusion de la synchro.
@@ -230,7 +232,7 @@ def body(s, only):
         r = measure(pg, photo(card_img(borderless=True, seed=9)[0], rot=4))
         s.check(r.get('nb') is True, f'sansbordure: recto sans bordure reconnu ({r})')
     ctx.close()
-    if part('sansbordure') or part('parcours'): parcours(s, only)
+    if part('sansbordure') or part('parcours') or part('galerie'): parcours(s, only)
     if part('donnees'): donnees(s)
     if part('ecrans'): ecrans(s)
 
@@ -264,6 +266,33 @@ def parcours(s, only):
         open_check(s, pg, 'u4'); send(pg, photo(card_img(borderless=True, seed=9)[0], rot=4)); pg.click('[data-gcmanual]'); pg.wait_for_selector('#gcCv')
         s.check(pg.inner_text('#gcLive').strip() not in ('', '—'), 'sansbordure: placement du recto à la main possible (mesure affichée)')
         pg.evaluate('closeModal()')
+    if only in (None, 'galerie'):
+        # 6 déc. : photo déjà prise (galerie), à côté de l'appareil photo, au recto et au verso ; même analyse ; fichier illisible → message clair
+        def gal(png, name='photo.png', mime='image/png'):
+            pg.set_input_files('#gcGal', {'name': name, 'mimeType': mime, 'buffer': png})
+            pg.wait_for_function("!!document.querySelector('#gcCv,.gc-err,.gc-nb,.gc-grades')", timeout=60000 if SLOW else 30000); pg.wait_for_timeout(150)
+        def gal_btn(where):
+            b = pg.evaluate("""(()=>{const e=document.querySelector('[data-gcgal]'),g=document.getElementById('gcGal'),c=document.getElementById('gcFile');if(!e||!g||!c)return null;
+              const r=e.getBoundingClientRect();return{vis:r.width>=44&&r.height>=36&&r.top>=0&&r.bottom<=innerHeight,galerie:!g.hasAttribute('capture'),camera:c.hasAttribute('capture')}})()""")
+            s.check(b and b['vis'] and b['galerie'] and b['camera'], f'galerie: {where} → « Importer une photo » visible, galerie (sans appareil photo imposé) à côté de l\'appareil photo ({b})')
+        open_check(s, pg, 'u1'); pg.locator('[data-gcgal]').scroll_into_view_if_needed(); gal_btn('recto')
+        s.check(pg.inner_text('[data-gcgal]').strip().endswith(T('scan_live_import')), 'galerie: le bouton dit « Importer une photo »')
+        gal(FRONT())
+        s.check(pg.locator('#gcCv').count() == 1 and pg.locator('[data-gcline]').count() == 8, 'galerie: recto importé → redressé, 8 lignes à ajuster')
+        pg.click('[data-gcnext]'); pg.wait_for_selector('[data-gcgal]'); pg.locator('[data-gcgal]').scroll_into_view_if_needed(); gal_btn('verso')
+        gal(BACK()); pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades')
+        s.check(re.search(r'\d+[,.]?\d*/\d', pg.inner_text('.gc-face >> nth=1')) is not None, 'galerie: verso importé → mesuré')
+        pg.evaluate('closeModal()')
+        open_check(s, pg, 'u1')
+        gal(b'pas une image', 'notes.txt', 'text/plain')
+        txt = pg.inner_text('.gc-err') if pg.locator('.gc-err').count() else ''
+        s.check(T('gc_err_read') in txt, f'galerie: fichier non image → message clair ({txt!r})')
+        s.check(pg.locator('[data-gcphoto]').count() == 1 and pg.locator('[data-gcgal]').count() == 1, 'galerie: après l\'erreur, reprendre ou importer une autre photo')
+        gal(b'\x00\x00\x00\x18ftypheic' + bytes(64), 'IMG_1.HEIC', 'image/heic')
+        txt = pg.inner_text('.gc-err') if pg.locator('.gc-err').count() else ''
+        s.check(T('gc_err_heic') in txt, f'galerie: HEIC illisible → message HEIC ({txt!r})')
+        pg.evaluate('closeModal()')
+        s.errors(pg, 'galerie')
     if only in (None, 'parcours'):
         # carte gradée : pas de bouton
         pg.evaluate("closeModal();openEntry('u3')"); pg.wait_for_selector('[data-edit="u3"]'); pg.click('[data-edit="u3"]'); pg.wait_for_timeout(300)
@@ -358,7 +387,7 @@ def donnees(s):
 # textes conditionnels de la vérification : chacun doit apparaître au moins une fois dans les écrans ci-dessous
 COND = ['gc_nb_f', 'gc_nb_b', 'gc_need_b', 'gc_by_f', 'gc_by_b', 'gc_by_fb', 'gc_lim', 'gc_below', 'gc_fna', 'gc_bgs_sub', 'gc_white_ok', 'gc_white_ko',
         'gc_white_na', 'gc_yes', 'gc_miss', 'gc_na', 'gc_unk', 'gc_remind_b', 'gc_noback_q', 'gc_err_blur', 'gc_err_glare', 'gc_err_cut', 'gc_err_small',
-        'gc_err_read', 'gc_err_etui', 'gc_err_recule', 'gc_checked_on', 'gc_badge_cand', 'gc_badge_check', 'gc_not_measured', 'gc_nb_short', 'gc_intro', 'gc_redo']
+        'gc_err_read', 'gc_err_heic', 'gc_err_etui', 'gc_err_recule', 'gc_checked_on', 'gc_badge_cand', 'gc_badge_check', 'gc_not_measured', 'gc_nb_short', 'gc_intro', 'gc_redo']
 OVER = """()=>{const m=document.querySelector('.modal')||document.body,R=m.getBoundingClientRect(),bad=[];
   const ov=document.getElementById('ov');if(ov&&ov.scrollWidth>ov.clientWidth+1)bad.push('fenêtre qui défile de côté');
   if(m.scrollWidth>m.clientWidth+1)bad.push('fenêtre plus large que l’écran');
@@ -402,6 +431,8 @@ def ecrans(s):
                              ('trop près du bord', photo(card_img()[0], size=0.975))):
                 send(pg, png); look(f'photo {lab}')
             pg.set_input_files('#gcFile', {'name': 'x.png', 'mimeType': 'image/png', 'buffer': b'pas une image'}); pg.wait_for_selector('.gc-err'); look('photo illisible')
+            pg.set_input_files('#gcGal', {'name': 'IMG_1.HEIC', 'mimeType': 'image/heic', 'buffer': b'\x00\x00\x00\x18ftypheic' + bytes(64)})
+            pg.wait_for_function("document.querySelector('.gc-err')?.textContent.includes('HEIC')"); look('photo HEIC (galerie)')
             send(pg, photo(card_img(borderless=True, seed=9)[0])); look('recto sans bordure')
             pg.click('[data-gcnbskip]'); pg.click('[data-gcskip]'); pg.wait_for_selector('.gc-grades'); look('résultat sans recto ni verso')
             pg.click('[data-gcsave]'); look('verso redemandé')
@@ -428,6 +459,10 @@ def ecrans(s):
     s.check(not miss, f'ecrans: chaque texte conditionnel affiché au moins une fois (manquent : {miss})')
 
 SABOTAGES = {
+    'galerie absente':   {'js': [("}<button type=\"button\" class=\"btn\" data-gcgal>", "}<button type=\"button\" class=\"btn\" style=\"display:none\" data-gcgal>")], 'only': 'galerie'},
+    'galerie camera':    {'js': [('<input type="file" accept="image/*" id="gcGal" hidden>', '<input type="file" accept="image/*" capture="environment" id="gcGal" hidden>')], 'only': 'galerie'},
+    'galerie muette':    {'js': [("gal.onchange=()=>{const f=gal.files?.[0];if(f)gcPhoto(GC.step,f)}", "gal.onchange=()=>{}")], 'only': 'galerie'},
+    'galerie heic':      {'js': [("r={err:/hei[cf]/i.test(", "r={err:0&&/hei[cf]/i.test(")], 'only': 'galerie'},
     'bois introuvable':  {'js': [("    if(f.err==='cut')f={corners:cgRefineEdges(o,d.corners)||d.corners}}else d=null}", "    }else d=null}")], 'only': 'bois'},
     'rebord':            {'js': [('function cgRim(o,C){', 'function cgRim(o,C){return false;')], 'only': 'etuis'},
     'rebord-plastique':  {'js': [('if(inn-out>60||inn-out<-10)continue;', '')], 'only': 'etuis'},

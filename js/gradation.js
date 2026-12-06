@@ -234,8 +234,9 @@ function gcPhotoStep(f){
   return `${err?`<div class="gc-err" role="alert"><b>⚠ ${t('gc_err_'+err)}</b></div>`:''}
     <p class="small">${t(f==='f'?'gc_tips_f':'gc_tips_b')}</p>${scanTipsHtml()}
     <p class="small muted gc-priv">🔒 ${t('gc_private')}</p>
-    ${GC.busy?`<p class="gc-busy" role="status"><span class="spin"></span> ${t('gc_busy')}</p>`:`<input type="file" accept="image/*" capture="environment" id="gcFile" hidden>
-    <div class="gc-btns"><button type="button" class="btn primary" data-gcphoto>📷 ${t(err?'gc_retake':f==='f'?'gc_photo_f':'gc_photo_b')}</button>${
+    ${GC.busy?`<p class="gc-busy" role="status"><span class="spin"></span> ${t('gc_busy')}</p>`:`<input type="file" accept="image/*" capture="environment" id="gcFile" hidden><input type="file" accept="image/*" id="gcGal" hidden>
+    <div class="gc-btns"><button type="button" class="btn primary" data-gcphoto>📷 ${t(err?'gc_retake':f==='f'?'gc_photo_f':'gc_photo_b')}</button>${''
+      /* photo déjà prise (galerie) : même analyse que l'appareil photo */}<button type="button" class="btn" data-gcgal>🖼️ ${t('scan_live_import')}</button>${
       f==='b'?`<button type="button" class="linkbtn" data-gcskip>${t('gc_skip_b')}</button>`:''}</div>`}`;
 }
 function gcAdjustStep(f){
@@ -294,6 +295,8 @@ function gcBind(box){
   const q=s=>box.querySelector(s);
   const inp=q('#gcFile'),ph=q('[data-gcphoto]');
   if(ph&&inp){ph.onclick=()=>inp.click();inp.onchange=()=>{const f=inp.files?.[0];if(f)gcPhoto(GC.step,f)}}
+  const gal=q('#gcGal'),gb=q('[data-gcgal]');
+  if(gb&&gal){gb.onclick=()=>gal.click();gal.onchange=()=>{const f=gal.files?.[0];if(f)gcPhoto(GC.step,f)}}
   const sk=q('[data-gcskip]');if(sk)sk.onclick=()=>{GC.err=null;GC.step='r';gcDraw()};
   const ns=q('[data-gcnbskip]');if(ns)ns.onclick=()=>{GC.step='b';gcDraw()};
   const mn=q('[data-gcmanual]');if(mn)mn.onclick=()=>{GC.f.manual=true;GC.f.show=true;gcDraw()};
@@ -310,7 +313,7 @@ async function gcPhoto(step,file){
   let r;
   try{const url=URL.createObjectURL(file);
     try{const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url});r=gcAnalyze(cgPixels(img))}finally{URL.revokeObjectURL(url)}}
-  catch(_){r={err:'read'}}
+  catch(_){r={err:/hei[cf]/i.test((file.type||'')+' '+(file.name||''))?'heic':'read'}}   // HEIC que ce navigateur ne lit pas : le dire
   if(!GC)return;
   GC.busy=false;
   if(r.err){GC.err=r.err;gcDraw();return}
