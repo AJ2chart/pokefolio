@@ -1,5 +1,5 @@
 # « Vérifier pour la gradation » (js/gradation.js, 1er déc. 2026) : centrage recto ET verso, bords et coins, pastille et filtre.
-#   python3 tests/gradation_t.py [--selftest] [--slow] [--only mesure|biais|vide|bois|etuis|faces|bareme|blanchiment|photo|sansbordure|galerie|camera|parcours|donnees|ecrans]
+#   python3 tests/gradation_t.py [--selftest] [--slow] [--only mesure|biais|vide|grand|bois|etuis|faces|bareme|blanchiment|photo|sansbordure|galerie|camera|parcours|donnees|ecrans]
 # Les photos sont fabriquées ici (Pillow + numpy) : carte au centrage connu (bordure, illustration, coins arrondis), posée sur un fond,
 # tournée, en vraie perspective, avec du grain et un léger flou. Rien n'est mis en dur : seuils et textes sont lus dans le code.
 # mesure      : recto et verso des 3 jeux (Pokémon jaune / verso bleu, Magic bordure noire / verso brun, One Piece) à 50/50, 55/45,
@@ -7,6 +7,7 @@
 # biais       : 6 déc. : redressement par les 4 coins : recto et verso des 3 jeux en perspective faible, moyenne et forte, mesurés à
 #               ± 1 point ; perspective forte → alerte « de biais » (pas les autres) ; homographie sabotée (selftest) → l'écart apparaît.
 # vide        : photo sans carte (fond uni) → « Carte non trouvée sur la photo : place ses 4 coins. », rectangle par défaut, pas de plantage.
+# grand       : retour du 6 déc. : sur un téléphone, outil des coins grand (≥ 60 % de la hauteur) et bouton de coin = zoom sur ce coin.
 # faces       : recto 50/50 + verso 80/20 → pas de PSA 10, « limité par le verso » ; l'inverse → « limité par le recto ».
 # bareme      : les seuils du code correspondent aux textes officiels relevés (PSA, CGC, BGS), statuts « candidate » / « à vérifier ».
 # blanchiment : blanchiment artificiel sur un coin du verso (3 couleurs) → bon coin signalé ; verso propre → RAS.
@@ -162,6 +163,24 @@ def body(s, only):
         for bg in ((38, 40, 46), (12, 12, 14), (225, 225, 220)):
             r = skew_measure(pg, empty_photo(bg=bg))
             s.check(r.get('err') == 'nocard' and r.get('C') == r.get('def'), f'vide: fond uni {bg} sans carte → « carte non trouvée », rectangle par défaut ({r.get("err")})')
+    if part('grand'):
+        # retour du 6 déc. (capture d'écran de téléphone, image toute petite) : sur un téléphone, la fenêtre prend tout l'écran ; l'outil
+        # des coins de la gradation doit quand même occuper ≈ 72 % de la hauteur, et un bouton de coin zoome sur ce coin (rond au centre)
+        c2, p2 = s.page(412, 915, coll=[entry(1)])
+        open_check(s, p2, 'u1')
+        im, tl, tt = card_img(55, 50, seed=31)
+        p2.set_input_files('#gcFile', upload(photo(im, W=900, H=2000, size=0.4, seed=31)))
+        p2.wait_for_selector('#gcCorners .cg-cv', timeout=60000 if SLOW else 30000)
+        h = p2.evaluate("document.querySelector('#gcCorners .cg-cv').getBoundingClientRect().height")
+        s.check(h >= 0.6 * 915, f'grand: photo étroite sur un téléphone 412×915 → outil des coins haut de {h:.0f} px (au moins {0.6 * 915:.0f})')
+        RING = """()=>{const cv=document.querySelector('#gcCorners .cg-cv'),x=cv.getContext('2d'),d=cv.width/parseFloat(cv.style.width),
+          cx=cv.width/2,cy=cv.height/2,R=12*d;let n=0;for(let a=0;a<64;a++){const px=Math.round(cx+R*Math.cos(a*Math.PI/32)),py=Math.round(cy+R*Math.sin(a*Math.PI/32)),
+          [r,g,b]=x.getImageData(px,py,1,1).data;if(r<130&&g>170&&b>140)n++}return n}"""
+        before = p2.evaluate(RING)
+        p2.click('[data-cgc="2"]'); p2.wait_for_timeout(100)
+        after = p2.evaluate(RING)
+        s.check(after >= 48 and after - before >= 30, f'grand: bouton « Bas droit » → zoom sur ce coin, son rond au centre de l\'image (avant {before}, après {after} points du rond)')
+        c2.close()
     if part('bois'):
         for k, (lr, tb) in enumerate([(50, 50), (55, 50)]):
             im, tl, tt = card_img(lr, tb, border=(196, 198, 204), seed=70 + 2 * k)   # bordure argent (cartes Pokémon récentes)
@@ -724,6 +743,8 @@ SABOTAGES = {
     'homographie coupée': {'js': [("return(u,v)=>{const z=h[6]*u+h[7]*v+1;", "return(u,v)=>{const a=u/W,b=v/H,q=i=>C[0][i]*(1-a)*(1-b)+C[1][i]*a*(1-b)+C[2][i]*a*b+C[3][i]*(1-a)*b;return[q(0),q(1)];const z=1;")], 'only': 'biais'},
     'biais muet':        {'js': [("bad:ang>GC_ANG||side>GC_SIDE}", "bad:false}")], 'only': 'biais'},
     'biais partout':     {'js': [("const GC_ANG=12,GC_SIDE=1.15;", "const GC_ANG=12,GC_SIDE=1.05;")], 'only': 'biais'},
+    'petite image':      {'js': [("cgCornerEditor(co,P.o,P.C,C=>gcCornersOk(f,C),{big:true});", "cgCornerEditor(co,P.o,P.C,C=>gcCornersOk(f,C));")], 'only': 'grand'},
+    'coin sans zoom':    {'js': [("if(op.big){z=Math.max(z,4);", "if(0){z=Math.max(z,4);")], 'only': 'grand'},
     'pas de défaut':     {'js': [("if(f.err==='cut'&&f.area==null)return{C:cgDefault(o.w,o.h),nocard:true};", "")], 'only': 'vide'},
     'proposition muette': {'js': [("if(!(st.fromScan&&gcAskAfterScan(added.uid,msg)))toast(msg);", "toast(msg);")], 'only': 'parcours'},
     'proposition insistante': {'js': [("(+LS.get('pf_gc_later',0)||0)>=GC_LATER)return false;", "false)return false;")], 'only': 'parcours'},
