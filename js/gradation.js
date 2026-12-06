@@ -231,6 +231,8 @@ function gcDraw(){
 }
 function gcPhotoStep(f){
   const err=GC.err;
+  // caméra guidée du scan, dans cette fenêtre : contour en direct, conseils, photo automatique quand la carte est stable et nette
+  if(GC.cam)return `<div id="gcCam" class="gc-cam"></div>`;
   return `${err?`<div class="gc-err" role="alert"><b>⚠ ${t('gc_err_'+err)}</b></div>`:''}
     <p class="small">${t(f==='f'?'gc_tips_f':'gc_tips_b')}</p>${scanTipsHtml()}
     <p class="small muted gc-priv">🔒 ${t('gc_private')}</p>
@@ -294,7 +296,12 @@ function gcResult(){
 function gcBind(box){
   const q=s=>box.querySelector(s);
   const inp=q('#gcFile'),ph=q('[data-gcphoto]');
-  if(ph&&inp){ph.onclick=()=>inp.click();inp.onchange=()=>{const f=inp.files?.[0];if(f)gcPhoto(GC.step,f)}}
+  // sans caméra utilisable par la page (vieux navigateur) : l'appareil photo du téléphone, comme avant
+  if(ph&&inp){ph.onclick=()=>{if(!navigator.mediaDevices?.getUserMedia)return inp.click();GC.cam=true;GC.err=null;gcDraw()};
+    inp.onchange=()=>{const f=inp.files?.[0];if(f)gcPhoto(GC.step,f)}}
+  const cam=q('#gcCam');
+  if(cam&&!cam.firstChild){const step=GC.step;scanLive(null,src=>{if(!GC)return;GC.cam=false;gcPhoto(step,null,src.pixels)},{host:cam,game:'pk',mode:'gradation',max:2000,
+    anyGlare:true,title:step==='f'?'gc_photo_f':'gc_photo_b',onImport:()=>{GC.cam=false;gcDraw();document.getElementById('gcGal')?.click()},onCancel:()=>{GC.cam=false;gcDraw()}})}
   const gal=q('#gcGal'),gb=q('[data-gcgal]');
   if(gb&&gal){gb.onclick=()=>gal.click();gal.onchange=()=>{const f=gal.files?.[0];if(f)gcPhoto(GC.step,f)}}
   const sk=q('[data-gcskip]');if(sk)sk.onclick=()=>{GC.err=null;GC.step='r';gcDraw()};
@@ -307,13 +314,13 @@ function gcBind(box){
   const cv=q('#gcCv');if(cv)gcEditorBind(box,cv);
   box.querySelectorAll('[data-gcz]').forEach(c=>gcZoomDraw(c,c.dataset.gcz[0],c.dataset.gcz.slice(1)));
 }
-async function gcPhoto(step,file){
+async function gcPhoto(step,file,px){   // file : photo choisie ; px : photo de la caméra guidée (déjà en pixels)
   GC.busy=true;GC.err=null;gcDraw();
   await new Promise(r=>setTimeout(r,40));   // le message « Mesure en cours » s'affiche avant le calcul
   let r;
-  try{const url=URL.createObjectURL(file);
-    try{const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url});r=gcAnalyze(cgPixels(img))}finally{URL.revokeObjectURL(url)}}
-  catch(_){r={err:/hei[cf]/i.test((file.type||'')+' '+(file.name||''))?'heic':'read'}}   // HEIC que ce navigateur ne lit pas : le dire
+  try{if(px)r=gcAnalyze(px);else{const url=URL.createObjectURL(file);
+    try{const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url});r=gcAnalyze(cgPixels(img))}finally{URL.revokeObjectURL(url)}}}
+  catch(_){r={err:/hei[cf]/i.test((file&&file.type||'')+' '+(file&&file.name||''))?'heic':'read'}}   // HEIC que ce navigateur ne lit pas : le dire
   if(!GC)return;
   GC.busy=false;
   if(r.err){GC.err=r.err;gcDraw();return}

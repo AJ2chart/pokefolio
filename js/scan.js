@@ -163,24 +163,29 @@ function scanSessEnd(){
 }
 let scanCam=null;   // the open camera stream (one at a time), stopped on close and when the app goes to the background
 function scanCamStop(){if(scanCam){try{scanCam.getTracks().forEach(k=>k.stop())}catch(_){}scanCam=null}}
-async function scanLive(input,run){
-  const m=openModal(`<div class="scl"><h2 class="scl-h">📷 ${t('scan_live_title')}</h2>
+// opt (gradation) : host = élément où afficher la caméra (dans la fenêtre déjà ouverte, au lieu d'une nouvelle), game, mode (journal),
+// max (taille de la photo), anyGlare (tout reflet sur la carte bloque la photo automatique), title, onImport, onCancel
+async function scanLive(input,run,opt={}){
+  const html=`<div class="scl"><h2 class="scl-h">📷 ${t(opt.title||'scan_live_title')}</h2>
     <div class="scl-view" role="img" aria-label="${esc(t('scan_live_view'))}"><video class="scl-v" playsinline muted></video><canvas class="scl-o" aria-hidden="true"></canvas></div>
     <p class="scl-hint" aria-live="polite">${t('scan_live_starting')}</p>
     <div class="scl-btns"><button type="button" class="btn" data-sclimp>${t('scan_live_import')}</button>${''
-    }<button type="button" class="scl-shot" data-sclshot aria-label="${esc(t('scan_live_shot'))}" disabled></button></div></div>`,'sm scanlive');
+    }<button type="button" class="scl-shot" data-sclshot aria-label="${esc(t('scan_live_shot'))}" disabled></button></div>${
+    opt.host?`<button type="button" class="linkbtn scl-cancel" data-sclcancel>${t('cancel')}</button>`:''}</div>`;
+  const m=opt.host?(opt.host.innerHTML=html,opt.host):openModal(html,'sm scanlive');
   const video=m.querySelector('.scl-v'),ov=m.querySelector('.scl-o'),hint=m.querySelector('.scl-hint'),shot=m.querySelector('[data-sclshot]');
   const say=k=>{const s=t(k);if(hint.textContent!==s)hint.textContent=s};
   let alive=true,raf=0,next=0,last=null,stableAt=0,still=0,miss=0,t0=0,starting=false,seen=null,shotTaken=false;
-  const game=SCAN_GAME[input&&input.id]||'pk',S=scanSessStart('direct');
+  const game=opt.game||SCAN_GAME[input&&input.id]||'pk',S=scanSessStart(opt.mode||'direct');
   // fermée sans photo : le scan s'arrête là (résumé dans le journal) ; avec une photo, il continue dans scanStart
   const stop=()=>{alive=false;cancelAnimationFrame(raf);scanCamStop();document.removeEventListener('visibilitychange',vis);mo.disconnect();
-    if(!shotTaken&&scanSess===S)scanSessEnd()};
-  const mo=new MutationObserver(()=>{if(!m.isConnected)stop()});mo.observe(document.getElementById('modalRoot'),{childList:true});
+    if((!shotTaken||opt.host)&&scanSess===S)scanSessEnd()};
+  const mo=new MutationObserver(()=>{if(!m.isConnected)stop()});mo.observe(document.getElementById('modalRoot'),{childList:true,subtree:!!opt.host});
   // retour dans l'appli : la caméra n'est rouverte que si elle a vraiment été arrêtée (jamais deux à la fois)
   const vis=()=>{if(document.hidden){scanCamStop();cancelAnimationFrame(raf)}else if(alive&&m.isConnected&&!scanCam&&!starting)start()};
   document.addEventListener('visibilitychange',vis);
-  m.querySelector('[data-sclimp]').onclick=()=>{stop();closeModal();scanImport(input)};
+  m.querySelector('[data-sclimp]').onclick=()=>{stop();if(opt.onImport)return opt.onImport();closeModal();scanImport(input)};
+  const cancel=m.querySelector('[data-sclcancel]');if(cancel)cancel.onclick=()=>{stop();if(opt.onCancel)opt.onCancel()};
   const nocam=()=>{m.querySelector('.scl-view').hidden=true;shot.hidden=true;say('scan_live_nocam');m.querySelector('[data-sclimp]').classList.add('primary')};
   async function start(){
     if(!navigator.mediaDevices?.getUserMedia)return nocam();
@@ -204,14 +209,14 @@ async function scanLive(input,run){
     next=now+Math.max(100,2.5*dt);
     let ok=!!f.corners&&!f.why,q=null,gz='';
     if(f.corners)seen={C:f.corners,o};   // dernier contour vu, même gris : départ des coins à la main
-    if(ok){const w=cgWarp(o,f.corners,126,176);q=w&&cgQuality(w,2);gz=w?scanGlareZone(w,game):''}
+    if(ok){const w=cgWarp(o,f.corners,126,176);q=w&&cgQuality(w,2);gz=w?scanGlareZone(w,game):'';if(opt.anyGlare&&!gz&&q&&q.glare>SCAN_GLARE)gz='carte'}
     const tol=Math.min(o.w,o.h)*0.015,steady=ok&&last&&last.C&&f.corners.every((p,i)=>Math.hypot(p[0]-last.C[i][0],p[1]-last.C[i][1])<tol);
     if(!steady){stableAt=now;still=0}else still++;
     last={C:ok?f.corners:null,o};miss=ok?0:miss+1;
     draw(f,ok,vw/o.w);
     if(!ok){scanReason(S,f.why==='cut'?'carte_coupee':f.why==='small'?'trop_petite':f.ratio?'proportions':'pas_de_contour',now);
       say(f.why==='cut'?'scan_live_cut':now-t0>4000&&miss>8?'scan_live_bg':'scan_live_closer');return}
-    if(gz){stableAt=now;still=0;scanReason(S,'reflet_'+gz,now);say(gz==='nom'?'scan_live_glare_name':'scan_live_glare_num');return}
+    if(gz){stableAt=now;still=0;scanReason(S,'reflet_'+gz,now);say(gz==='nom'?'scan_live_glare_name':gz==='carte'?'gc_live_glare':'scan_live_glare_num');return}
     if(settings.autoScan===false){scanReason(S,'',now);say('scan_live_tap');return}
     const sharp=!!q&&q.sharp>=SCAN_SHARP;
     scanReason(S,!steady?'carte_bouge':!sharp?'flou':'',now);
@@ -232,7 +237,7 @@ async function scanLive(input,run){
   // manual : déclencheur (jamais bloqué par un reflet) ; seen : dernier contour vu, pour placer les coins à la main
   function take(frac,manual){
     if(!alive)return;
-    const o=cgPixels(video,2400),sn=seen&&seen.C.map(([x,y])=>[x/seen.o.w*o.w,y/seen.o.h*o.h]);shotTaken=true;stop();closeModal();
+    const o=cgPixels(video,opt.max||2400),sn=seen&&seen.C.map(([x,y])=>[x/seen.o.w*o.w,y/seen.o.h*o.h]);shotTaken=true;stop();if(!opt.host)closeModal();
     run({pixels:o,corners:frac&&frac.map(([a,b])=>[a*o.w,b*o.h]),seen:sn,manual:!!manual});
   }
   shot.onclick=()=>take(last&&last.C?last.C.map(([x,y])=>[x/last.o.w,y/last.o.h]):null,true);

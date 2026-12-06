@@ -45,6 +45,7 @@ Les notes détaillées restent dans le Projet claude.ai « Gleamvault » ; ce fi
 - 4 déc. 2026 — v-161 publiée avec l'accord de l'utilisateur, après un Contrôle béton tout au vert (photo automatique : 3 analyses stables d'affilée en plus de la ½ s, pour les téléphones lents) ; sauvegarde `sauvegarde-2026-12-04`.
 - 4 déc. 2026 — Point A4 ajouté au brief RETEX 1 (photo de la galerie) ; v-162 publiée avec l'accord de l'utilisateur après les vérifications au vert.
 - 6 déc. 2026 — « Importer une photo » ajouté aussi à « Vérifier pour la gradation » (demandé par l'utilisateur, qui l'y cherchait) ; v-163 publiée avec son accord après les vérifications au vert.
+- 6 déc. 2026 — Caméra guidée du scan branchée sur « Vérifier pour la gradation » (choisi par l'utilisateur : photos mieux cadrées et nettes, donc mesures plus souvent acceptées) ; tout reflet sur la carte y bloque la photo automatique.
 
 ## Idées gardées de côté
 - (aucune pour l'instant)

@@ -989,6 +989,8 @@ canvas{max-width:100%}
 .scl-shot:disabled{opacity:.4;cursor:default}
 .scl-shot[hidden]{display:none}
 .scl-shot:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.gc-cam .scl{padding:0}
+.scl-cancel{display:block;margin:10px auto 0;min-height:24px}
 .scan-res{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
 .scan-res[hidden]{display:none}
 .scan-pv{width:150px;height:auto;aspect-ratio:63/88;border-radius:10px;background:var(--card2)}

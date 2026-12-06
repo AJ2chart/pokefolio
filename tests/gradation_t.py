@@ -1,5 +1,5 @@
 # « Vérifier pour la gradation » (js/gradation.js, 1er déc. 2026) : centrage recto ET verso, bords et coins, pastille et filtre.
-#   python3 tests/gradation_t.py [--selftest] [--slow] [--only mesure|bois|etuis|faces|bareme|blanchiment|photo|sansbordure|galerie|parcours|donnees|ecrans]
+#   python3 tests/gradation_t.py [--selftest] [--slow] [--only mesure|bois|etuis|faces|bareme|blanchiment|photo|sansbordure|galerie|camera|parcours|donnees|ecrans]
 # Les photos sont fabriquées ici (Pillow + numpy) : carte au centrage connu (bordure, illustration, coins arrondis), posée sur un fond,
 # tournée, en vraie perspective, avec du grain et un léger flou. Rien n'est mis en dur : seuils et textes sont lus dans le code.
 # mesure      : recto et verso des 3 jeux (Pokémon jaune / verso bleu, Magic bordure noire / verso brun, One Piece) à 50/50, 55/45,
@@ -15,6 +15,9 @@
 # sansbordure : recto sans bordure → message, aucun chiffre au recto, verso mesuré quand même ; placement à la main possible.
 # galerie     : 6 déc. : « Importer une photo » (galerie) à côté de l'appareil photo, au recto et au verso, même analyse ;
 #               fichier non image et HEIC illisible → message clair.
+# camera      : 6 déc. : caméra guidée du scan dans la fenêtre (fausse caméra) : photo automatique recto et verso → mesurés,
+#               reflet n'importe où sur la carte → pas de photo + consigne, Annuler, Importer, fermeture et arrière-plan → caméra arrêtée,
+#               sans caméra utilisable → appareil photo du téléphone ; 320 / 412 / 1366 : rien ne déborde.
 # parcours    : fiche → bouton → recto → lignes (doigt, clavier, Réinitialiser) → verso → résultat → liste → enregistrement ;
 #               verso passé → question puis « À vérifier » ; pastilles, filtre, carte gradée sans bouton, photos oubliées à la fermeture.
 # donnees     : champ gc nettoyé (sauvegarde piégée), gardé par une sauvegarde puis restauration, et par la fusion de la synchro.
@@ -233,6 +236,7 @@ def body(s, only):
         s.check(r.get('nb') is True, f'sansbordure: recto sans bordure reconnu ({r})')
     ctx.close()
     if part('sansbordure') or part('parcours') or part('galerie'): parcours(s, only)
+    if part('camera'): camera(s)
     if part('donnees'): donnees(s)
     if part('ecrans'): ecrans(s)
 
@@ -247,6 +251,74 @@ def open_check(s, pg, uid):
 def send(pg, png):
     pg.set_input_files('#gcFile', upload(png)); pg.wait_for_function("!!document.querySelector('#gcCv,.gc-err,.gc-nb,.gc-grades')", timeout=60000 if SLOW else 30000)
     pg.wait_for_timeout(150)
+
+# ---------- 6 déc. : la caméra guidée du scan dans « Vérifier pour la gradation » ----------
+CAM = r"""
+HTMLInputElement.prototype.click=function(){if(this.type==='file'){window.__picker=this.id;return}return HTMLElement.prototype.click.call(this)};
+window.__cam={img:null,calls:0,tracks:[]};
+if(navigator.mediaDevices)navigator.mediaDevices.getUserMedia=async c=>{__cam.calls++;
+  const cv=document.createElement('canvas');cv.width=1500;cv.height=1900;const x=cv.getContext('2d');   // la taille d'une photo de téléphone
+  const draw=()=>{x.fillStyle='#000';x.fillRect(0,0,1500,1900);if(__cam.img)x.drawImage(__cam.img,0,0,1500,1900)};
+  draw();setInterval(draw,40);const s=cv.captureStream(25);__cam.tracks.push(...s.getTracks());return s};
+"""
+def cam_set(pg, png):
+    pg.evaluate("""async b=>{const r=Uint8Array.from(atob(b),c=>c.charCodeAt(0)),i=new Image();
+      await new Promise((a,z)=>{i.onload=a;i.onerror=z;i.src=URL.createObjectURL(new Blob([r],{type:'image/png'}))});__cam.img=i}""", base64.b64encode(png).decode())
+def cam_ended(pg): return pg.evaluate("__cam.tracks.length>0&&__cam.tracks.every(k=>k.readyState==='ended')")
+
+def camera(s):
+    coll = [entry(1)]
+    ctx, pg = s.page(412, 915, coll=coll, init=CAM)
+    T = lambda k, **v: pg.evaluate('([k,v])=>t(k,v)', [k, v])
+    wait = 60000 if SLOW else 30000
+    # recto : « Photo du recto » ouvre la caméra guidée dans la fenêtre (la vérification reste ouverte), photo automatique, mesure
+    open_check(s, pg, 'u1'); cam_set(pg, FRONT()); pg.click('[data-gcphoto]')
+    s.check(pg.locator('#gcBox #gcCam .scl-view').count() == 1 and pg.locator('#gcBox .gc-steps').count() == 1,
+            'camera: « Photo du recto » → caméra guidée dans la fenêtre de la vérification (étapes toujours là)')
+    pg.wait_for_selector('#gcCv', timeout=wait); pg.wait_for_timeout(200)
+    s.check(pg.locator('[data-gcline]').count() == 8, 'camera: carte immobile → photo automatique, recto redressé, 8 lignes à ajuster')
+    lr = pg.evaluate('gcRatio(GC.f.L).lr') / 10   # en millièmes du côté le plus large (521 = 52,1/47,9)
+    s.check(abs(lr - 52) <= 1, f'camera: centrage du recto mesuré à travers la caméra à ± 1 point (52 attendu : {lr:.1f})')
+    s.check(cam_ended(pg), 'camera: après la photo, caméra arrêtée')
+    log = pg.evaluate("JSON.parse(localStorage.getItem('pf_errlog')||'[]').map(x=>x.m).filter(m=>/scan fin/.test(m))")
+    s.check(any('gradation' in m and 'photo auto : oui' in m for m in log), f'camera: journal du scan « gradation », photo auto ({log})')
+    # verso : pareil, puis le résultat chiffré
+    pg.click('[data-gcnext]'); pg.wait_for_selector('[data-gcphoto]'); cam_set(pg, BACK()); pg.click('[data-gcphoto]')
+    pg.wait_for_selector('#gcCv', timeout=wait); pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades')
+    s.check(re.search(r'\d+[,.]?\d*/\d', pg.inner_text('.gc-face >> nth=1')) is not None, 'camera: verso pris par la caméra guidée → mesuré')
+    pg.evaluate('closeModal()'); s.errors(pg, 'camera recto verso')
+    # reflet au milieu de l'illustration (le scan prendrait la photo) : pour la gradation, pas de photo, consigne dédiée
+    open_check(s, pg, 'u1'); cam_set(pg, photo(card_img(glare=True)[0])); pg.click('[data-gcphoto]'); pg.wait_for_timeout(3500)
+    hint = pg.evaluate("document.querySelector('#gcCam .scl-hint')?.textContent||''")
+    s.check(pg.locator('#gcCv').count() == 0 and pg.locator('#gcCam').count() == 1, 'camera: reflet sur l\'illustration → pas de photo automatique')
+    s.check(hint == T('gc_live_glare'), f'camera: reflet → « {T("gc_live_glare")} » ({hint!r})')
+    # Annuler : retour aux consignes, caméra arrêtée
+    pg.click('[data-sclcancel]'); pg.wait_for_timeout(200)
+    s.check(pg.locator('[data-gcphoto]').count() == 1 and pg.locator('#gcCam').count() == 0 and cam_ended(pg), 'camera: Annuler → retour aux consignes, caméra arrêtée')
+    # « Importer une photo » depuis la caméra : la galerie s'ouvre, caméra arrêtée
+    pg.evaluate('window.__picker=null'); pg.click('[data-gcphoto]'); pg.wait_for_timeout(400); pg.click('#gcCam [data-sclimp]'); pg.wait_for_timeout(200)
+    s.check(pg.evaluate('window.__picker') == 'gcGal' and cam_ended(pg) and pg.locator('#gcCam').count() == 0, f'camera: « Importer une photo » → galerie, caméra arrêtée ({pg.evaluate("window.__picker")})')
+    # fenêtre fermée pendant la caméra → caméra arrêtée ; appli en arrière-plan → caméra arrêtée
+    pg.click('[data-gcphoto]'); pg.wait_for_timeout(400); pg.evaluate('closeModal()'); pg.wait_for_timeout(200)
+    s.check(cam_ended(pg), 'camera: fenêtre fermée → caméra arrêtée')
+    open_check(s, pg, 'u1'); pg.click('[data-gcphoto]'); pg.wait_for_timeout(400)
+    pg.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(200)
+    s.check(cam_ended(pg), 'camera: appli en arrière-plan → caméra arrêtée')
+    pg.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});closeModal()")
+    s.errors(pg, 'camera'); ctx.close()
+    # sans caméra utilisable par la page : l'appareil photo du téléphone (entrée fichier avec capture), comme avant
+    ctx, pg = s.page(412, 915, coll=coll, init=CAM + "Object.defineProperty(navigator,'mediaDevices',{configurable:true,get:()=>undefined});")
+    open_check(s, pg, 'u1'); pg.evaluate('window.__picker=null'); pg.click('[data-gcphoto]'); pg.wait_for_timeout(200)
+    s.check(pg.evaluate('window.__picker') == 'gcFile' and pg.locator('#gcCam').count() == 0, 'camera: sans caméra utilisable → appareil photo du téléphone')
+    s.errors(pg, 'camera absente'); ctx.close()
+    # écrans : la caméra dans la fenêtre tient sans déborder (aperçu, conseil, boutons, Annuler)
+    for vw, vh in ((320, 640), (412, 915), (1366, 768)):
+        ctx, pg = s.page(vw, vh, coll=coll, init=CAM); open_check(s, pg, 'u1'); cam_set(pg, photo(card_img(glare=True)[0])); pg.click('[data-gcphoto]'); pg.wait_for_timeout(800)
+        side = pg.evaluate("(()=>{const md=document.querySelector('.modal');return document.scrollingElement.scrollWidth>innerWidth+1||md.scrollWidth>md.clientWidth+1})()")
+        bad = pg.evaluate("""[...document.querySelectorAll('#gcCam .scl-hint, #gcCam button')].map(e=>{e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();
+          return r.width<24||r.height<24||r.left<0||r.right>innerWidth+0.5||r.top<0||r.bottom>innerHeight+0.5?(e.textContent||e.className).trim().slice(0,30)+' '+Math.round(r.width)+'×'+Math.round(r.height):null}).filter(Boolean)""")
+        s.check(not side and not bad, f'camera {vw}: rien ne déborde, conseil et boutons visibles ({bad})')
+        pg.evaluate('closeModal()'); s.errors(pg, f'camera {vw}'); ctx.close()
 
 def parcours(s, only):
     P = s.patch
@@ -459,6 +531,12 @@ def ecrans(s):
     s.check(not miss, f'ecrans: chaque texte conditionnel affiché au moins une fois (manquent : {miss})')
 
 SABOTAGES = {
+    'camera ignoree':    {'js': [("if(!navigator.mediaDevices?.getUserMedia)return inp.click();GC.cam=true;", "return inp.click();GC.cam=true;")], 'only': 'camera'},
+    'camera nouvelle fenetre': {'js': [("const m=opt.host?(opt.host.innerHTML=html,opt.host):openModal(html,'sm scanlive');", "const m=openModal(html,'sm scanlive');")], 'only': 'camera'},
+    'camera reflet':     {'js': [("if(opt.anyGlare&&!gz&&q&&q.glare>SCAN_GLARE)gz='carte'", "")], 'only': 'camera'},
+    # Annuler arrête la caméra deux fois (directement, et par le guetteur quand elle disparaît) : chacun suffit, d'où les deux ensemble
+    'camera allumee':    {'js': [("const cancel=m.querySelector('[data-sclcancel]');if(cancel)cancel.onclick=()=>{stop();", "const cancel=m.querySelector('[data-sclcancel]');if(cancel)cancel.onclick=()=>{"),
+                                 ("{childList:true,subtree:!!opt.host}", "{childList:true}")], 'only': 'camera'},
     'galerie absente':   {'js': [("}<button type=\"button\" class=\"btn\" data-gcgal>", "}<button type=\"button\" class=\"btn\" style=\"display:none\" data-gcgal>")], 'only': 'galerie'},
     'galerie camera':    {'js': [('<input type="file" accept="image/*" id="gcGal" hidden>', '<input type="file" accept="image/*" capture="environment" id="gcGal" hidden>')], 'only': 'galerie'},
     'galerie muette':    {'js': [("gal.onchange=()=>{const f=gal.files?.[0];if(f)gcPhoto(GC.step,f)}", "gal.onchange=()=>{}")], 'only': 'galerie'},
