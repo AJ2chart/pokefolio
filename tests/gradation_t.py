@@ -1,9 +1,12 @@
 # « Vérifier pour la gradation » (js/gradation.js, 1er déc. 2026) : centrage recto ET verso, bords et coins, pastille et filtre.
-#   python3 tests/gradation_t.py [--selftest] [--slow] [--only mesure|bois|etuis|faces|bareme|blanchiment|photo|sansbordure|galerie|camera|parcours|donnees|ecrans]
+#   python3 tests/gradation_t.py [--selftest] [--slow] [--only mesure|biais|vide|bois|etuis|faces|bareme|blanchiment|photo|sansbordure|galerie|camera|parcours|donnees|ecrans]
 # Les photos sont fabriquées ici (Pillow + numpy) : carte au centrage connu (bordure, illustration, coins arrondis), posée sur un fond,
 # tournée, en vraie perspective, avec du grain et un léger flou. Rien n'est mis en dur : seuils et textes sont lus dans le code.
 # mesure      : recto et verso des 3 jeux (Pokémon jaune / verso bleu, Magic bordure noire / verso brun, One Piece) à 50/50, 55/45,
 #               60/40, 70/30 : chaque ratio mesuré à ± 1 point.
+# biais       : 6 déc. : redressement par les 4 coins : recto et verso des 3 jeux en perspective faible, moyenne et forte, mesurés à
+#               ± 1 point ; perspective forte → alerte « de biais » (pas les autres) ; homographie sabotée (selftest) → l'écart apparaît.
+# vide        : photo sans carte (fond uni) → « Carte non trouvée sur la photo : place ses 4 coins. », rectangle par défaut, pas de plantage.
 # faces       : recto 50/50 + verso 80/20 → pas de PSA 10, « limité par le verso » ; l'inverse → « limité par le recto ».
 # bareme      : les seuils du code correspondent aux textes officiels relevés (PSA, CGC, BGS), statuts « candidate » / « à vérifier ».
 # blanchiment : blanchiment artificiel sur un coin du verso (3 couleurs) → bon coin signalé ; verso propre → RAS.
@@ -18,7 +21,10 @@
 # camera      : 6 déc. : caméra guidée du scan dans la fenêtre (fausse caméra) : photo automatique recto et verso → mesurés,
 #               reflet n'importe où sur la carte → pas de photo + consigne, Annuler, Importer, fermeture et arrière-plan → caméra arrêtée,
 #               sans caméra utilisable → appareil photo du téléphone ; 320 / 412 / 1366 : rien ne déborde.
-# parcours    : fiche → bouton → recto → lignes (doigt, clavier, Réinitialiser) → verso → résultat → liste → enregistrement ;
+# parcours    : fiche (bouton en haut) → recto → 4 coins (outil du scan) → 4 lignes (doigt, clavier, −/+ d'un pixel, Réinitialiser,
+#               Retour aux coins ; ratios en direct colorés = ceux du résultat) → verso → résultat → liste → enregistrement → résumé sur la fiche ;
+#               photo de biais → alerte, Reprendre / Continuer, face marquée, jamais « Candidate » ; proposition après un scan (Oui,
+#               Plus tard ×3, Ne plus proposer, réglage) ; filtre « Gradation » en pastilles (candidates / à vérifier / pas vérifiées) ;
 #               verso passé → question puis « À vérifier » ; pastilles, filtre, carte gradée sans bouton, photos oubliées à la fermeture.
 # donnees     : champ gc nettoyé (sauvegarde piégée), gardé par une sauvegarde puis restauration, et par la fusion de la synchro.
 # ecrans      : 320 / 412 / 1366 × sombre / clair × FR / EN × Mode Safe, données extrêmes : rien ne déborde, aucun texte cassé,
@@ -98,6 +104,11 @@ def photo(card, bg=(38, 40, 46), W=1500, H=1900, rot=0, persp=0.0, size=0.82, no
         out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
     b = io.BytesIO(); out.save(b, 'PNG'); return b.getvalue()
 
+def empty_photo(bg=(38, 40, 46), W=1500, H=1900, noise=5, seed=7):
+    """Fond uni sans carte (le test du 6 déc. sur fond sombre)."""
+    arr = np.full((H, W, 3), bg, np.int16) + np.random.default_rng(seed).integers(-noise, noise + 1, (H, W, 3))
+    b = io.BytesIO(); Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).save(b, 'PNG'); return b.getvalue()
+
 def upload(data, name='photo.png'): return {'name': name, 'mimeType': 'image/png', 'buffer': data}
 
 MEASURE = """async b64=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
@@ -105,6 +116,14 @@ MEASURE = """async b64=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(le
   const r=gcAnalyze(cgPixels(img));URL.revokeObjectURL(url);if(r.err)return{err:r.err};const m=gcRatio(r.auto.L);
   return{nb:r.auto.nb,lr:m?m.lr/10:null,tb:m?m.tb/10:null,white:r.auto.nb?[]:gcWhitening(r.w,r.auto)}}"""
 def measure(pg, png): return pg.evaluate(MEASURE, base64.b64encode(png).decode())
+# temps 1 puis 2, comme dans l'app : coins trouvés, biais, redressement par ces coins, lignes automatiques
+SKEWM = """async b64=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  const url=URL.createObjectURL(new Blob([u],{type:'image/png'})),img=new Image();await new Promise((a,b)=>{img.onload=a;img.onerror=b;img.src=url});
+  const o=cgPixels(img);URL.revokeObjectURL(url);const f=gcFind(o);if(f.err||f.nocard)return{err:f.err||'nocard',C:f.C,def:cgDefault(o.w,o.h)};
+  const k=gcSkew(f.C),r=gcMeasure(o,f.C);if(r.err)return{err:r.err,bad:k.bad};const m=gcRatio(r.auto.L);
+  return{bad:k.bad,ang:Math.round(k.ang*10)/10,side:Math.round(k.side*1000)/1000,nb:r.auto.nb,lr:m?m.lr/10:null,tb:m?m.tb/10:null}}"""
+def skew_measure(pg, png): return pg.evaluate(SKEWM, base64.b64encode(png).decode())
+ANGLES = [('faible', dict(persp=0.04, rot=5), False), ('moyen', dict(persp=0.11, rot=-8), False), ('fort', dict(persp=0.28, rot=183), True)]
 
 GAMES = {   # (bordure du recto, fond), (bordure du verso, fond)
     'Pokémon': ((235, 200, 40), (40, 42, 48), (32, 84, 190), (40, 42, 48)),
@@ -128,6 +147,21 @@ def body(s, only):
                     r = measure(pg, photo(im, bg=bg, seed=k, **pose))
                     ok = not r.get('err') and not r['nb'] and abs(r['lr'] - tl) <= 1 and abs(r['tb'] - tt) <= 1
                     s.check(ok, f'mesure {g} {face} {lr}/{100 - lr}·{tb}/{100 - tb} {pose}: G/D {r.get("lr")} (vrai {tl}), H/B {r.get("tb")} (vrai {tt}) {r.get("err") or ""}')
+    if part('biais'):
+        k = 0
+        for g, (fb, fbg, bb, bbg) in GAMES.items():
+            for face, bc, bg in (('recto', fb, fbg), ('verso', bb, bbg)):
+                for (lab, pose, bad), (lr, tb) in zip(ANGLES, [(55, 50), (50, 40), (60, 45)]):
+                    k += 1
+                    im, tl, tt = card_img(lr, tb, border=bc, seed=200 + k)
+                    r = skew_measure(pg, photo(im, bg=bg, seed=200 + k, **pose))
+                    ok = not r.get('err') and not r['nb'] and abs(r['lr'] - tl) <= 1 and abs(r['tb'] - tt) <= 1
+                    s.check(ok, f'biais {g} {face} angle {lab} {pose}: après redressement G/D {r.get("lr")} (vrai {tl}), H/B {r.get("tb")} (vrai {tt}) {r.get("err") or ""}')
+                    s.check(r.get('bad') == bad, f'biais {g} {face} angle {lab}: alerte « de biais » {"attendue" if bad else "non attendue"} (angle {r.get("ang")}°, côtés ×{r.get("side")})')
+    if part('vide'):
+        for bg in ((38, 40, 46), (12, 12, 14), (225, 225, 220)):
+            r = skew_measure(pg, empty_photo(bg=bg))
+            s.check(r.get('err') == 'nocard' and r.get('C') == r.get('def'), f'vide: fond uni {bg} sans carte → « carte non trouvée », rectangle par défaut ({r.get("err")})')
     if part('bois'):
         for k, (lr, tb) in enumerate([(50, 50), (55, 50)]):
             im, tl, tt = card_img(lr, tb, border=(196, 198, 204), seed=70 + 2 * k)   # bordure argent (cartes Pokémon récentes)
@@ -244,13 +278,23 @@ FRONT = lambda **k: photo(card_img(52, 50, seed=11)[0], rot=3, seed=11, **k)
 BACK = lambda lr=55, white=None, **k: photo(card_img(lr, 50, border=(32, 84, 190), white=white, seed=12)[0], rot=-4, seed=12, **k)
 
 def open_check(s, pg, uid):
-    pg.evaluate('u=>{closeModal();openEntry(u)}', uid); pg.wait_for_selector(f'[data-edit="{uid}"]', timeout=15000)
-    pg.click(f'[data-edit="{uid}"]'); pg.wait_for_selector('.gc-fold summary')
-    pg.click('.gc-fold summary'); pg.click('[data-gcgo]'); pg.wait_for_selector('#gcBox')
+    # 6 déc. : bouton bien visible en haut de la fiche (plus dans les options repliées de l'exemplaire)
+    pg.evaluate('u=>{closeModal();openEntry(u)}', uid); pg.wait_for_selector(f'[data-gcgo="{uid}"]', timeout=15000)
+    pg.click(f'[data-gcgo="{uid}"]'); pg.wait_for_selector('#gcBox')
 
-def send(pg, png):
-    pg.set_input_files('#gcFile', upload(png)); pg.wait_for_function("!!document.querySelector('#gcCv,.gc-err,.gc-nb,.gc-grades')", timeout=60000 if SLOW else 30000)
+AFTER = "!!document.querySelector('#gcCv,.gc-err,.gc-nb,.gc-grades,[data-gcskewgo],#gcCorners .cg-cv')"
+def after_photo(pg, corners=True, skew='go'):
+    """Après une photo : temps 1 (les 4 coins, validés tels que détectés si corners), alerte de biais (continuer si skew='go')."""
+    wait = 60000 if SLOW else 30000
+    pg.wait_for_function("!document.querySelector('.gc-busy')&&" + AFTER, timeout=wait)
+    if corners and pg.locator('#gcCorners .cg-cv').count():
+        pg.wait_for_timeout(100); pg.click('[data-cgok]')
+        pg.wait_for_function("!document.querySelector('#gcCorners')&&" + AFTER, timeout=wait)
+    if skew == 'go' and pg.locator('[data-gcskewgo]').count(): pg.click('[data-gcskewgo]'); pg.wait_for_function(AFTER, timeout=wait)
     pg.wait_for_timeout(150)
+
+def send(pg, png, **k):
+    pg.set_input_files('#gcFile', upload(png)); after_photo(pg, **k)
 
 # ---------- 6 déc. : la caméra guidée du scan dans « Vérifier pour la gradation » ----------
 CAM = r"""
@@ -275,8 +319,10 @@ def camera(s):
     open_check(s, pg, 'u1'); cam_set(pg, FRONT()); pg.click('[data-gcphoto]')
     s.check(pg.locator('#gcBox #gcCam .scl-view').count() == 1 and pg.locator('#gcBox .gc-steps').count() == 1,
             'camera: « Photo du recto » → caméra guidée dans la fenêtre de la vérification (étapes toujours là)')
-    pg.wait_for_selector('#gcCv', timeout=wait); pg.wait_for_timeout(200)
-    s.check(pg.locator('[data-gcline]').count() == 8, 'camera: carte immobile → photo automatique, recto redressé, 8 lignes à ajuster')
+    pg.wait_for_selector('#gcCorners .cg-cv', timeout=wait)
+    s.check(pg.locator('[data-cgc]').count() == 4, 'camera: carte immobile → photo automatique, puis les 4 coins à valider (outil du scan)')
+    after_photo(pg)
+    s.check(pg.locator('#gcCv').count() == 1 and pg.locator('[data-gcline]').count() == 4, 'camera: coins validés → recto redressé, 4 lignes à ajuster')
     lr = pg.evaluate('gcRatio(GC.f.L).lr') / 10   # en millièmes du côté le plus large (521 = 52,1/47,9)
     s.check(abs(lr - 52) <= 1, f'camera: centrage du recto mesuré à travers la caméra à ± 1 point (52 attendu : {lr:.1f})')
     s.check(cam_ended(pg), 'camera: après la photo, caméra arrêtée')
@@ -284,7 +330,7 @@ def camera(s):
     s.check(any('gradation' in m and 'photo auto : oui' in m for m in log), f'camera: journal du scan « gradation », photo auto ({log})')
     # verso : pareil, puis le résultat chiffré
     pg.click('[data-gcnext]'); pg.wait_for_selector('[data-gcphoto]'); cam_set(pg, BACK()); pg.click('[data-gcphoto]')
-    pg.wait_for_selector('#gcCv', timeout=wait); pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades')
+    pg.wait_for_selector('#gcCorners .cg-cv', timeout=wait); after_photo(pg); pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades')
     s.check(re.search(r'\d+[,.]?\d*/\d', pg.inner_text('.gc-face >> nth=1')) is not None, 'camera: verso pris par la caméra guidée → mesuré')
     pg.evaluate('closeModal()'); s.errors(pg, 'camera recto verso')
     # reflet au milieu de l'illustration (le scan prendrait la photo) : pour la gradation, pas de photo, consigne dédiée
@@ -322,7 +368,7 @@ def camera(s):
 
 def parcours(s, only):
     P = s.patch
-    coll = [entry(1), entry(2), entry(3, grade={'co': 'PSA', 'g': '10', 'cert': '1'}), entry(4)]
+    coll = [entry(1), entry(2), entry(3, grade={'co': 'PSA', 'g': '10', 'cert': '1'}), entry(4), entry(5)]
     ctx, pg = s.page(412, 915, coll=coll)
     T = lambda k, **v: pg.evaluate('([k,v])=>t(k,v)', [k, v])
     if only in (None, 'sansbordure'):
@@ -341,8 +387,7 @@ def parcours(s, only):
     if only in (None, 'galerie'):
         # 6 déc. : photo déjà prise (galerie), à côté de l'appareil photo, au recto et au verso ; même analyse ; fichier illisible → message clair
         def gal(png, name='photo.png', mime='image/png'):
-            pg.set_input_files('#gcGal', {'name': name, 'mimeType': mime, 'buffer': png})
-            pg.wait_for_function("!!document.querySelector('#gcCv,.gc-err,.gc-nb,.gc-grades')", timeout=60000 if SLOW else 30000); pg.wait_for_timeout(150)
+            pg.set_input_files('#gcGal', {'name': name, 'mimeType': mime, 'buffer': png}); after_photo(pg)
         def gal_btn(where):
             b = pg.evaluate("""(()=>{const e=document.querySelector('[data-gcgal]'),g=document.getElementById('gcGal'),c=document.getElementById('gcFile');if(!e||!g||!c)return null;
               const r=e.getBoundingClientRect();return{vis:r.width>=44&&r.height>=36&&r.top>=0&&r.bottom<=innerHeight,galerie:!g.hasAttribute('capture'),camera:c.hasAttribute('capture')}})()""")
@@ -350,7 +395,7 @@ def parcours(s, only):
         open_check(s, pg, 'u1'); pg.locator('[data-gcgal]').scroll_into_view_if_needed(); gal_btn('recto')
         s.check(pg.inner_text('[data-gcgal]').strip().endswith(T('scan_live_import')), 'galerie: le bouton dit « Importer une photo »')
         gal(FRONT())
-        s.check(pg.locator('#gcCv').count() == 1 and pg.locator('[data-gcline]').count() == 8, 'galerie: recto importé → redressé, 8 lignes à ajuster')
+        s.check(pg.locator('#gcCv').count() == 1 and pg.locator('[data-gcline]').count() == 4, 'galerie: recto importé → coins, redressé, 4 lignes à ajuster')
         pg.click('[data-gcnext]'); pg.wait_for_selector('[data-gcgal]'); pg.locator('[data-gcgal]').scroll_into_view_if_needed(); gal_btn('verso')
         gal(BACK()); pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades')
         s.check(re.search(r'\d+[,.]?\d*/\d', pg.inner_text('.gc-face >> nth=1')) is not None, 'galerie: verso importé → mesuré')
@@ -368,12 +413,25 @@ def parcours(s, only):
     if only in (None, 'parcours'):
         # carte gradée : pas de bouton
         pg.evaluate("closeModal();openEntry('u3')"); pg.wait_for_selector('[data-edit="u3"]'); pg.click('[data-edit="u3"]'); pg.wait_for_timeout(300)
-        s.check(not pg.locator('[data-gcgo]').count(), 'parcours: carte déjà gradée → pas de « Vérifier pour la gradation »')
+        s.check(not pg.locator('[data-gcgo]').count() and not pg.locator('.gc-top').count(), 'parcours: carte déjà gradée → pas de « Vérifier pour la gradation »')
+        # point d'entrée (6 déc.) : bouton visible dès l'ouverture de la fiche, sans défiler ni déplier quoi que ce soit
+        pg.evaluate("closeModal();openEntry('u4')"); pg.wait_for_selector('[data-gcgo="u4"]'); pg.wait_for_timeout(200)
+        vis = pg.evaluate("(()=>{const r=document.querySelector('[data-gcgo=\"u4\"]').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&!document.querySelector('.gc-fold')})()")
+        s.check(vis and pg.inner_text('[data-gcgo="u4"]').strip().endswith(T('gc_go')), 'parcours: fiche → « Vérifier pour la gradation » visible en haut, hors des options repliées')
         open_check(s, pg, 'u1')
         s.check(pg.locator('.stip').count() >= 4, 'parcours: consignes en pictogrammes avant la photo du recto')
-        send(pg, FRONT())
-        s.check(pg.locator('#gcCv').count() == 1 and pg.locator('[data-gcline]').count() == 8, 'parcours: recto redressé, 8 lignes à ajuster')
+        # temps 1 : l'outil des 4 coins du scan (coins, zoom −/+, Recentrer, Valider), coins détectés automatiquement
+        pg.set_input_files('#gcFile', upload(FRONT())); pg.wait_for_selector('#gcCorners .cg-cv', timeout=60000 if SLOW else 30000)
+        tool = pg.evaluate("""[...document.querySelectorAll('#gcCorners [data-cgc]')].map(b=>b.textContent).join('|')+'#'+document.querySelectorAll('#gcCorners [data-cgz]').length
+          +'#'+!!document.querySelector('#gcCorners [data-cgreset]')+'#'+!!document.querySelector('#gcCorners [data-cgok]')""")
+        s.check(tool == '|'.join(T(f'cg_c{i}') for i in range(4)) + '#2#true#true', f'parcours: temps 1 = outil des coins du scan (4 coins, −/+, Recentrer, Valider) ({tool})')
+        s.check(T('scan_nocard') not in pg.inner_text('#gcBox'), 'parcours: carte trouvée → pas de « Carte non trouvée »')
+        pg.click('[data-cgok]'); pg.wait_for_selector('#gcCv'); auto = pg.evaluate('GC.p.f.C')
+        s.check(pg.locator('#gcCv').count() == 1 and pg.locator('[data-gcline]').count() == 4, 'parcours: coins validés → recto redressé, 4 lignes à ajuster (cadre intérieur)')
+        s.check([pg.inner_text(f'[data-gcline="{k}"]') for k in ('il', 'ir', 'it', 'ib')] == [T('gc_ln_' + k) for k in ('il', 'ir', 'it', 'ib')],
+                'parcours: boutons Gauche / Droite / Haut / Bas')
         live0 = pg.inner_text('#gcLive')
+        s.check(pg.locator('#gcLive b.gc-ok').count() == 2, f'parcours: ratios en direct en vert (52/48, compatible PSA 10) ({live0!r})')
         # au doigt : on tire la bordure gauche vers la droite
         box = pg.locator('#gcCv').bounding_box(); L = pg.evaluate('GC.f.L'); sc = box['width'] / pg.evaluate('GC_W')
         x0 = box['x'] + L['il'] * sc; y0 = box['y'] + box['height'] / 2
@@ -385,10 +443,26 @@ def parcours(s, only):
         s.check(abs(pg.evaluate('GC.f.L.il') - L['il']) < 0.01, 'parcours: « Réinitialiser » remet la ligne détectée')
         pg.click('[data-gcline="ir"]'); pg.focus('#gcCv'); v = pg.evaluate('GC.f.L.ir'); pg.keyboard.press('ArrowLeft'); pg.keyboard.press('Shift+ArrowLeft')
         s.check(abs(pg.evaluate('GC.f.L.ir') - (v - 11)) < 0.01, 'parcours: au clavier, flèche = 1 px, Maj + flèche = 10 px')
-        pg.click('[data-gcreset]'); pg.click('[data-gcnext]')
+        v = pg.evaluate('GC.f.L.ir'); pg.click('[data-gcstep="1"]'); pg.click('[data-gcstep="1"]'); pg.click('[data-gcstep="-1"]')
+        s.check(abs(pg.evaluate('GC.f.L.ir') - (v + 1)) < 0.01 and pg.is_visible('#gcLoupe'), 'parcours: −/+ déplacent la ligne choisie d’un pixel (loupe affichée)')
+        # tirée loin : rouge (au-delà de 60/40)
+        pg.evaluate("GC.f.L.il=GC_W*0.09;"); pg.click('[data-gcstep="1"]')
+        s.check(pg.locator('#gcLive b.gc-ko').count() >= 1, f'parcours: ratio au-delà de la limite PSA 10 → en rouge ({pg.inner_text("#gcLive")!r})')
+        # « Retour aux coins » : l'outil des coins revient avec les coins validés, puis on revient aux lignes
+        pg.click('[data-gccorners]'); pg.wait_for_selector('#gcCorners .cg-cv')
+        s.check(pg.evaluate('GC.p.f.C') == auto, 'parcours: « Retour aux coins » → outil des coins, coins validés repris')
+        pg.click('[data-cgok]'); pg.wait_for_selector('#gcCv')
+        s.check(pg.locator('[data-gcline]').count() == 4, 'parcours: coins revalidés → lignes de nouveau')
+        pg.click('[data-gcreset]')
+        s.check(abs(pg.evaluate('GC.f.L.il') - L['il']) < 0.01, 'parcours: « Réinitialiser » remet la détection automatique')
+        pg.evaluate("GC.f.L.il+=7;"); pg.click('[data-gcstep="1"]'); pg.click('[data-gcstep="-1"]')   # ratios ajustés à la main : ceux du résultat
+        live_f = pg.inner_text('#gcLive').replace('✓', '').replace('≈', '').replace('✗', '').split()
+        pg.click('[data-gcnext]')
         s.check(pg.locator('[data-gcskip]').count() == 1, 'parcours: verso proposé, passable')
         send(pg, BACK(white='bl')); pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades')
         txt = pg.inner_text('#gcBox')
+        res_f = pg.inner_text('.gc-face >> nth=0 >> .gc-fh span').split()
+        s.check(live_f == res_f, f'parcours: ratios en direct = ratios du résultat ({live_f} / {res_f})')
         top = pg.evaluate("(()=>{const r=document.querySelector('.gc-steps').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})()")
         s.check(top, 'parcours: le résultat s’affiche depuis le haut (étapes et ratios visibles, pas déjà défilé)')
         s.check(T('gc_max') in txt and 'PSA 10' in txt and T('gc_approx') in txt, 'parcours: résultat avec note maximale et mention ± 1 point')
@@ -408,6 +482,10 @@ def parcours(s, only):
         s.check(all(pg.is_checked(f'[data-gcchk="{i}"]') for i in range(4)), 'parcours: la liste cochée est reprise à la vérification suivante')
         pg.click('[data-gcsave]'); pg.wait_for_selector('.sh', timeout=15000)
         s.check(pg.evaluate("collection.find(e=>e.uid==='u1').gc.st") == 'cand', 'parcours: verso propre, liste cochée → « Candidate »')
+        # fiche d'une carte vérifiée : résumé en une ligne (pastille, note permise, date) et « Refaire la vérification »
+        pg.wait_for_selector('[data-gcgo="u1"]'); top = pg.inner_text('.gc-top')
+        s.check(T('gc_badge_cand') in top and T('gc_sum', g='PSA 10') in top and T('gc_redo') in top and T('gc_go') not in top,
+                f'parcours: carte vérifiée → résumé (pastille, « {T("gc_sum", g="PSA 10")} », date) et « Refaire la vérification » ({top!r})')
         # verso passé → question → enregistrer quand même → à vérifier + rappel
         open_check(s, pg, 'u2'); send(pg, FRONT()); pg.click('[data-gcnext]'); pg.click('[data-gcskip]'); pg.wait_for_selector('.gc-grades')
         s.check(T('gc_remind_b') in pg.inner_text('#gcBox') and T('gc_need_b') in pg.inner_text('#gcBox'), 'parcours: verso passé → rappel et pas de note')
@@ -424,12 +502,66 @@ def parcours(s, only):
                 and pg.locator('[data-uid="u3"] .gcbadge').count() == 0 and pg.locator('[data-uid="u4"] .gcbadge').count() == 0,
                 'parcours: pastilles « Candidate » / « À vérifier », rien si jamais vérifiée')
         s.check(pg.get_attribute('[data-uid="u1"] .gcbadge', 'aria-label') == T('gc_st_cand'), 'parcours: pastille nommée pour les lecteurs d’écran')
-        pg.click('#cfToggle'); pg.select_option('#cgc', 'cand'); pg.wait_for_timeout(300)
-        s.check(pg.evaluate("[...document.querySelectorAll('#cgrid [data-uid]')].map(e=>e.dataset.uid)") == ['u1'], 'parcours: filtre « candidates »')
-        pg.select_option('#cgc', 'check'); pg.wait_for_timeout(300)
-        s.check(pg.evaluate("[...document.querySelectorAll('#cgrid [data-uid]')].map(e=>e.dataset.uid)") == ['u2'], 'parcours: filtre « à vérifier »')
-        pg.select_option('#cgc', ''); pg.evaluate("settings.hidePrices=true;saveSettings();render()"); pg.wait_for_timeout(400)
+        ids = lambda: pg.evaluate("[...document.querySelectorAll('#cgrid [data-uid]')].map(e=>e.dataset.uid)")
+        vis = pg.evaluate("(()=>{const r=document.querySelector('.cf-gc')?.getBoundingClientRect();return !!r&&r.height>0&&!document.querySelector('#cfPanel .cf-gc')})()")
+        s.check(vis and pg.locator('[data-cgf]').count() == 4, 'parcours: filtre « Gradation » mis en avant (pastilles visibles, hors du panneau replié)')
+        s.check(T('gc_badge_cand') in pg.inner_text('[data-uid="u1"] .gcbadge'), 'parcours: pastille lisible sur la vignette (« Candidate » écrit)')
+        pg.click('[data-cgf="cand"]'); pg.wait_for_timeout(300)
+        s.check(ids() == ['u1'], 'parcours: filtre « candidates »')
+        pg.click('[data-cgf="check"]'); pg.wait_for_timeout(300)
+        s.check(ids() == ['u2'], 'parcours: filtre « à vérifier »')
+        pg.click('[data-cgf="none"]'); pg.wait_for_timeout(300)
+        s.check(sorted(ids()) == ['u4', 'u5'], f'parcours: filtre « pas vérifiées » (sans les cartes gradées) ({ids()})')
+        pg.click('[data-cgf=""]'); pg.evaluate("settings.hidePrices=true;saveSettings();render()"); pg.wait_for_timeout(400)
         s.check(pg.locator('.gcbadge').count() == 2, 'parcours: pastilles visibles en Mode Safe')
+        pg.evaluate("settings.hidePrices=false;saveSettings();render()")
+        # photo sans carte (fond uni) : « Carte non trouvée sur la photo : place ses 4 coins. », rectangle par défaut, pas de plantage
+        open_check(s, pg, 'u5'); send(pg, empty_photo(), corners=False)
+        dflt = pg.evaluate('(()=>{const P=GC.p.f;return JSON.stringify(P.C)===JSON.stringify(cgDefault(P.o.w,P.o.h))})()')
+        s.check(pg.locator('#gcCorners .cg-cv').count() == 1 and T('scan_nocard') in pg.inner_text('#gcBox') and dflt,
+                'vide: dans l\'app → outil des coins, « Carte non trouvée sur la photo : place ses 4 coins. », rectangle par défaut')
+        pg.click('[data-cgok]'); pg.wait_for_timeout(400)
+        s.check(pg.locator('#gcBox').count() == 1, 'vide: coins validés sur le fond uni → pas de plantage (raison affichée ou lignes)')
+        # photo de biais : alerte, « Reprendre », puis « Continuer quand même » → face marquée, jamais « Candidate »
+        pg.evaluate('closeModal()'); open_check(s, pg, 'u5'); skewed = photo(card_img(52, 50, seed=13)[0], persp=0.3, rot=2, seed=13)
+        send(pg, skewed, skew='stop')
+        s.check(pg.locator('[data-gcskewgo]').count() == 1 and T('gc_skew_q') in pg.inner_text('#gcBox'), 'parcours: photo trop de biais → alerte (Reprendre / Continuer quand même)')
+        pg.click('[data-gcretake]'); pg.wait_for_selector('[data-gcphoto]')
+        s.check(pg.evaluate('!GC.p.f&&GC.step') == 'f', 'parcours: « Reprendre » → nouvelle photo du recto')
+        send(pg, skewed, skew='stop'); pg.click('[data-gcskewgo]'); pg.wait_for_selector('#gcCv')
+        s.check(T('gc_sk_mark') in pg.inner_text('#gcBox'), 'parcours: « Continuer quand même » → lignes, face signalée « de biais »')
+        pg.click('[data-gcnext]'); send(pg, BACK()); pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades')
+        s.check(T('gc_sk_mark') in pg.inner_text('.gc-face >> nth=0'), 'parcours: résultat → recto signalé « de biais »')
+        for i in range(4): pg.check(f'[data-gcchk="{i}"]')
+        pg.click('[data-gcsave]'); pg.wait_for_selector('[data-gcgo="u5"]', timeout=15000)
+        g5 = pg.evaluate("collection.find(e=>e.uid==='u5').gc")
+        s.check(g5['f'].get('sk') is True and 'sk' not in g5['b'] and g5['st'] == 'check', f'parcours: face de biais enregistrée (sk), jamais « Candidate » ({g5})')
+        s.check(T('gc_sk_short') in pg.inner_text('.gc-top'), 'parcours: résumé de la fiche → « photo de biais »')
+        # juste après l'ajout d'une carte par scan : « Vérifier son centrage ? » (Oui / Plus tard), « Ne plus proposer », réglage
+        def scan_add(card):
+            pg.evaluate("c=>{closeModal();openCard('fr',c);scanPickAt=Date.now()}", card)   # la fenêtre du scan vient de se fermer
+            pg.wait_for_selector('#shCta', timeout=15000); pg.wait_for_timeout(150); pg.click('#shCta'); pg.wait_for_timeout(300)
+            if pg.locator('#shAdd').count(): pg.click('#shCta'); pg.wait_for_timeout(300)   # carte déjà possédée : le 1er appui ouvre le formulaire
+            return pg.locator('.gc-ask').count() == 1
+        def plain_add(card):
+            pg.evaluate("c=>{closeModal();scanPickAt=0;openCard('fr',c)}", card); pg.wait_for_selector('#shCta', timeout=15000); pg.wait_for_timeout(150)
+            pg.click('#shCta'); pg.wait_for_timeout(300); return pg.locator('.gc-ask').count() == 1
+        pg.evaluate("LS.set('pf_gc_later',0)")
+        s.check(not plain_add('sv08-107'), 'entree: carte ajoutée sans scan → pas de proposition')
+        s.check(scan_add('sv09-108'), 'entree: carte ajoutée après un scan → « Vérifier son centrage ? »')
+        ask = pg.inner_text('.gc-ask')
+        s.check(T('gc_ask_t') in ask and T('gc_ask_yes') in ask and T('gc_ask_later') in ask and T('gc_ask_never') in ask, f'entree: Oui / Plus tard / Ne plus proposer ({ask!r})')
+        uid = pg.evaluate("collection.find(e=>e.cardId==='sv09-108').uid")
+        pg.click('[data-gcyes]'); pg.wait_for_selector('#gcBox')
+        s.check(pg.evaluate('GC&&GC.uid') == uid, 'entree: « Oui » → vérification de la carte ajoutée')
+        for i in range(3): s.check(scan_add('sv09-108'), f'entree: « Plus tard » n°{i + 1} → proposée'); pg.click('[data-gclater]')
+        s.check(not scan_add('sv09-108'), 'entree: après 3 « Plus tard » de suite → plus proposée')
+        pg.evaluate("closeModal();location.hash='#data'"); pg.wait_for_selector('#sGcAsk')
+        s.check(pg.get_attribute('#sGcAskSw', 'aria-checked') in ('true', None), 'entree: réglage « Proposer de vérifier le centrage après un scan » dans les Réglages')
+        pg.click('#sGcAsk'); pg.click('#sGcAsk')
+        s.check(scan_add('sv09-108'), 'entree: réglage réactivé → proposée de nouveau')
+        pg.click('[data-gcnever]'); pg.wait_for_timeout(200)
+        s.check(pg.evaluate('settings.gcAsk') is False and not scan_add('sv09-108'), 'entree: « Ne plus proposer » → réglage coupé, plus proposée')
         s.errors(pg, 'parcours')
     ctx.close()
 
@@ -441,6 +573,10 @@ def donnees(s):
     s.check(r == {'d': '2026-12-01', 'f': None, 'b': {'lr': 612, 'tb': 540}, 'edges': {'b': ['bl']}, 'chk': [True, False, False, True], 'nb': False, 'st': 'check'},
             f'donnees: gc piégé nettoyé (bornes, types, clés connues, statut recalculé) ({r})')
     s.check(pg.evaluate('g=>cleanEntry({uid:"z1",cardId:"sv01-001",name:"x",gc:g}).gc', {'d': '<x>', 'b': {'lr': 600, 'tb': 600}}) is None, 'donnees: gc sans date valide → retiré')
+    # 6 déc. : sk (face mesurée de biais) gardé seulement s'il vaut true ; une face de biais n'est jamais « Candidate »
+    r = pg.evaluate('g=>cleanEntry({uid:"z1",cardId:"sv01-001",name:"x",gc:g}).gc', {'d': '2026-12-06', 'f': {'lr': 520, 'tb': 505, 'sk': True},
+        'b': {'lr': 600, 'tb': 550, 'sk': 'oui'}, 'edges': {'b': []}, 'chk': [True] * 4, 'st': 'cand'})
+    s.check(r['f'] == {'lr': 520, 'tb': 505, 'sk': True} and r['b'] == {'lr': 600, 'tb': 550} and r['st'] == 'check', f'donnees: sk gardé seulement s\'il vaut true, statut « À vérifier » ({r})')
     good = {'d': '2026-12-01', 'f': {'lr': 520, 'tb': 505}, 'b': {'lr': 600, 'tb': 550}, 'edges': {'b': []}, 'chk': [True] * 4, 'nb': False, 'st': 'cand'}
     pg.evaluate('g=>{collection[0].gc=g;saveCollection()}', good)
     with pg.expect_download() as dl:
@@ -457,7 +593,7 @@ def donnees(s):
     s.errors(pg, 'donnees'); ctx.close()
 
 # textes conditionnels de la vérification : chacun doit apparaître au moins une fois dans les écrans ci-dessous
-COND = ['gc_nb_f', 'gc_nb_b', 'gc_need_b', 'gc_by_f', 'gc_by_b', 'gc_by_fb', 'gc_lim', 'gc_below', 'gc_fna', 'gc_bgs_sub', 'gc_white_ok', 'gc_white_ko',
+COND = ['scan_nocard', 'gc_skew_q', 'gc_sk_mark', 'gc_sk_short', 'gc_sum', 'gc_sum_need_b', 'gc_live_leg', 'gc_nb_f', 'gc_nb_b', 'gc_need_b', 'gc_by_f', 'gc_by_b', 'gc_by_fb', 'gc_lim', 'gc_below', 'gc_fna', 'gc_bgs_sub', 'gc_white_ok', 'gc_white_ko',
         'gc_white_na', 'gc_yes', 'gc_miss', 'gc_na', 'gc_unk', 'gc_remind_b', 'gc_noback_q', 'gc_err_blur', 'gc_err_glare', 'gc_err_cut', 'gc_err_small',
         'gc_err_read', 'gc_err_heic', 'gc_err_etui', 'gc_err_recule', 'gc_checked_on', 'gc_badge_cand', 'gc_badge_check', 'gc_not_measured', 'gc_nb_short', 'gc_intro', 'gc_redo']
 OVER = """()=>{const m=document.querySelector('.modal')||document.body,R=m.getBoundingClientRect(),bad=[];
@@ -481,7 +617,8 @@ def ecrans(s):
     for vw, vh, theme, lang, safe in combos:
         where = f'ecrans {vw} {theme} {lang}{" safe" if safe else ""}'
         coll = [entry(1, name=long, setName=long), entry(2, gc={'d': '2026-12-01', 'f': {'lr': 520, 'tb': 505}, 'b': {'lr': 600, 'tb': 550}, 'edges': {'b': []},
-                'chk': [True] * 4, 'nb': False, 'st': 'cand'}), entry(3, gc={'d': '2026-11-30', 'f': None, 'b': None, 'edges': {'b': []}, 'chk': [False] * 4, 'nb': True})]
+                'chk': [True] * 4, 'nb': False, 'st': 'cand'}), entry(3, gc={'d': '2026-11-30', 'f': None, 'b': None, 'edges': {'b': []}, 'chk': [False] * 4, 'nb': True}),
+                entry(4, gc={'d': '2026-12-06', 'f': {'lr': 560, 'tb': 505, 'sk': True}, 'b': {'lr': 600, 'tb': 550}, 'edges': {'b': []}, 'chk': [True] * 4, 'nb': False})]
         ctx, pg = s.page(vw, vh, coll=coll, settings={'lang': lang, 'theme': theme, 'hidePrices': safe})
         texts = []
         def look(label):
@@ -494,10 +631,15 @@ def ecrans(s):
             nm = pg.evaluate(NAMES); s.check(not nm, f'{where} | {label}: chaque bouton et case a un nom {nm}')
         try:
             look('collection (pastilles)')
-            for uid in ('u2', 'u3', 'u1'):
-                pg.evaluate('u=>{closeModal();openEntry(u)}', uid); pg.wait_for_selector(f'[data-edit="{uid}"]'); pg.click(f'[data-edit="{uid}"]')
-                pg.click('.gc-fold summary'); look(f'fiche {uid}')
+            for uid in ('u2', 'u3', 'u4', 'u1'):
+                pg.evaluate('u=>{closeModal();openEntry(u)}', uid); pg.wait_for_selector(f'[data-gcgo="{uid}"]'); look(f'fiche {uid}')
             pg.click('[data-gcgo]'); pg.wait_for_selector('#gcBox'); look('recto (consignes)')
+            # temps 1 : carte trouvée, puis photo sans carte (fond uni) → « Carte non trouvée », rectangle par défaut
+            pg.set_input_files('#gcFile', upload(fpng)); pg.wait_for_selector('#gcCorners .cg-cv'); look('coins (carte trouvée)')
+            pg.click('[data-gcretake]'); send(pg, photo(card_img()[0], size=0.0001), corners=False); look('coins (carte non trouvée)')
+            pg.click('[data-gcretake]'); send(pg, photo(card_img(55, 50, seed=5)[0], persp=0.3, seed=5), skew='stop'); look('photo de biais')
+            pg.click('[data-gcskewgo]'); pg.wait_for_selector('#gcCv'); look('lignes (face de biais)')
+            pg.evaluate("GC.step='f';GC.err=null;gcDraw()")
             for lab, png in (('floue', photo(card_img()[0], blur=7)), ('reflet', photo(card_img(glare=True)[0])), ('coupée', photo(card_img()[0], shift=(0.3, 0))),
                              ('petite', photo(card_img()[0], size=0.3)), ('dans un étui', cs.photo(card_img()[0], bg='sombre', toploader=True, size=0.7)[0]),
                              ('trop près du bord', photo(card_img()[0], size=0.975))):
@@ -539,7 +681,7 @@ SABOTAGES = {
                                  ("{childList:true,subtree:!!opt.host}", "{childList:true}")], 'only': 'camera'},
     'galerie absente':   {'js': [("}<button type=\"button\" class=\"btn\" data-gcgal>", "}<button type=\"button\" class=\"btn\" style=\"display:none\" data-gcgal>")], 'only': 'galerie'},
     'galerie camera':    {'js': [('<input type="file" accept="image/*" id="gcGal" hidden>', '<input type="file" accept="image/*" capture="environment" id="gcGal" hidden>')], 'only': 'galerie'},
-    'galerie muette':    {'js': [("gal.onchange=()=>{const f=gal.files?.[0];if(f)gcPhoto(GC.step,f)}", "gal.onchange=()=>{}")], 'only': 'galerie'},
+    'galerie muette':    {'js': [("gal.onchange=()=>{const fl=gal.files?.[0];if(fl)gcPhoto(GC.step,fl)}", "gal.onchange=()=>{}")], 'only': 'galerie'},
     'galerie heic':      {'js': [("r={err:/hei[cf]/i.test(", "r={err:0&&/hei[cf]/i.test(")], 'only': 'galerie'},
     'bois introuvable':  {'js': [("    if(f.err==='cut')f={corners:cgRefineEdges(o,d.corners)||d.corners}}else d=null}", "    }else d=null}")], 'only': 'bois'},
     'rebord':            {'js': [('function cgRim(o,C){', 'function cgRim(o,C){return false;')], 'only': 'etuis'},
@@ -564,10 +706,27 @@ SABOTAGES = {
     'sans bordure chiffré': {'js': [('const nb=Object.values(s).some(x=>!x);', 'const nb=false;')], 'only': 'sansbordure'},
     'clavier inopérant': {'js': [('ev.preventDefault();set(k,F.L[k]+d);paint()};', 'ev.preventDefault()};')], 'only': 'parcours'},
     'pastille absente':  {'js': [(':!opts.wish&&gcSt(e)?gcBadge(e.gc):\'\'}', ":''}")], 'only': 'parcours'},
-    'filtre inopérant':  {'js': [('&&(!cfilter.gc||gcSt(e)===cfilter.gc));', ');')], 'only': 'parcours'},
+    'filtre inopérant':  {'js': [('&&(!cfilter.gc||gcFilterOk(e,cfilter.gc)));', ');')], 'only': 'parcours'},
+    'filtre caché':      {'js': [("    ${gcFilterRow(owned)}\n", '')], 'only': 'parcours'},
+    'pas vérifiées':     {'js': [("k==='none'?!e.gc&&!e.grade?.co:", "k==='none'?!e.gc:")], 'only': 'parcours'},
+    'bouton replié':     {'js': [('        ${gcTopBlock(cs)}\n', '')], 'only': 'parcours'},
+    'résumé absent':     {'js': [("${gcBadge(g,true)} <b>${esc(gcSummary(g))}</b>", "")], 'only': 'parcours'},
+    'pas un pixel':      {'js': [("set(GC.sel,F.L[GC.sel]+(+b.dataset.gcstep))", "set(GC.sel,F.L[GC.sel]+5*(+b.dataset.gcstep))")], 'only': 'parcours'},
+    'direct différent':  {'js': [("if(F.show)live.innerHTML=gcLiveHtml(gcRatio(F.L),f);", "if(F.show)live.innerHTML=gcLiveHtml(gcRatio({...F.L,il:F.L.il+6}),f);")], 'only': 'parcours'},
+    'coins sautés':      {'js': [("GC.p[step]={o,C:r.C,nocard:!!r.nocard};GC.step=step+'c';gcDraw();", "GC.p[step]={o,C:r.C};gcCornersOk(step,r.C);")], 'only': 'parcours'},
+    'retour coins':      {'js': [("box.querySelectorAll('[data-gccorners]').forEach(b=>b.onclick=()=>{GC.step=f+'c';gcDraw()});", "")], 'only': 'parcours'},
+    'sans couleur':      {'js': [("return `<b class=\"gc-${s}\" title=", "return `<b class=\"gc-x\" title=")], 'only': 'parcours'},
     'résultat défilé':   {'js': [("if(GC.shown!==s){GC.shown=s;const ov=document.getElementById('ov');if(ov)ov.scrollTop=0}", '')], 'only': 'ecrans'},
     'photos gardées':    {'js': [("if(!document.getElementById('gcBox')){GC=null;mo.disconnect()}", "if(!document.getElementById('gcBox')){mo.disconnect()}")], 'only': 'parcours'},
     'gc non nettoyé':    {'js': [('  if(e.gc!=null)e.gc=cleanGc(e.gc);', '')], 'only': 'donnees'},
+    'sk laxiste':        {'js': [("(x.sk===true?{lr:x.lr,tb:x.tb,sk:true}", "(x.sk?{lr:x.lr,tb:x.tb,sk:true}")], 'only': 'donnees'},
+    'biais candidate':   {'js': [("if(!g||!g.b||g.f?.sk||g.b.sk)return 'check';", "if(!g||!g.b)return 'check';")], 'only': 'donnees'},
+    'homographie coupée': {'js': [("return(u,v)=>{const z=h[6]*u+h[7]*v+1;", "return(u,v)=>{const a=u/W,b=v/H,q=i=>C[0][i]*(1-a)*(1-b)+C[1][i]*a*(1-b)+C[2][i]*a*b+C[3][i]*(1-a)*b;return[q(0),q(1)];const z=1;")], 'only': 'biais'},
+    'biais muet':        {'js': [("bad:ang>GC_ANG||side>GC_SIDE}", "bad:false}")], 'only': 'biais'},
+    'biais partout':     {'js': [("const GC_ANG=12,GC_SIDE=1.15;", "const GC_ANG=12,GC_SIDE=1.05;")], 'only': 'biais'},
+    'pas de défaut':     {'js': [("if(f.err==='cut'&&f.area==null)return{C:cgDefault(o.w,o.h),nocard:true};", "")], 'only': 'vide'},
+    'proposition muette': {'js': [("if(!(st.fromScan&&gcAskAfterScan(added.uid,msg)))toast(msg);", "toast(msg);")], 'only': 'parcours'},
+    'proposition insistante': {'js': [("(+LS.get('pf_gc_later',0)||0)>=GC_LATER)return false;", "false)return false;")], 'only': 'parcours'},
     'texte coupé':       {'css': '.gc-fh span{white-space:nowrap;overflow:hidden;max-width:40px;display:inline-block}', 'only': 'ecrans'},
 }
 

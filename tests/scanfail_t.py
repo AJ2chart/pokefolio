@@ -83,6 +83,9 @@ def ok(s):
     q = pg.input_value('#sq')
     s.check('165' in q or 'carte' in q.lower(), f'Pokémon good photo: what was read is put in the search ({q})')
     s.check(pg.locator('#ov').count() == 1, 'Pokémon good photo: the card sheet opens')
+    # 6 Dec.: card added right after the scan → « Check its centering? » offered (grading check, Yes / Later)
+    pg.wait_for_selector('#shCta', timeout=15000); pg.wait_for_timeout(200); pg.click('#shCta'); pg.wait_for_timeout(400)
+    s.check(pg.locator('.gc-ask [data-gcyes]').count() == 1, 'Pokémon good photo: card added → « Check its centering? » offered')
     s.errors(pg, 'Pokémon ok'); ctx.close()
     # Magic: no set code, but a real name at the top → put in the search
     ctx, pg = open_add(s, 390, 844, 'mg'); pg.evaluate("window.__scn='mg'")
@@ -102,6 +105,7 @@ SABOTAGES = {
     'wrong-camera': {'js': [("scanHelp(outEl,'scan_mg_tips','mScan',ui.adjust);", "scanHelp(outEl,'scan_mg_tips','scanInput',ui.adjust);")], 'only': 'fail'},
     'no-rescan': {'js': [("  outEl.querySelector('[data-rescan]').onclick=()=>{closeModal();", "  if(0)outEl.querySelector('[data-rescan]').onclick=()=>{closeModal();")], 'only': 'fail'},
     'sideways': {'css': '#scanOut{width:700px!important;white-space:nowrap}', 'only': 'fail'},
+    'no-centering-offer': {'js': [('mo.disconnect();scanPickAt=Date.now();', 'mo.disconnect();')], 'only': 'ok'},
     'pk-not-opened': {'js': [('if(found.length===1)openCard(lang,found[0].c.id);', 'if(0)openCard(lang,found[0].c.id);')], 'only': 'ok'},
 }
 

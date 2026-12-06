@@ -168,6 +168,7 @@ function viewData(m){
     ${line('pill','gold',t('pill_short'),'',val(pillL[settings.pill||'m'])+chev,'sPill')}
     ${line('safe','green',t('priv_t'),t('safe_short'),sw(!!settings.hidePrices,'sSafeSw',t('priv_t')),'sSafe')}
     ${line('scan','blue',t('set_autoscan'),t('set_autoscan_d'),sw(settings.autoScan!==false,'sAutoSw',t('set_autoscan')),'sAuto')}
+    ${line('scan','green',t('set_gcask'),t('set_gcask_d'),sw(settings.gcAsk!==false,'sGcAskSw',t('set_gcask')),'sGcAsk')}
   </div>
 
   <div class="s-gl">${t('sec_wishalerts')}</div>
@@ -211,6 +212,8 @@ function viewData(m){
   q('#sPill').onclick=()=>openChoice(t('pill_size'),t('pill_d'),[['s',pillL.s],['m',pillL.m],['l',pillL.l]],settings.pill||'m',v=>{settings.pill=v;saveSettings();document.documentElement.dataset.pill=v;render()});
   q('#sSafe').onclick=()=>setPriv(!settings.hidePrices);
   q('#sAuto').onclick=()=>{settings.autoScan=settings.autoScan===false;saveSettings();render()};
+  // « Vérifier son centrage ? » après un scan : réactivé, le compte des « Plus tard » repart de zéro
+  q('#sGcAsk').onclick=()=>{settings.gcAsk=settings.gcAsk===false;if(settings.gcAsk)LS.set('pf_gc_later',0);saveSettings();render()};
   q('#sDeal').onclick=openDealSheet;
   q('#sNotif').onclick=async()=>{
     if(!notifOK)return;

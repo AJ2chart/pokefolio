@@ -150,6 +150,8 @@ function scanGlareZone(w,game){
 /* journal du scan (retour du 3 déc. 2026) : pourquoi la photo automatique ne part pas, une ligne quand la raison change (au plus une
    toutes les 2 s), et un résumé à la sortie du scan ; aucune image, source 'scan' (au plus 12 lignes, voir logTrim) */
 let scanSess=null;
+// moment où la fenêtre d'un scan s'est fermée : la fiche ouverte juste après vient du scan (proposition de vérifier le centrage)
+let scanPickAt=0;
 function scanSessStart(mode){scanSessEnd();scanSess={t0:performance.now(),mode,time:{},cur:'',at:0,logged:'',logAt:-1e9,auto:false,manual:false};return scanSess}
 function scanReason(S,code,now){
   if(!S)return;if(S.at)S.time[S.cur]=(S.time[S.cur]||0)+now-S.at;S.cur=code;S.at=now;
@@ -267,7 +269,7 @@ async function scanStart(src,o){
   const ui={m,st:m.querySelector('#scanStatus'),outEl:m.querySelector('#scanOut'),ed:m.querySelector('#scanEd'),inputId:o.inputId,
     game:SCAN_GAME[o.inputId]||'pk',manual:!!(src&&src.manual)};
   // le scan s'arrête quand cette fenêtre se ferme (résumé dans le journal) ; photo importée : un scan à elle seule
-  const S=src&&src.pixels&&scanSess||scanSessStart('import'),mo=new MutationObserver(()=>{if(!m.isConnected){mo.disconnect();if(scanSess===S)scanSessEnd()}});
+  const S=src&&src.pixels&&scanSess||scanSessStart('import'),mo=new MutationObserver(()=>{if(!m.isConnected){mo.disconnect();scanPickAt=Date.now();if(scanSess===S)scanSessEnd()}});
   mo.observe(document.getElementById('modalRoot'),{childList:true});
   let px=null,C=null,seen=null;
   if(src&&src.pixels){px=src.pixels;C=src.corners||null;seen=src.seen||null}

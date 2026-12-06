@@ -119,6 +119,7 @@ function openImageFull(html){
   const esc_=e=>{if(e.key==='Escape'){close();document.removeEventListener('keydown',esc_)}};document.addEventListener('keydown',esc_);
 }
 async function openSheet(lang,id,opts={}){
+  const t0=Date.now();   // fiche ouverte par le scan : sa fenêtre s'est fermée juste avant (scanPickAt, js/scan.js)
   const m=openModal(`<div class="mpad" style="text-align:center;padding:60px 0"><span class="spin"></span></div>`);
   let d=null;try{d=await getDetail(lang,id)}catch(_){}
   if(d&&!d.name)d=null; // unusable answer: fall back on the saved entry
@@ -133,7 +134,7 @@ async function openSheet(lang,id,opts={}){
   const wishE=()=>collection.find(x=>x.cardId===id&&x.lang===lang&&x.status==='wish');
   // opened from Collection / Wishlist: same layout, card image sized to the screen height so the sheet fits without scrolling
   const compact=!!opts.focus;
-  const st={variant:variants[0],editing:null,addOpen:!copies().length,focus:opts.focus||null};
+  const st={variant:variants[0],editing:null,addOpen:!copies().length,focus:opts.focus||null,fromScan:!opts.focus&&Math.abs(scanPickAt-t0)<1500};
   const priceFor=v=>d?pickPrice(d.pricing,v,d.variants?.normal):(collection.find(x=>x.cardId===id&&x.lang===lang&&x.variant===v)||any)?.price||null;
   const plainRarity=/^(commune|peu commune|common|uncommon|aucune|none)$/i;
 
@@ -240,7 +241,6 @@ async function openSheet(lang,id,opts={}){
         <label>${t('buy_date')}<input type="date" name="date" value="${esc(c.date||'')}"></label>
         <label class="full">${t('notes')}<input maxlength="2000" type="text" name="notes" value="${esc(c.notes||'')}"></label></div></details>
       ${extraFields(c)}
-      ${gcFicheBlock(c)}
       <div class="sh-edbtns"><button type="button" class="btn danger" data-del="${c.uid}" aria-label="${esc(t('delete'))}">🗑<span class="ed-dl"> ${t('delete')}</span></button><span></span><button type="button" class="btn" data-cancel>${t('cancel')}</button><button type="submit" class="btn primary">${t('save')}</button></div>
     </form>`;
   }
@@ -270,6 +270,7 @@ async function openSheet(lang,id,opts={}){
         <div class="sh-chips"><span class="sh-chip">${esc(card.setName)}</span><span class="sh-chip">${esc(num)}</span>${card.rarity?`<span class="sh-chip ${plainRarity.test(card.rarity)?'':'r'}">${plainRarity.test(card.rarity)?'':'★ '}${esc(card.rarity)}</span>`:''}${isReprintSet(card.setId)?`<span class="sh-chip r">♻ ${t('reprint_short')}</span>`:''}${any?.manualCard?`<span class="sh-chip man">✎ ${t('man_tag')}</span>`:''}</div>
         ${card.illu?`<div class="sh-illu">${t('illustrator')} : ${esc(card.illu)}</div>`:''}
         </div></div>
+        ${gcTopBlock(cs)}
         ${priceHero()}
         ${w?`<div class="sh-wish"><span>${HEART}${t('in_wish')}</span><button type="button" class="linkbtn sh-prio ${w.prio?'on':''}" id="shPrio">${w.prio?'★':'☆'} ${t('prio')}</button><button type="button" class="linkbtn" id="shAlert">🔔 ${w.alert?(settings.hidePrices?t('al_active'):`${w.alert.dir==='below'?'≤':'≥'} ${fmtEur(w.alert.price)}`):t('al_short')}</button></div>`:''}
         ${cs.length?`<div class="sh-sec">${t('my_copies')} (${nOwn})</div>${cs.map(copyRow).join('')}${tot?`<div class="sh-tot money"><span>${t('copies_value')}</span><b>${fmtEur(tot)}</b></div>`:''}`:''}
@@ -308,6 +309,8 @@ async function openSheet(lang,id,opts={}){
     const hp=m.querySelector('.sh-hist');if(hp)bindHistPanel(hp,copies().find(x=>x.variant===st.variant)||wishE(),st.variant);
   }
   function bindRest(){
+    // « Vérifier pour la gradation », en haut de la fiche (6 déc.)
+    m.querySelectorAll('[data-gcgo]').forEach(b=>b.onclick=()=>gcOpen(b.dataset.gcgo));
     // copies: edit inline
     m.querySelectorAll('[data-edit]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();st.editing=st.editing===b.dataset.edit?null:b.dataset.edit;st.focus=null;draw();m.querySelector('.sh-editor')?.scrollIntoView({block:'nearest',behavior:'smooth'})});
     m.querySelectorAll('[data-copy]').forEach(r=>r.onclick=()=>r.querySelector('[data-edit]').click());
@@ -317,7 +320,6 @@ async function openSheet(lang,id,opts={}){
       bindPickers(ed);
       ed.querySelector('[data-cancel]').onclick=()=>{st.editing=null;draw()};
       ed.querySelector('[data-del]').onclick=()=>delCopy(ed.dataset.ed);
-      const gcb=ed.querySelector('[data-gcgo]');if(gcb)gcb.onclick=()=>gcOpen(gcb.dataset.gcgo);
       ed.onsubmit=async ev=>{
         ev.preventDefault();
         const c=collection.find(x=>x.uid===ed.dataset.ed);if(!c)return;
@@ -364,10 +366,13 @@ async function openSheet(lang,id,opts={}){
     const plain=x=>!x.buy&&!x.grade&&!x.manual&&!x.alert&&!x.notes;
     const same=plain(e)&&collection.find(x=>x.cardId===e.cardId&&x.lang===e.lang&&x.variant===e.variant&&x.cond===e.cond&&x.status==='owned'&&plain(x));
     if(same){same.qty+=e.qty;same.price=e.price;same.upd=Date.now();pushHistory(same)}else collection.push(e);
+    const added=same||e;
     // got it: the card leaves the wishlist
     const w=wishE();let msg=t('added',{n:card.name});
     if(w){deleted[w.uid]=Date.now();LS.set('pf_deleted',deleted);collection=collection.filter(x=>x!==w);msg=t('added_from_wish',{n:card.name})}
-    saveCollection();closeModal();render();toast(msg);
+    saveCollection();closeModal();render();
+    // ajoutée après un scan : « Vérifier son centrage ? » à la place du message (6 déc.)
+    if(!(st.fromScan&&gcAskAfterScan(added.uid,msg)))toast(msg);
     const hits=checkAlerts(false);if(hits.length)toast('🔔 '+t('alert_toast',{n:hits.length}));
   }
   draw();
