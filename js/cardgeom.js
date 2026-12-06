@@ -445,7 +445,8 @@ function cgDefault(w,h){const ch=Math.min(h*0.8,w*0.8/CG_RATIO),cw=ch*CG_RATIO,x
 // Retour du 3 déc. 2026 : la photo prend toute la place libre de la fenêtre ; glisser à l'intérieur du cadre le déplace en entier (sans
 // sortir de la photo) ; zoom au pincement, aux boutons + / −, à la molette et aux touches + / −, vue déplacée au doigt hors du cadre ;
 // au clavier : flèches = coin choisi, Maj + flèches = cadre entier.
-function cgCornerEditor(box,o,C,done){
+// op.big (gradation) : image plus grande (≈ 72 % de la hauteur de l'écran), coin choisi = zoom ×4 sur ce coin, loupe plus grosse
+function cgCornerEditor(box,o,C,done,op={}){
   const clampP=([px,py])=>[Math.max(0,Math.min(o.w,px)),Math.max(0,Math.min(o.h,py))];
   C=C.map(clampP);let sel=0,z=1,vx=0,vy=0;
   box.innerHTML=`<div class="cg-ed"><canvas class="cg-cv" tabindex="0" role="img" aria-label="${esc(t('cg_canvas'))}"></canvas><canvas class="cg-loupe" hidden></canvas></div>
@@ -458,7 +459,7 @@ function cgCornerEditor(box,o,C,done){
   const src=document.createElement('canvas');src.width=o.w;src.height=o.h;src.getContext('2d').putImageData(new ImageData(o.d,o.w,o.h),0,0);
   // place libre : largeur de la fenêtre, hauteur de l'écran moins le reste de la fenêtre (titre, consigne, boutons)
   cv.style.width=cv.style.height='1px';const md=box.closest('.modal'),avW=Math.max(200,box.clientWidth||320);
-  const avH=Math.max(220,(window.innerHeight||700)-(md?md.getBoundingClientRect().height:300)-12);
+  const avH=op.big?Math.max(320,Math.round((window.innerHeight||700)*0.72)):Math.max(220,(window.innerHeight||700)-(md?md.getBoundingClientRect().height:300)-12);
   const sc=Math.min(avW/o.w,avH/o.h),cssW=Math.floor(o.w*sc),cssH=Math.floor(o.h*sc),dpr=Math.min(2,window.devicePixelRatio||1);
   cv.style.width=cssW+'px';cv.style.height=cssH+'px';cv.width=Math.round(cssW*dpr);cv.height=Math.round(cssH*dpr);
   const x=cv.getContext('2d'),R=12,ZMAX=8,S=()=>sc*z,toS=([px,py])=>[(px-vx)*S(),(py-vy)*S()];
@@ -472,7 +473,7 @@ function cgCornerEditor(box,o,C,done){
       x.lineWidth=i===sel?3:2;x.strokeStyle=i===sel?'#2ee6c8':'#fff';x.stroke()});
   }
   function showLoupe(i){
-    const Z=3,L=110,lx=loupe.getContext('2d'),[px,py]=C[i],[qx,qy]=toS(C[i]);loupe.hidden=false;loupe.width=L*dpr;loupe.height=L*dpr;loupe.style.width=L+'px';loupe.style.height=L+'px';
+    const Z=op.big?4:3,L=op.big?150:110,lx=loupe.getContext('2d'),[px,py]=C[i],[qx,qy]=toS(C[i]);loupe.hidden=false;loupe.width=L*dpr;loupe.height=L*dpr;loupe.style.width=L+'px';loupe.style.height=L+'px';
     loupe.style.left=Math.max(0,Math.min(cssW-L,qx-L/2))+'px';loupe.style.top=(qy-L-28<0?qy+28:qy-L-28)+'px';
     lx.setTransform(dpr,0,0,dpr,0,0);const r=L/(Z*S());lx.drawImage(src,px-r/2,py-r/2,r,r,0,0,L,L);
     lx.strokeStyle='#2ee6c8';lx.lineWidth=1.5;lx.beginPath();lx.moveTo(L/2,0);lx.lineTo(L/2,L);lx.moveTo(0,L/2);lx.lineTo(L,L/2);lx.stroke();
@@ -516,7 +517,7 @@ function cgCornerEditor(box,o,C,done){
     const st=1/S(),d={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,-st],ArrowDown:[0,st]}[ev.key];
     if(!d)return;ev.preventDefault();
     if(ev.shiftKey)shift(C,d[0]*5,d[1]*5);else C[sel]=clampP([C[sel][0]+d[0],C[sel][1]+d[1]]);see(C[sel]);paint()};
-  box.querySelectorAll('[data-cgc]').forEach(b=>b.onclick=()=>{sel=+b.dataset.cgc;selBtns();see(C[sel]);paint();cv.focus({preventScroll:true})});
+  box.querySelectorAll('[data-cgc]').forEach(b=>b.onclick=()=>{sel=+b.dataset.cgc;selBtns();if(op.big){z=Math.max(z,4);const s=S();vx=C[sel][0]-cssW/s/2;vy=C[sel][1]-cssH/s/2;clampView()}else see(C[sel]);paint();cv.focus({preventScroll:true})});
   box.querySelectorAll('[data-cgz]').forEach(b=>b.onclick=()=>{zoomAt(z*(+b.dataset.cgz>0?1.5:1/1.5),cssW/2,cssH/2);cv.focus({preventScroll:true})});
   box.querySelector('[data-cgreset]').onclick=()=>{C=cgDefault(o.w,o.h);z=1;vx=vy=0;paint()};
   box.querySelector('[data-cgok]').onclick=()=>done(cgOrder(C));

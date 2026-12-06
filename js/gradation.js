@@ -368,7 +368,7 @@ function gcBind(box){
   const sk=q('[data-gcskip]');if(sk)sk.onclick=()=>{GC.err=null;GC.step='r';gcDraw()};
   // temps 1 : l'outil des coins partagé avec le scan (js/cardgeom.js), tel quel
   const co=q('#gcCorners');
-  if(co){const P=GC.p[f];cgCornerEditor(co,P.o,P.C,C=>gcCornersOk(f,C));co.querySelector('.cg-cv')?.focus({preventScroll:true})}
+  if(co){const P=GC.p[f];cgCornerEditor(co,P.o,P.C,C=>gcCornersOk(f,C),{big:true});co.querySelector('.cg-cv')?.focus({preventScroll:true})}
   box.querySelectorAll('[data-gcretake]').forEach(b=>b.onclick=()=>{delete GC.p[f];GC.err=null;GC.step=f;gcDraw()});
   const sg=q('[data-gcskewgo]');if(sg)sg.onclick=()=>gcMeasureStep(f,true);
   box.querySelectorAll('[data-gccorners]').forEach(b=>b.onclick=()=>{GC.step=f+'c';gcDraw()});
@@ -420,7 +420,7 @@ function gcEditorBind(box,cv){
   const f=GC.step[0],F=GC[f],W=GC_W,H=GC_H;
   const src=document.createElement('canvas');src.width=W;src.height=H;src.getContext('2d').putImageData(new ImageData(F.w.d,W,H),0,0);
   // carte entière à l'écran avec les boutons dessous (petit téléphone : au plus 60 % de la hauteur)
-  const cssW=Math.min(box.clientWidth||320,360,Math.max(260,(window.innerHeight||700)*0.6)*W/H),cssH=cssW*H/W,dpr=Math.min(2,window.devicePixelRatio||1),sc=cssW/W;
+  const cssW=Math.min(box.clientWidth||320,Math.max(260,(window.innerHeight||700)*0.72)*W/H),cssH=cssW*H/W,dpr=Math.min(2,window.devicePixelRatio||1),sc=cssW/W;
   cv.style.width=cssW+'px';cv.style.height=cssH+'px';cv.width=Math.round(cssW*dpr);cv.height=Math.round(cssH*dpr);
   const x=cv.getContext('2d'),live=box.querySelector('#gcLive'),loupe=box.querySelector('#gcLoupe');
   const lim=k=>{const L=F.L,g=2;return k==='il'?[g,L.ir-g]:k==='ir'?[L.il+g,W-g]:k==='it'?[g,L.ib-g]:[L.it+g,H-g]};
