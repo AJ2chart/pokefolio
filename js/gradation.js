@@ -437,7 +437,8 @@ function gcEditorBind(box,cv){
   function showLoupe(px,py){
     const Z=4,S=110,lx=loupe.getContext('2d');loupe.hidden=false;loupe.width=S*dpr;loupe.height=S*dpr;loupe.style.width=S+'px';loupe.style.height=S+'px';
     loupe.style.left=Math.max(0,Math.min(cssW-S,px*sc-S/2))+'px';loupe.style.top=Math.max(0,py*sc-S-28)+'px';
-    lx.setTransform(dpr,0,0,dpr,0,0);lx.imageSmoothingEnabled=false;const r=S/(Z*sc);
+    lx.setTransform(dpr,0,0,dpr,0,0);lx.imageSmoothingEnabled=false;const r=S/(Z*sc);lx.fillStyle='#000';lx.fillRect(0,0,S,S);   // hors de la carte : noir, pas transparent
+   
     lx.drawImage(src,px-r/2,py-r/2,r,r,0,0,S,S);
     const k=GC.sel;line(lx,k,(F.L[k]-(gcVert(k)?px:py)+r/2)*S/r,S,true,2);
   }
