@@ -50,6 +50,7 @@ Les notes détaillées restent dans le Projet claude.ai « Gleamvault » ; ce fi
 - 6 déc. 2026 — Choix de Claude (à valider) : la proposition après un scan remplace le message « ajoutée » (Oui / Plus tard / Ne plus proposer) et s'arrête d'elle-même après 3 « Plus tard » de suite ; le réglage la remet ; seuils de l'alerte de biais : angle hors de 90° ± 12° ou côtés opposés dans un rapport au-delà de 1,15 (perspective moyenne acceptée, forte signalée).
 - 6 déc. 2026 — Page de notes mise à jour avec les v-162 à v-164 sans attendre le Contrôle béton (exception à la règle, demandée par l'utilisateur pour qu'elle reste à jour).
 - 6 déc. 2026 — Outil des coins de la gradation agrandi (≈ 72 % de la hauteur de l'écran ; bouton de coin = zoom ×4 sur ce coin, loupe plus grosse), demandé par l'utilisateur car l'image était bloquée à 220 px sur téléphone ; choix de Claude (à valider) : le scan garde son outil tel quel.
+- 6 déc. 2026 — 4 lignes de la gradation : la ligne choisie suit le doigt glissé n'importe où sur la carte (plus besoin de viser la ligne près du bord de l'écran, où Android capte le geste retour) ; image et loupe recalées sur la taille réellement affichée (la ligne de droite semblait bloquée).
 
 ## Idées gardées de côté
 - (aucune pour l'instant)

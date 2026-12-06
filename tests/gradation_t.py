@@ -7,7 +7,8 @@
 # biais       : 6 déc. : redressement par les 4 coins : recto et verso des 3 jeux en perspective faible, moyenne et forte, mesurés à
 #               ± 1 point ; perspective forte → alerte « de biais » (pas les autres) ; homographie sabotée (selftest) → l'écart apparaît.
 # vide        : photo sans carte (fond uni) → « Carte non trouvée sur la photo : place ses 4 coins. », rectangle par défaut, pas de plantage.
-# grand       : retour du 6 déc. : sur un téléphone, outil des coins grand (≥ 60 % de la hauteur) et bouton de coin = zoom sur ce coin.
+# grand       : retour du 6 déc. : sur un téléphone, outil des coins grand (≥ 60 % de la hauteur) et bouton de coin = zoom sur ce coin ;
+#               4 lignes : image non rétrécie, ligne choisie suit le doigt glissé n'importe où, atteint le bord, loupe dans l'image.
 # faces       : recto 50/50 + verso 80/20 → pas de PSA 10, « limité par le verso » ; l'inverse → « limité par le recto ».
 # bareme      : les seuils du code correspondent aux textes officiels relevés (PSA, CGC, BGS), statuts « candidate » / « à vérifier ».
 # blanchiment : blanchiment artificiel sur un coin du verso (3 couleurs) → bon coin signalé ; verso propre → RAS.
@@ -180,6 +181,29 @@ def body(s, only):
         p2.click('[data-cgc="2"]'); p2.wait_for_timeout(100)
         after = p2.evaluate(RING)
         s.check(after >= 48 and after - before >= 30, f'grand: bouton « Bas droit » → zoom sur ce coin, son rond au centre de l\'image (avant {before}, après {after} points du rond)')
+        # retour du 6 déc. (2) : ligne de droite « bloquée » : image rétrécie par le style (marges comptées), doigt collé au bord de l'écran
+        p2.click('[data-cgc="0"]'); p2.click('[data-cgok]')
+        p2.wait_for_function("!!document.querySelector('#gcCv,[data-gcskewgo]')", timeout=30000)
+        if p2.locator('[data-gcskewgo]').count(): p2.click('[data-gcskewgo]')
+        p2.wait_for_selector('#gcCv'); p2.wait_for_timeout(200)
+        g = p2.evaluate("""()=>{const r=document.querySelector('#gcCv').getBoundingClientRect();return{w:r.width,css:parseFloat(document.querySelector('#gcCv').style.width),
+          l:r.left,t:r.top,h:r.height,right:innerWidth-r.right,W:GC_W}}""")
+        s.check(abs(g['w'] - g['css']) <= 1 and g['right'] >= 12, f'grand: image des 4 lignes non rétrécie ({g["w"]:.0f} affichés pour {g["css"]:.0f} prévus) et à {g["right"]:.0f} px du bord de l\'écran')
+        p2.click('[data-gcline="ir"]')
+        cx, cy = g['l'] + g['w'] / 2, g['t'] + g['h'] / 2
+        ir0 = p2.evaluate("GC.f.L.ir")
+        p2.mouse.move(cx, cy); p2.mouse.down(); p2.mouse.move(cx - 20, cy, steps=4); p2.mouse.move(cx - 40, cy, steps=4)
+        lp = p2.evaluate("""()=>{const l=document.querySelector('#gcLoupe'),c=document.querySelector('#gcCv').getBoundingClientRect(),r=l.getBoundingClientRect();
+          return{shown:!l.hidden,inside:r.left>=c.left-1&&r.right<=c.right+1&&r.right<=innerWidth}}""")
+        p2.mouse.up(); ir1 = p2.evaluate("GC.f.L.ir"); want = 40 * g['W'] / g['w']
+        s.check(abs(ir0 - ir1 - want) <= 3, f'grand: « Droite » choisie, doigt glissé de 40 px au milieu de la carte → ligne déplacée de {ir0 - ir1:.0f} px d\'image (attendu ≈ {want:.0f})')
+        s.check(lp['shown'] and lp['inside'], f'grand: loupe affichée et dans l\'image pendant le glissement ({lp})')
+        LP = """()=>{const l=document.querySelector('#gcLoupe'),c=document.querySelector('#gcCv').getBoundingClientRect(),r=l.getBoundingClientRect();
+          return{shown:!l.hidden,inside:r.left>=c.left-1&&r.right<=c.right+1&&r.right<=innerWidth}}"""
+        p2.mouse.move(cx, cy); p2.mouse.down(); p2.mouse.move(cx + 300, cy, steps=8); lp2 = p2.evaluate(LP); p2.mouse.up()
+        ir2 = p2.evaluate("GC.f.L.ir")
+        s.check(lp2['shown'] and lp2['inside'], f'grand: ligne au bord de la carte → loupe toujours dans l\'image et l\'écran ({lp2})')
+        s.check(ir2 >= g['W'] - 3, f'grand: la ligne de droite atteint le bord de la carte ({ir2:.0f} / {g["W"]})')
         c2.close()
     if part('bois'):
         for k, (lr, tb) in enumerate([(50, 50), (55, 50)]):
@@ -745,6 +769,9 @@ SABOTAGES = {
     'biais partout':     {'js': [("const GC_ANG=12,GC_SIDE=1.15;", "const GC_ANG=12,GC_SIDE=1.05;")], 'only': 'biais'},
     'petite image':      {'js': [("cgCornerEditor(co,P.o,P.C,C=>gcCornersOk(f,C),{big:true});", "cgCornerEditor(co,P.o,P.C,C=>gcCornersOk(f,C));")], 'only': 'grand'},
     'coin sans zoom':    {'js': [("if(op.big){z=Math.max(z,4);", "if(0){z=Math.max(z,4);")], 'only': 'grand'},
+    'image rétrécie':    {'js': [("const cssW=Math.min(inW,", "const cssW=Math.min(box.clientWidth||320,"), ("const k=W/(r.width||cssW);", "const k=1/sc;")], 'only': 'grand'},
+    'doigt sur la ligne': {'js': [("best=best||GC.sel;", "if(!best)return;")], 'only': 'grand'},
+    'loupe dehors':      {'js': [("loupe.style.left=Math.max(0,Math.min(cssW-S,px*sc-S/2))+'px'", "loupe.style.left=(px*sc-S/2)+'px'")], 'only': 'grand'},
     'pas de défaut':     {'js': [("if(f.err==='cut'&&f.area==null)return{C:cgDefault(o.w,o.h),nocard:true};", "")], 'only': 'vide'},
     'proposition muette': {'js': [("if(!(st.fromScan&&gcAskAfterScan(added.uid,msg)))toast(msg);", "toast(msg);")], 'only': 'parcours'},
     'proposition insistante': {'js': [("(+LS.get('pf_gc_later',0)||0)>=GC_LATER)return false;", "false)return false;")], 'only': 'parcours'},
