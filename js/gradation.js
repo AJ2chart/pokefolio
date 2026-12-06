@@ -79,7 +79,7 @@ function gcElite(gc){
 // « Candidate » : PSA 10 et CGC Gem Mint 10 compatibles au recto ET au verso (recto sans bordure : verso seul), aucun blanchiment
 // signalé, liste entièrement cochée. Tout le reste : « À vérifier ». Appelé aussi par cleanEntry (données venues d'ailleurs).
 function gcStatus(g){
-  if(!g||!g.b)return 'check';
+  if(!g||!g.b||g.f?.sk||g.b.sk)return 'check';   // face mesurée de biais (6 déc.) : jamais « Candidate »
   const p=GRADE_CENTER.psa.grades[0],c=GRADE_CENTER.cgc.grades[0],fv=gcWorst(g.f),bv=gcWorst(g.b);
   const okF=fv==null?!!g.nb:gcFaceState(fv,p.f)==='ok'&&gcFaceState(fv,c.f)==='ok';
   const okB=gcFaceState(bv,p.b)==='ok'&&gcFaceState(bv,c.b)==='ok';
@@ -148,10 +148,11 @@ function gcWhitening(w,auto){
     for(let th=0;th<=Math.PI/2;th+=0.04)for(let r=R-1.2*GC_K;r<=R-0.4*GC_K;r+=GC_K*0.2){cnt[z]++;if(test(cgAt(w,cx+sx*Math.cos(th)*r,cy+sy*Math.sin(th)*r,px),b))hit[z]++}}
   return GC_ZONES.filter(z=>cnt[z]&&hit[z]/cnt[z]>0.03);
 }
-// photo → {err} ou {w (carte redressée), auto (lignes), q (qualité)} ; err : 'cut' (carte coupée ou introuvable), 'small', 'blur', 'glare',
-// 'etui' (carte dans un étui : mesure incertaine), 'recule' (contour au bord de la photo, sans carte entière à l'intérieur)
+// Parcours du 6 déc. : temps 1 = les 4 coins (détection automatique, puis l'outil des coins du scan) ; temps 2 = la mesure sur la
+// carte redressée. gcFind : photo → {C (coins proposés), nocard (rien trouvé : rectangle par défaut à placer)} ou {err} ;
+// err : 'cut' (carte coupée), 'small', 'etui' (carte dans un étui : mesure incertaine), 'recule' (contour au bord de la photo).
 // Principe (3 déc.) : mieux vaut aucune mesure qu'une mesure fausse.
-function gcAnalyze(o){
+function gcFind(o){
   let f=cgFindCard(o),d=null;
   // fond en bois ou à motifs (retour du 3 déc. : « Carte coupée ou introuvable ») : la tache de couleur touche le bord de la photo ; la
   // détection par les bords du scan prend alors le relais, précisée sur la photo entière. Carte dans un étui transparent : le plastique
@@ -167,12 +168,34 @@ function gcAnalyze(o){
   const near=C=>!!C&&C.some(([x,y])=>Math.min(x,y,o.w-x,o.h-y)<Math.min(o.w,o.h)*GC_EDGE);
   const outer=near(d?.corners)?d.corners:near(f.corners)?f.corners:null;
   if(outer)return{err:gcInner(d,outer,near)?'etui':'recule'};
+  // aucune tache assez grande (fond uni sans carte…) : rectangle par défaut et « Carte non trouvée sur la photo : place ses 4 coins. »
+  if(f.err==='cut'&&f.area==null)return{C:cgDefault(o.w,o.h),nocard:true};
   if(f.err)return{err:f.err};
-  const w=cgWarp(o,f.corners,GC_W,GC_H);if(!w)return{err:'cut'};
+  return{C:f.corners};
+}
+// coins validés → carte redressée (homographie vers 63 × 88 mm, 1 056 px de haut) et contrôle de la photo : {err 'blur'|'glare'|'cut'} ou {w, q, auto}
+function gcMeasure(o,C){
+  const w=cgWarp(o,C,GC_W,GC_H);if(!w)return{err:'cut'};
   const q=cgQuality(w,GC_K);
   if(q.glare>GC_GLARE)return{err:'glare',q};
   if(q.sharp<GC_SHARP)return{err:'blur',q};
-  return{w,q,auto:gcAutoLines(w),corners:f.corners};
+  return{w,q,auto:gcAutoLines(w),corners:C};
+}
+// tout automatique (tests et mesures) : coins trouvés puis mesure ; carte introuvable → 'nocard'
+function gcAnalyze(o){
+  const f=gcFind(o);if(f.err)return f;if(f.nocard)return{err:'nocard'};
+  return gcMeasure(o,f.C);
+}
+// photo prise de biais : un angle du quadrilatère hors de 90° ± GC_ANG, ou deux côtés opposés dans un rapport au-delà de GC_SIDE.
+// Le redressement corrige la perspective, mais le côté éloigné perd du détail : la mesure devient moins sûre (face marquée sk).
+const GC_ANG=12,GC_SIDE=1.15;   // réglés sur tests/gradation_t.py (--only biais) : perspective moyenne acceptée, forte signalée
+function gcSkew(C){
+  const L=i=>Math.hypot(C[(i+1)%4][0]-C[i][0],C[(i+1)%4][1]-C[i][1]);
+  let ang=0;
+  for(let i=0;i<4;i++){const p=C[i],a=C[(i+3)%4],b=C[(i+1)%4],u=[a[0]-p[0],a[1]-p[1]],v=[b[0]-p[0],b[1]-p[1]];
+    const c=(u[0]*v[0]+u[1]*v[1])/Math.max(1e-9,Math.hypot(...u)*Math.hypot(...v));ang=Math.max(ang,Math.abs(Math.acos(Math.max(-1,Math.min(1,c)))*180/Math.PI-90))}
+  const side=Math.max(L(0)/Math.max(1e-9,L(2)),L(2)/Math.max(1e-9,L(0)),L(1)/Math.max(1e-9,L(3)),L(3)/Math.max(1e-9,L(1)));
+  return{ang,side,bad:ang>GC_ANG||side>GC_SIDE};
 }
 
 // une carte entière à l'intérieur du contour : proportions 63/88 à 2 % près, loin du bord de la photo
@@ -182,9 +205,11 @@ function gcInner(d,outer,near){
     return a>0.5&&a<0.95&&!near(Q)&&Q.every(p=>cgInside(p,outer))&&Math.abs(cgRatioOf(Q)-63/88)<0.02})}
 
 /* ---------- parcours dans l'app ---------- */
-let GC=null;   // vérification en cours : photos redressées en mémoire seulement le temps de la fenêtre (oubliées à la fermeture)
-const GC_LINES=['ol','il','ir','or','ot','it','ib','ob'];   // x : ol il ir or ; y : ot it ib ob
-const gcVert=k=>k==='ol'||k==='il'||k==='ir'||k==='or';
+// Par face (6 déc.) : photo → les 4 coins (outil des coins du scan, cgCornerEditor) → alerte si la photo est prise de biais →
+// 4 lignes du cadre intérieur sur la carte redressée (les bords extérieurs sont ceux de la carte redressée) → résultat.
+let GC=null;   // vérification en cours : photos et cartes redressées en mémoire seulement le temps de la fenêtre (oubliées à la fermeture)
+const GC_LINES=['il','ir','it','ib'];   // x : il ir ; y : it ib
+const gcVert=k=>k==='il'||k==='ir';
 // pastille d'un exemplaire vérifié (Collection, fiche) : aucune somme, visible aussi en Mode Safe
 // le statut est toujours recalculé (barème du code, pas celui d'une ancienne version ou d'un fichier)
 const gcSt=e=>e?.gc&&!e.grade?.co&&e.status!=='wish'?gcStatus(e.gc):null;
@@ -192,21 +217,29 @@ function gcBadge(g,withText){
   if(!g)return '';
   const st=gcStatus(g),lab=t('gc_st_'+st);
   return withText?`<span class="gcpill ${st}">${st==='cand'?'★':'?'} ${t('gc_badge_'+st)}</span>`
-    :`<span class="gcbadge ${st}" role="img" aria-label="${esc(lab)}" title="${esc(lab)}">${st==='cand'?'★':'?'}</span>`;
+    :`<span class="gcbadge ${st}" role="img" aria-label="${esc(lab)}" title="${esc(lab)}">${st==='cand'?'★':'?'}<b>${t('gc_badge_'+st)}</b></span>`;
 }
-// bloc replié dans l'éditeur d'un exemplaire (près de la gradation) ; rien pour une carte déjà gradée
-function gcFicheBlock(c){
-  if(!c||c.grade?.co||c.status==='wish')return '';
-  const g=c.gc,fv=gcWorst(g?.f),bv=gcWorst(g?.b);
-  return `<details class="full extra gc-fold"><summary>🔍 ${t('gc_title')}</summary><div class="gc-fold-in">${g?`<p class="small" style="margin:0">${
-      gcBadge(g,true)} <span class="muted">${t('gc_checked_on',{d:fmtDate(g.d)})}</span></p><p class="small muted" style="margin:0">${
-      t('gc_face_f')} : ${fv!=null?gcPct(fv*10):g.nb?t('gc_nb_short'):t('gc_not_measured')} · ${t('gc_face_b')} : ${bv!=null?gcPct(bv*10):t('gc_not_measured')}</p>`
-    :`<p class="small muted" style="margin:0">${t('gc_intro')}</p>`}<button type="button" class="btn" data-gcgo="${esc(c.uid)}">🔍 ${
-      t(g?'gc_redo':'gc_go')}</button></div></details>`;
+// résumé en une ligne : note PSA maximale permise par le centrage (la face la plus faible décide)
+function gcSummary(g){
+  const r=gcGrades(g).find(x=>x.co==='psa');if(!r)return '';
+  if(r.need)return t(r.need==='b'?'gc_sum_need_b':'gc_sum_need_f');
+  const S=GRADE_CENTER.psa;
+  return t('gc_sum',{g:r.g?`PSA ${r.g}`:t('gc_below',{g:`PSA ${S.grades[S.grades.length-1].g}`})})+(r.st==='lim'?` (${t('gc_lim')})`:'');
+}
+// en haut de la fiche (6 déc.) : un bouton bien visible par exemplaire possédé et non gradé ; résumé s'il est déjà vérifié
+function gcTopBlock(cs){
+  const el=cs.filter(c=>!c.grade?.co&&c.status!=='wish');if(!el.length)return '';
+  const many=el.length>1;
+  return `<div class="gc-top" role="group" aria-label="${esc(t('gc_title'))}">${el.map(c=>{
+    const g=c.gc,who=many?`<span class="gc-who">${t('v_'+c.variant)} · ${esc(c.cond||'NM')}</span>`:'';
+    return `<div class="gc-trow">${g?`<div class="gc-tsum">${who}${gcBadge(g,true)} <b>${esc(gcSummary(g))}</b> <span class="muted small">${
+      t('gc_checked_on',{d:fmtDate(g.d)})}${g.f?.sk||g.b?.sk?' · '+t('gc_sk_short'):''}</span></div><button type="button" class="btn btn-sm" data-gcgo="${
+      esc(c.uid)}">🔍 ${t('gc_redo')}</button>`:`${who?`<div class="gc-tsum">${who}</div>`:''}<button type="button" class="btn gc-go" data-gcgo="${
+      esc(c.uid)}">🔍 ${t('gc_go')}</button>${many?'':`<p class="small muted gc-intro">${t('gc_intro')}</p>`}`}</div>`}).join('')}</div>`;
 }
 function gcOpen(uid){
   const e=collection.find(x=>x.uid===uid);if(!e||e.grade?.co||e.status==='wish')return;
-  GC={uid,step:'f',f:null,b:null,err:null,busy:false,ask:false,chk:GC_CHK.map((_,i)=>e.gc?.chk?.[i]===true),sel:'il'};
+  GC={uid,step:'f',p:{},f:null,b:null,err:null,busy:false,ask:false,chk:GC_CHK.map((_,i)=>e.gc?.chk?.[i]===true),sel:'il'};
   openModal('<div class="mpad gc" id="gcBox"></div>','gcm');
   const root=document.getElementById('modalRoot');
   root.querySelector('#mclose').onclick=()=>{GC=null;closeModal();openEntry(uid)};
@@ -223,7 +256,11 @@ function gcDraw(){
   const e=collection.find(x=>x.uid===GC.uid);if(!e){closeModal();return}
   const head=`<h2 class="gc-h">🔍 ${t('gc_title')}</h2><p class="muted small gc-card">${esc(e.name)} · ${esc(e.setName||'')}</p>${gcSteps()}`;
   const s=GC.step;
+  // l'outil des coins mesure la place libre de la fenêtre : on vide d'abord l'étape précédente
+  box.innerHTML='';
   if(s==='f'||s==='b')box.innerHTML=head+gcPhotoStep(s);
+  else if(s==='fc'||s==='bc')box.innerHTML=head+gcCornerStep(s[0]);
+  else if(s==='fk'||s==='bk')box.innerHTML=head+gcSkewStep();
   else if(s==='fa'||s==='ba')box.innerHTML=head+gcAdjustStep(s[0]);
   else box.innerHTML=head+gcResult();
   if(GC.shown!==s){GC.shown=s;const ov=document.getElementById('ov');if(ov)ov.scrollTop=0}   // nouvelle étape : affichée depuis le haut
@@ -241,29 +278,53 @@ function gcPhotoStep(f){
       /* photo déjà prise (galerie) : même analyse que l'appareil photo */}<button type="button" class="btn" data-gcgal>🖼️ ${t('scan_live_import')}</button>${
       f==='b'?`<button type="button" class="linkbtn" data-gcskip>${t('gc_skip_b')}</button>`:''}</div>`}`;
 }
+// temps 1 : les 4 coins de la carte, avec l'outil du scan (détection automatique, loupe, coins, zoom −/+, Recentrer, Valider)
+function gcCornerStep(f){
+  const P=GC.p[f];
+  return `${P.nocard?`<div class="gc-err" role="alert"><b>${t('scan_nocard')}</b></div>`:''}<p class="small"><b>${t('gc_corners')}</b> — ${t('cg_adjust_d')}</p>
+    <div id="gcCorners" class="gc-corners"></div>
+    <div class="gc-btns"><button type="button" class="linkbtn" data-gcretake>📷 ${t('gc_retake')}</button></div>`;
+}
+// photo prise trop de biais : reprendre, ou continuer (face marquée « de biais », jamais « Candidate »)
+function gcSkewStep(){
+  return `<div class="gc-err" role="alert"><b>⚠ ${t('gc_skew_q')}</b><div class="gc-btns"><button type="button" class="btn primary" data-gcretake>📷 ${
+    t('gc_retake')}</button><button type="button" class="btn" data-gcskewgo>${t('gc_skew_go')}</button></div></div>
+    <div class="gc-btns"><button type="button" class="linkbtn" data-gccorners>${t('gc_back_corners')}</button></div>`;
+}
+// temps 2 : les 4 lignes du cadre intérieur, mêmes commandes que l'outil des coins (loupe, boutons, −/+ d'un pixel)
 function gcAdjustStep(f){
   const F=GC[f],m=F.show?gcRatio(F.L):null;
   const nbMsg=F.nb&&(f==='b'||!F.manual)?`<div class="gc-err gc-nb" role="status"><b>${t(f==='f'?'gc_nb_f':'gc_nb_b')}</b></div>`:'';
+  const back=`<button type="button" class="btn" data-gccorners>${t('gc_back_corners')}</button>`;
   if(f==='f'&&F.nb&&!F.manual)return `${nbMsg}<div class="gc-btns"><button type="button" class="btn primary" data-gcnbskip>${t('gc_nb_skip')}</button>${''
-    }<button type="button" class="btn" data-gcmanual>${t('gc_manual')}</button></div>`;
-  return `${nbMsg}<p class="small"><b>${t('gc_adjust')}</b> — ${t('gc_adjust_d')}</p>
+    }<button type="button" class="btn" data-gcmanual>${t('gc_manual')}</button>${back}</div>`;
+  return `${nbMsg}${F.sk?`<p class="small gc-warn">⚠ ${t('gc_sk_mark')}</p>`:''}<p class="small"><b>${t('gc_adjust')}</b> — ${t('gc_adjust_d')}</p>
     <div class="gc-ed"><canvas class="gc-cv" id="gcCv" tabindex="0" role="img" aria-label="${esc(t('gc_canvas'))}"></canvas><canvas class="gc-loupe" id="gcLoupe" hidden></canvas></div>
-    <div class="gc-lines" role="group" aria-label="${esc(t('gc_lines'))}">${GC_LINES.map(k=>`<button type="button" class="chip ${GC.sel===k?'on':''}" data-gcline="${k}" aria-pressed="${
-      GC.sel===k}">${t('gc_line_'+k)}</button>`).join('')}</div>
-    <p class="gc-live" id="gcLive" aria-live="polite">${gcLiveText(m)}</p>
-    <div class="gc-btns"><button type="button" class="btn" data-gcreset>${t('gc_reset')}</button><button type="button" class="btn primary" data-gcnext>${t('gc_next')}</button></div>`;
+    <div class="cg-bar"><div class="gc-lines" role="group" aria-label="${esc(t('gc_lines'))}">${GC_LINES.map(k=>`<button type="button" class="chip ${
+      GC.sel===k?'on':''}" data-gcline="${k}" aria-pressed="${GC.sel===k}">${t('gc_ln_'+k)}</button>`).join('')}</div>
+    <div class="cg-zoom"><button type="button" class="chip" data-gcstep="-1" aria-label="${esc(t('gc_px_minus'))}">−</button><button type="button" class="chip" data-gcstep="1" aria-label="${
+      esc(t('gc_px_plus'))}">+</button></div></div>
+    <p class="gc-live" id="gcLive" aria-live="polite">${gcLiveHtml(m,f)}</p><p class="small muted gc-leg">${t('gc_live_leg')}</p>
+    <div class="gc-btns"><button type="button" class="btn" data-gcreset>${t('gc_reset')}</button>${back}<button type="button" class="btn primary" data-gcnext>${t('gc_next')}</button></div>`;
 }
-const gcLiveText=m=>m?`${t('gc_lr')} ${gcPct(m.lr)} · ${t('gc_tb')} ${gcPct(m.tb)}`:'—';
-// la mesure enregistrable de l'état en cours
+// ratios en direct, colorés comme la zone du barème PSA 10 de la face (vert : compatible, orange : limite, rouge : au-delà)
+function gcLiveHtml(m,f){
+  if(!m)return '—';
+  const P=GRADE_CENTER.psa.grades[0],one=v=>{const s=gcFaceState(v/10,f==='f'?P.f:P.b);
+    return `<b class="gc-${s}" title="${esc(t('gc_live_'+s))}">${gcPct(v)} ${s==='ok'?'✓':s==='lim'?'≈':'✗'}</b>`};
+  return `${t('gc_lr')} ${one(m.lr)} · ${t('gc_tb')} ${one(m.tb)}`;
+}
+// la mesure enregistrable de l'état en cours ; sk : face mesurée de biais
 function gcCurrent(){
-  const f=GC.f,b=GC.b;
-  const g={d:today(),f:f&&(!f.nb||f.manual)?gcRatio(f.L):null,b:b?gcRatio(b.L):null,edges:{b:b?b.white:[]},chk:GC.chk.slice(),nb:!!f?.nb};
+  const f=GC.f,b=GC.b,face=F=>{const m=gcRatio(F.L);return m&&F.sk?{...m,sk:true}:m};
+  const g={d:today(),f:f&&(!f.nb||f.manual)?face(f):null,b:b?face(b):null,edges:{b:b?b.white:[]},chk:GC.chk.slice(),nb:!!f?.nb};
   g.st=gcStatus(g);return g;
 }
 function gcResult(){
   const g=gcCurrent(),fv=gcWorst(g.f),bv=gcWorst(g.b),P=GRADE_CENTER.psa.grades[0];
   const face=(k,m,v,extra)=>{const st=v==null?'na':gcFaceState(v,k==='f'?P.f:P.b);
     return `<div class="gc-face"><div class="gc-fh"><b>${t('gc_face_'+k)}</b><span>${m?`${t('gc_lr')} ${gcPct(m.lr)} · ${t('gc_tb')} ${gcPct(m.tb)}`:extra}</span></div>${
+      m?.sk?`<p class="small gc-warn">⚠ ${t('gc_sk_mark')}</p>`:''}${
       v!=null?`<div class="gc-bar ${st}" role="img" aria-label="${esc(t('gc_face_'+k)+' '+gcPct(v*10))}"><i style="width:${Math.max(4,Math.min(100,(v-50)*2))}%"></i><b class="gc-mark" style="left:${
       ((k==='f'?P.f[0]:P.b)-50)*2}%" title="PSA 10"></b></div>`:''}</div>`};
   const grades=gcGrades(g).map(r=>{const S=GRADE_CENTER[r.co];
@@ -294,18 +355,24 @@ function gcResult(){
     <div class="gc-btns gc-save"><button type="button" class="btn primary" data-gcsave>${t('gc_save')}</button></div>`;
 }
 function gcBind(box){
-  const q=s=>box.querySelector(s);
+  const q=s=>box.querySelector(s),f=GC.step[0];
   const inp=q('#gcFile'),ph=q('[data-gcphoto]');
   // sans caméra utilisable par la page (vieux navigateur) : l'appareil photo du téléphone, comme avant
   if(ph&&inp){ph.onclick=()=>{if(!navigator.mediaDevices?.getUserMedia)return inp.click();GC.cam=true;GC.err=null;gcDraw()};
-    inp.onchange=()=>{const f=inp.files?.[0];if(f)gcPhoto(GC.step,f)}}
+    inp.onchange=()=>{const fl=inp.files?.[0];if(fl)gcPhoto(GC.step,fl)}}
   const cam=q('#gcCam');
   if(cam&&!cam.firstChild){const step=GC.step;scanLive(null,src=>{if(!GC)return;GC.cam=false;gcPhoto(step,null,src.pixels)},{host:cam,game:'pk',mode:'gradation',max:2000,
     anyGlare:true,title:step==='f'?'gc_photo_f':'gc_photo_b',onImport:()=>{GC.cam=false;gcDraw();document.getElementById('gcGal')?.click()},onCancel:()=>{GC.cam=false;gcDraw()}})}
   const gal=q('#gcGal'),gb=q('[data-gcgal]');
-  if(gb&&gal){gb.onclick=()=>gal.click();gal.onchange=()=>{const f=gal.files?.[0];if(f)gcPhoto(GC.step,f)}}
+  if(gb&&gal){gb.onclick=()=>gal.click();gal.onchange=()=>{const fl=gal.files?.[0];if(fl)gcPhoto(GC.step,fl)}}
   const sk=q('[data-gcskip]');if(sk)sk.onclick=()=>{GC.err=null;GC.step='r';gcDraw()};
-  const ns=q('[data-gcnbskip]');if(ns)ns.onclick=()=>{GC.step='b';gcDraw()};
+  // temps 1 : l'outil des coins partagé avec le scan (js/cardgeom.js), tel quel
+  const co=q('#gcCorners');
+  if(co){const P=GC.p[f];cgCornerEditor(co,P.o,P.C,C=>gcCornersOk(f,C));co.querySelector('.cg-cv')?.focus({preventScroll:true})}
+  box.querySelectorAll('[data-gcretake]').forEach(b=>b.onclick=()=>{delete GC.p[f];GC.err=null;GC.step=f;gcDraw()});
+  const sg=q('[data-gcskewgo]');if(sg)sg.onclick=()=>gcMeasureStep(f,true);
+  box.querySelectorAll('[data-gccorners]').forEach(b=>b.onclick=()=>{GC.step=f+'c';gcDraw()});
+  const ns=q('[data-gcnbskip]');if(ns)ns.onclick=()=>{GC.step=GC.b?'r':'b';gcDraw()};
   const mn=q('[data-gcmanual]');if(mn)mn.onclick=()=>{GC.f.manual=true;GC.f.show=true;gcDraw()};
   box.querySelectorAll('[data-gcgob]').forEach(b=>b.onclick=()=>{GC.ask=false;GC.err=null;GC.step='b';gcDraw()});
   const fo=q('[data-gcforce]');if(fo)fo.onclick=()=>gcSave(true);
@@ -314,19 +381,32 @@ function gcBind(box){
   const cv=q('#gcCv');if(cv)gcEditorBind(box,cv);
   box.querySelectorAll('[data-gcz]').forEach(c=>gcZoomDraw(c,c.dataset.gcz[0],c.dataset.gcz.slice(1)));
 }
-async function gcPhoto(step,file,px){   // file : photo choisie ; px : photo de la caméra guidée (déjà en pixels)
+// photo choisie (file) ou de la caméra guidée (px, déjà en pixels) → coins proposés → temps 1
+async function gcPhoto(step,file,px){
   GC.busy=true;GC.err=null;gcDraw();
   await new Promise(r=>setTimeout(r,40));   // le message « Mesure en cours » s'affiche avant le calcul
-  let r;
-  try{if(px)r=gcAnalyze(px);else{const url=URL.createObjectURL(file);
-    try{const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url});r=gcAnalyze(cgPixels(img))}finally{URL.revokeObjectURL(url)}}}
+  let o=px||null,r;
+  try{if(!o){const url=URL.createObjectURL(file);
+    try{const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url});o=cgPixels(img)}finally{URL.revokeObjectURL(url)}}
+    r=gcFind(o)}
   catch(_){r={err:/hei[cf]/i.test((file&&file.type||'')+' '+(file&&file.name||''))?'heic':'read'}}   // HEIC que ce navigateur ne lit pas : le dire
   if(!GC)return;
   GC.busy=false;
   if(r.err){GC.err=r.err;gcDraw();return}
-  const F={w:r.w,auto:r.auto.L,L:{...r.auto.L},nb:r.auto.nb,manual:false,show:!r.auto.nb};
-  if(step==='b'){F.white=r.auto.nb?[]:gcWhitening(r.w,r.auto);if(F.nb){F.manual=true;F.show=true}}
-  GC[step]=F;GC.step=step+'a';gcDraw();
+  GC.p[step]={o,C:r.C,nocard:!!r.nocard};GC.step=step+'c';gcDraw();
+}
+// coins validés : alerte si la photo est prise de biais, sinon redressement et mesure
+function gcCornersOk(f,C){
+  if(!GC)return;const P=GC.p[f];P.C=C;P.nocard=false;
+  if(gcSkew(C).bad){GC.step=f+'k';gcDraw();return}
+  gcMeasureStep(f,false);
+}
+function gcMeasureStep(f,sk){
+  const P=GC.p[f],r=gcMeasure(P.o,P.C);
+  if(r.err){delete GC.p[f];GC.err=r.err;GC.step=f;gcDraw();return}   // floue, reflet : « Reprendre une photo » avec la raison
+  const F={w:r.w,auto:r.auto.L,L:{...r.auto.L},nb:r.auto.nb,manual:false,show:!r.auto.nb,sk};
+  if(f==='b'){F.white=r.auto.nb?[]:gcWhitening(r.w,r.auto);if(F.nb){F.manual=true;F.show=true}}
+  GC[f]=F;GC.step=f+'a';gcDraw();
 }
 function gcSave(force){
   const e=collection.find(x=>x.uid===GC.uid);if(!e)return;
@@ -335,30 +415,32 @@ function gcSave(force){
   e.gc=g;e.upd=Date.now();saveCollection();
   const uid=GC.uid;GC=null;closeModal();render();toast(t('gc_saved'));openEntry(uid);
 }
-// éditeur : la carte redressée, 8 lignes déplaçables au doigt (loupe) ou au clavier (flèches, Maj = ×10)
+// éditeur : la carte redressée, 4 lignes déplaçables au doigt (loupe), aux boutons −/+ (1 pixel) ou au clavier (flèches, Maj = ×10)
 function gcEditorBind(box,cv){
   const f=GC.step[0],F=GC[f],W=GC_W,H=GC_H;
   const src=document.createElement('canvas');src.width=W;src.height=H;src.getContext('2d').putImageData(new ImageData(F.w.d,W,H),0,0);
-  const cssW=Math.min(box.clientWidth||320,360),cssH=cssW*H/W,dpr=Math.min(2,window.devicePixelRatio||1),sc=cssW/W;
+  // carte entière à l'écran avec les boutons dessous (petit téléphone : au plus 60 % de la hauteur)
+  const cssW=Math.min(box.clientWidth||320,360,Math.max(260,(window.innerHeight||700)*0.6)*W/H),cssH=cssW*H/W,dpr=Math.min(2,window.devicePixelRatio||1),sc=cssW/W;
   cv.style.width=cssW+'px';cv.style.height=cssH+'px';cv.width=Math.round(cssW*dpr);cv.height=Math.round(cssH*dpr);
   const x=cv.getContext('2d'),live=box.querySelector('#gcLive'),loupe=box.querySelector('#gcLoupe');
-  const lim=k=>{const L=F.L,g=2;return k==='ol'?[0,L.il-g]:k==='il'?[L.ol+g,L.ir-g]:k==='ir'?[L.il+g,L.or-g]:k==='or'?[L.ir+g,W]:
-    k==='ot'?[0,L.it-g]:k==='it'?[L.ot+g,L.ib-g]:k==='ib'?[L.it+g,L.ob-g]:[L.ib+g,H]};
+  const lim=k=>{const L=F.L,g=2;return k==='il'?[g,L.ir-g]:k==='ir'?[L.il+g,W-g]:k==='it'?[g,L.ib-g]:[L.it+g,H-g]};
   const set=(k,v)=>{const[a,b]=lim(k);F.L[k]=Math.max(a,Math.min(b,v));F.show=true};
+  const line=(c,k,v,len,on,w)=>{c.beginPath();if(gcVert(k)){c.moveTo(v,0);c.lineTo(v,len)}else{c.moveTo(0,v);c.lineTo(len,v)}
+    c.strokeStyle='rgba(0,0,0,.6)';c.lineWidth=w+2;c.stroke();c.strokeStyle=on?'#2ee6c8':'#ff4fa3';c.lineWidth=w;c.stroke()};
   function paint(){
     x.setTransform(dpr,0,0,dpr,0,0);x.drawImage(src,0,0,cssW,cssH);
-    for(const k of GC_LINES){const v=F.L[k]*sc,on=k===GC.sel;x.save();x.strokeStyle=k[0]==='o'?'#ff4fa3':'#2ee6c8';x.lineWidth=on?2.5:1.5;
-      if(k[0]==='o')x.setLineDash([5,4]);x.beginPath();if(gcVert(k)){x.moveTo(v,0);x.lineTo(v,cssH)}else{x.moveTo(0,v);x.lineTo(cssW,v)}x.stroke();x.restore()}
-    if(F.show)live.textContent=gcLiveText(gcRatio(F.L));
+    for(const k of GC_LINES){const on=k===GC.sel;line(x,k,F.L[k]*sc,gcVert(k)?cssH:cssW,on,on?2.5:1.5)}
+    if(F.show)live.innerHTML=gcLiveHtml(gcRatio(F.L),f);
   }
   function showLoupe(px,py){
     const Z=4,S=110,lx=loupe.getContext('2d');loupe.hidden=false;loupe.width=S*dpr;loupe.height=S*dpr;loupe.style.width=S+'px';loupe.style.height=S+'px';
     loupe.style.left=Math.max(0,Math.min(cssW-S,px*sc-S/2))+'px';loupe.style.top=Math.max(0,py*sc-S-28)+'px';
     lx.setTransform(dpr,0,0,dpr,0,0);lx.imageSmoothingEnabled=false;const r=S/(Z*sc);
     lx.drawImage(src,px-r/2,py-r/2,r,r,0,0,S,S);
-    const k=GC.sel,v=(F.L[k]-(gcVert(k)?px:py)+r/2)*S/r;lx.strokeStyle=k[0]==='o'?'#ff4fa3':'#2ee6c8';lx.lineWidth=2;lx.beginPath();
-    if(gcVert(k)){lx.moveTo(v,0);lx.lineTo(v,S)}else{lx.moveTo(0,v);lx.lineTo(S,v)}lx.stroke();
+    const k=GC.sel;line(lx,k,(F.L[k]-(gcVert(k)?px:py)+r/2)*S/r,S,true,2);
   }
+  // loupe au clavier ou aux boutons : centrée sur le milieu de la ligne choisie
+  const loupeOn=()=>{const k=GC.sel;showLoupe(gcVert(k)?F.L[k]:W/2,gcVert(k)?H/2:F.L[k])};
   const pos=ev=>{const r=cv.getBoundingClientRect();return[(ev.clientX-r.left)/sc,(ev.clientY-r.top)/sc]};
   let drag=null;
   cv.onpointerdown=ev=>{const[px,py]=pos(ev);let best=null,bd=22/sc;
@@ -368,8 +450,10 @@ function gcEditorBind(box,cv){
   cv.onpointerup=cv.onpointercancel=()=>{drag=null;loupe.hidden=true};
   cv.onkeydown=ev=>{const k=GC.sel,st=ev.shiftKey?10:1,d={ArrowLeft:-st,ArrowRight:st,ArrowUp:-st,ArrowDown:st}[ev.key];
     if(d==null||gcVert(k)!==(ev.key==='ArrowLeft'||ev.key==='ArrowRight'))return;ev.preventDefault();set(k,F.L[k]+d);paint()};
+  cv.onblur=()=>{if(!drag)loupe.hidden=true};
   const selBtns=()=>box.querySelectorAll('[data-gcline]').forEach(b=>{const on=b.dataset.gcline===GC.sel;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
   box.querySelectorAll('[data-gcline]').forEach(b=>b.onclick=()=>{GC.sel=b.dataset.gcline;selBtns();paint();cv.focus({preventScroll:true})});
+  box.querySelectorAll('[data-gcstep]').forEach(b=>b.onclick=()=>{set(GC.sel,F.L[GC.sel]+(+b.dataset.gcstep));paint();loupeOn()});
   box.querySelector('[data-gcreset]').onclick=()=>{F.L={...F.auto};paint()};
   box.querySelector('[data-gcnext]').onclick=()=>{if(f==='f'){F.show=true;GC.step=GC.b?'r':'b'}else GC.step='r';GC.err=null;gcDraw()};
   paint();
@@ -384,4 +468,23 @@ function gcZoomDraw(c,f,z){
   if(f==='b'&&F.white?.includes(z)){x.strokeStyle='#ff3b3b';x.lineWidth=3;x.beginPath();
     const cx=z.includes('l')?14:z.includes('r')?c.width-14:c.width/2,cy=z.includes('t')?14:z.includes('b')?c.height-14:c.height/2;
     x.arc(cx,cy,24,0,Math.PI*2);x.stroke();c.classList.add('hit')}
+}
+// juste après l'ajout d'une carte par scan (6 déc.) : proposition discrète, à la place du message « ajoutée » ; « Plus tard »
+// GC_LATER fois de suite → plus proposée (le réglage la remet) ; « Ne plus proposer » → réglage coupé
+const GC_LATER=3;
+function gcAskAfterScan(uid,msg){
+  const e=collection.find(x=>x.uid===uid);
+  if(!e||e.grade?.co||e.status==='wish'||settings.gcAsk===false||(+LS.get('pf_gc_later',0)||0)>=GC_LATER)return false;
+  document.querySelectorAll('.toast').forEach(x=>x.remove());
+  const d=document.createElement('div');d.className='toast gc-ask';d.setAttribute('role','region');d.setAttribute('aria-label',t('gc_ask_t'));
+  d.innerHTML=`<p class="gc-ask-t"><span>${esc(msg)}</span> <b>🔍 ${t('gc_ask_t')}</b></p><div class="gc-ask-b"><button type="button" class="btn primary btn-sm" data-gcyes>${
+    t('gc_ask_yes')}</button><button type="button" class="btn btn-sm" data-gclater>${t('gc_ask_later')}</button><button type="button" class="linkbtn small" data-gcnever>${
+    t('gc_ask_never')}</button></div>`;
+  document.body.appendChild(d);
+  const tm=setTimeout(()=>d.remove(),15000);   // sans réponse : rien n'est compté
+  const done=()=>{clearTimeout(tm);d.remove()};
+  d.querySelector('[data-gcyes]').onclick=()=>{done();LS.set('pf_gc_later',0);gcOpen(uid)};
+  d.querySelector('[data-gclater]').onclick=()=>{done();const n=(+LS.get('pf_gc_later',0)||0)+1;LS.set('pf_gc_later',n);if(n>=GC_LATER)toast(t('gc_ask_paused'))};
+  d.querySelector('[data-gcnever]').onclick=()=>{done();settings.gcAsk=false;saveSettings();toast(t('gc_ask_off'))};
+  return true;
 }

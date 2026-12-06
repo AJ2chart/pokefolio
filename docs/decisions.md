@@ -46,6 +46,8 @@ Les notes détaillées restent dans le Projet claude.ai « Gleamvault » ; ce fi
 - 4 déc. 2026 — Point A4 ajouté au brief RETEX 1 (photo de la galerie) ; v-162 publiée avec l'accord de l'utilisateur après les vérifications au vert.
 - 6 déc. 2026 — « Importer une photo » ajouté aussi à « Vérifier pour la gradation » (demandé par l'utilisateur, qui l'y cherchait) ; v-163 publiée avec son accord après les vérifications au vert.
 - 6 déc. 2026 — Caméra guidée du scan branchée sur « Vérifier pour la gradation » (choisi par l'utilisateur : photos mieux cadrées et nettes, donc mesures plus souvent acceptées) ; tout reflet sur la carte y bloque la photo automatique.
+- 6 déc. 2026 — « Vérification avant gradation » mise en avant (bouton en haut de la fiche, proposition après un scan, filtre en pastilles dans la Collection) et mesure en deux temps par face (les 4 coins avec l'outil du scan → redressement, puis 4 lignes du cadre intérieur), car la fonction était cachée et la mesure faussée par une photo pas bien droite (brief `docs/briefs/gradation-centrage.md`).
+- 6 déc. 2026 — Choix de Claude (à valider) : la proposition après un scan remplace le message « ajoutée » (Oui / Plus tard / Ne plus proposer) et s'arrête d'elle-même après 3 « Plus tard » de suite ; le réglage la remet ; seuils de l'alerte de biais : angle hors de 90° ± 12° ou côtés opposés dans un rapport au-delà de 1,15 (perspective moyenne acceptée, forte signalée).
 - 6 déc. 2026 — Page de notes mise à jour avec les v-162 à v-164 sans attendre le Contrôle béton (exception à la règle, demandée par l'utilisateur pour qu'elle reste à jour).
 
 ## Idées gardées de côté

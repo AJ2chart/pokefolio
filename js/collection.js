@@ -65,6 +65,13 @@ function render(){
 
 /* ============ view: collection ============ */
 const cfilter={q:'',set:'',lang:'',gc:''};let cfOpen=false;
+// filtre « Gradation » : '' toutes, 'cand' candidates, 'check' à vérifier, 'none' pas encore vérifiées (cartes gradées exclues)
+const gcFilterOk=(e,k)=>k==='none'?!e.gc&&!e.grade?.co:gcSt(e)===k;
+function gcFilterRow(owned){
+  if(!owned.some(e=>!e.grade?.co))return '';
+  return `<div class="cf-gc" role="group" aria-label="${esc(t('gc_filter'))}"><span class="cf-gcl">🔍 ${t('gc_filter')}</span>${['','cand','check','none'].map(k=>
+    `<button type="button" class="chip ${cfilter.gc===k?'on':''}" data-cgf="${k}" aria-pressed="${cfilter.gc===k}">${t(k?'gc_fc_'+k:'gc_fc_all')}</button>`).join('')}</div>`;
+}
 function viewCollection(m){
   const owned=collection.filter(e=>e.status!=='wish'&&inView(e));
   const tt=totals(owned);
@@ -89,11 +96,10 @@ function viewCollection(m){
       <label class="searchbox"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input maxlength="100" type="text" id="cq" aria-label="${t('filter_collection')}" placeholder="${t('filter_collection')}" value="${esc(cfilter.q)}"></label>
       <button type="button" class="btn cf-toggle ${cfOpen?'on':''}" id="cfToggle" aria-expanded="${cfOpen}" aria-label="${t('filters')}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="cf-lbl">${t('filters')}</span><span class="cf-count" id="cfCount"></span></button>
     </div>
+    ${gcFilterRow(owned)}
     <div class="cf-panel ${cfOpen?'open':''}" id="cfPanel">
       <select id="cset" aria-label="${t('set')}"><option value="">${t('all_sets')}</option>${sets.sort((a,b)=>a.n.localeCompare(b.n)).map(s=>`<option value="${esc(s.k)}" ${cfilter.set===s.k?'selected':''}>${esc(s.n)}</option>`).join('')}</select>
       <select id="clang" aria-label="${t('card_lang')}"><option value="">${t('all_langs')}</option><option value="fr" ${cfilter.lang==='fr'?'selected':''}>Français</option><option value="en" ${cfilter.lang==='en'?'selected':''}>English</option><option value="ja" ${cfilter.lang==='ja'?'selected':''}>日本語</option></select>
-      ${owned.some(e=>gcSt(e))?`<select id="cgc" aria-label="${t('gc_filter')}">${['','cand','check'].map(k=>`<option value="${k}" ${cfilter.gc===k?'selected':''}>${
-        t(k?'gc_f_'+k:'gc_f_all')}</option>`).join('')}</select>`:''}
       <select id="csort" class="cf-sort" aria-label="${t('sort_label')}">${['value','gain','added','name','set'].map(s=>`<option value="${s}" ${settings.sort===s?'selected':''}>${t('sort_'+s)}</option>`).join('')}</select>
     </div>
   </div>
@@ -106,10 +112,10 @@ function viewCollection(m){
   m.querySelectorAll('details.fold').forEach(d=>d.addEventListener('toggle',()=>{settings.fold={...(settings.fold||{}),[d.dataset.k]:d.open};saveSettings()}));
   m.querySelectorAll('.alerts [data-open]').forEach(el=>el.onclick=()=>openEntry(el.dataset.open));
   if(!owned.length)return;
-  if(!owned.some(e=>gcSt(e)))cfilter.gc='';   // plus aucune carte vérifiée : le filtre (caché) ne doit rien masquer
+  if(!gcFilterRow(owned))cfilter.gc='';   // filtre caché (aucune carte à vérifier) : il ne doit rien masquer
   const draw=()=>{
     const q=norm(cfilter.q);
-    let list=owned.filter(e=>(!q||norm(e.name+' '+e.setName+' '+e.localId).includes(q))&&(!cfilter.set||e.setId===cfilter.set)&&(!cfilter.lang||e.lang===cfilter.lang)&&(!cfilter.gc||gcSt(e)===cfilter.gc));
+    let list=owned.filter(e=>(!q||norm(e.name+' '+e.setName+' '+e.localId).includes(q))&&(!cfilter.set||e.setId===cfilter.set)&&(!cfilter.lang||e.lang===cfilter.lang)&&(!cfilter.gc||gcFilterOk(e,cfilter.gc)));
     const s=settings.sort;
     list.sort((a,b)=>s==='name'?a.name.localeCompare(b.name):s==='added'?b.added-a.added:s==='set'?(a.setName.localeCompare(b.setName)||(parseInt(a.localId)||0)-(parseInt(b.localId)||0)):s==='gain'?gainOf(b)-gainOf(a):(entryValue(b)||0)*b.qty-(entryValue(a)||0)*a.qty);
     // big collections: tiles are added by pages as the end of the grid comes into view (3 000 tiles at once took seconds on a phone).
@@ -126,12 +132,14 @@ function viewCollection(m){
         if(n>=list.length){sent.remove();cgObs.disconnect();cgObs=null}},{root:sc,rootMargin:'0px 0px 1200px 0px'});
       cgObs.observe(sent)}
   };
-  const updCount=()=>{const n=(cfilter.set?1:0)+(cfilter.lang?1:0)+(cfilter.gc?1:0)+(settings.sort!=='value'?1:0);const c=m.querySelector('#cfCount');c.textContent=n||'';c.style.display=n?'':'none'};updCount();
+  const updCount=()=>{const n=(cfilter.set?1:0)+(cfilter.lang?1:0)+(settings.sort!=='value'?1:0);const c=m.querySelector('#cfCount');c.textContent=n||'';c.style.display=n?'':'none'};updCount();
   m.querySelector('#cfToggle').onclick=e=>{cfOpen=!cfOpen;m.querySelector('#cfPanel').classList.toggle('open',cfOpen);e.currentTarget.classList.toggle('on',cfOpen);e.currentTarget.setAttribute('aria-expanded',cfOpen)};
   m.querySelector('#cq').oninput=e=>{cfilter.q=e.target.value;cgShown=0;draw()};
   m.querySelector('#cset').onchange=e=>{cfilter.set=e.target.value;cgShown=0;updCount();draw()};
   m.querySelector('#clang').onchange=e=>{cfilter.lang=e.target.value;cgShown=0;updCount();draw()};
-  const cg=m.querySelector('#cgc');if(cg)cg.onchange=e=>{cfilter.gc=e.target.value;cgShown=0;updCount();draw()};
+  // filtre « Gradation » (6 déc.) : pastilles toujours visibles sous la recherche
+  m.querySelectorAll('[data-cgf]').forEach(b=>b.onclick=()=>{cfilter.gc=b.dataset.cgf;cgShown=0;
+    m.querySelectorAll('[data-cgf]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});draw()});
   m.querySelector('#csort').onchange=e=>{settings.sort=e.target.value;cgShown=0;saveSettings();updCount();draw()};
   draw();
   m.querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>openEntry(el.dataset.open));
