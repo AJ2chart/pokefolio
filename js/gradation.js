@@ -420,7 +420,9 @@ function gcEditorBind(box,cv){
   const f=GC.step[0],F=GC[f],W=GC_W,H=GC_H;
   const src=document.createElement('canvas');src.width=W;src.height=H;src.getContext('2d').putImageData(new ImageData(F.w.d,W,H),0,0);
   // carte entière à l'écran avec les boutons dessous (petit téléphone : au plus 60 % de la hauteur)
-  const cssW=Math.min(box.clientWidth||320,Math.max(260,(window.innerHeight||700)*0.72)*W/H),cssH=cssW*H/W,dpr=Math.min(2,window.devicePixelRatio||1),sc=cssW/W;
+  // largeur utile = cadre sans ses marges intérieures (retour du 6 déc. : image rétrécie par le style, ligne de droite inatteignable)
+  const bs=getComputedStyle(box),inW=(box.clientWidth||320)-(parseFloat(bs.paddingLeft)||0)-(parseFloat(bs.paddingRight)||0);
+  const cssW=Math.min(inW,Math.max(260,(window.innerHeight||700)*0.72)*W/H),cssH=cssW*H/W,dpr=Math.min(2,window.devicePixelRatio||1),sc=cssW/W;
   cv.style.width=cssW+'px';cv.style.height=cssH+'px';cv.width=Math.round(cssW*dpr);cv.height=Math.round(cssH*dpr);
   const x=cv.getContext('2d'),live=box.querySelector('#gcLive'),loupe=box.querySelector('#gcLoupe');
   const lim=k=>{const L=F.L,g=2;return k==='il'?[g,L.ir-g]:k==='ir'?[L.il+g,W-g]:k==='it'?[g,L.ib-g]:[L.it+g,H-g]};
@@ -435,18 +437,21 @@ function gcEditorBind(box,cv){
   function showLoupe(px,py){
     const Z=4,S=110,lx=loupe.getContext('2d');loupe.hidden=false;loupe.width=S*dpr;loupe.height=S*dpr;loupe.style.width=S+'px';loupe.style.height=S+'px';
     loupe.style.left=Math.max(0,Math.min(cssW-S,px*sc-S/2))+'px';loupe.style.top=Math.max(0,py*sc-S-28)+'px';
-    lx.setTransform(dpr,0,0,dpr,0,0);lx.imageSmoothingEnabled=false;const r=S/(Z*sc);
+    lx.setTransform(dpr,0,0,dpr,0,0);lx.imageSmoothingEnabled=false;const r=S/(Z*sc);lx.fillStyle='#000';lx.fillRect(0,0,S,S);   // hors de la carte : noir, pas transparent
+   
     lx.drawImage(src,px-r/2,py-r/2,r,r,0,0,S,S);
     const k=GC.sel;line(lx,k,(F.L[k]-(gcVert(k)?px:py)+r/2)*S/r,S,true,2);
   }
   // loupe au clavier ou aux boutons : centrée sur le milieu de la ligne choisie
   const loupeOn=()=>{const k=GC.sel;showLoupe(gcVert(k)?F.L[k]:W/2,gcVert(k)?H/2:F.L[k])};
-  const pos=ev=>{const r=cv.getBoundingClientRect();return[(ev.clientX-r.left)/sc,(ev.clientY-r.top)/sc]};
-  let drag=null;
+  // position lue sur la taille réellement affichée
+  const pos=ev=>{const r=cv.getBoundingClientRect(),k=W/(r.width||cssW);return[(ev.clientX-r.left)*k,(ev.clientY-r.top)*k]};
+  // doigt près d'une ligne : elle est choisie ; ailleurs : la ligne choisie suit le doigt (déplacement relatif, le doigt ne la cache pas)
+  let drag=null,d0=0;
   cv.onpointerdown=ev=>{const[px,py]=pos(ev);let best=null,bd=22/sc;
     for(const k of GC_LINES){const d=Math.abs((gcVert(k)?px:py)-F.L[k]);if(d<bd){bd=d;best=k}}
-    if(!best)return;ev.preventDefault();GC.sel=best;drag=best;cv.setPointerCapture?.(ev.pointerId);selBtns();paint();showLoupe(px,py)};
-  cv.onpointermove=ev=>{if(!drag)return;const[px,py]=pos(ev);set(drag,gcVert(drag)?px:py);paint();showLoupe(px,py)};
+    best=best||GC.sel;ev.preventDefault();GC.sel=best;drag=best;d0=F.L[best]-(gcVert(best)?px:py);cv.setPointerCapture?.(ev.pointerId);selBtns();paint();loupeOn()};
+  cv.onpointermove=ev=>{if(!drag)return;const[px,py]=pos(ev);set(drag,(gcVert(drag)?px:py)+d0);paint();loupeOn()};
   cv.onpointerup=cv.onpointercancel=()=>{drag=null;loupe.hidden=true};
   cv.onkeydown=ev=>{const k=GC.sel,st=ev.shiftKey?10:1,d={ArrowLeft:-st,ArrowRight:st,ArrowUp:-st,ArrowDown:st}[ev.key];
     if(d==null||gcVert(k)!==(ev.key==='ArrowLeft'||ev.key==='ArrowRight'))return;ev.preventDefault();set(k,F.L[k]+d);paint()};
