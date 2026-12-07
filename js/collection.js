@@ -169,13 +169,17 @@ function entryTile(e,opts={}){
   const ch=opts.wish?(h0&&v!=null&&e.hist.length>1?(v-h0)/h0*100:null):(e.buy>0&&v!=null?(v-e.buy)/e.buy*100:null);
   const good=opts.wish?ch<=0:ch>=0;
   const nCopies=opts.wish?1:copiesOf(e);
-  return `<div class="tile ${opts.remove?'has-x':''} ${nCopies>1?'has-count':''}" data-uid="${e.uid}">
-    ${nCopies>1?`<span class="badge" title="${esc(t('copies',{n:nCopies}))}">${nCopies}</span>`:''}<span class="lbadge">${FLAGS[e.lang]}</span>${
-        multiGame()&&!gvActive()?`<span class="tgame">${gdot(gameOf(e))}</span>`:''}${opts.bell?`<button class="wbtn bbtn ${e.alert?'on':''} ${
+  // exemplaire gradé (Collection) : cadre façon boîtier, drapeau / note / compteur dans une bande au-dessus de l'image (brief du 7 déc.)
+  const slab=!opts.wish&&e.grade?.co,game=multiGame()&&!gvActive()?`<span class="tgame">${gdot(gameOf(e))}</span>`:'';
+  return `<div class="tile ${opts.remove?'has-x':''} ${nCopies>1&&!slab?'has-count':''}" data-uid="${e.uid}">
+    ${nCopies>1&&!slab?`<span class="badge" title="${esc(t('copies',{n:nCopies}))}">${nCopies}</span>`:''}${slab?'':`<span class="lbadge">${FLAGS[e.lang]}</span>`}${
+        slab?'':game}${opts.bell?`<button class="wbtn bbtn ${e.alert?'on':''} ${
         e.alert?.hit?'hit':''}" data-bell="${e.uid}" aria-label="${esc(t('alert_cfg'))}" title="${
         esc(e.alert?(e.alert.dir==='below'?'≤ ':'≥ ')+fmtEur(e.alert.price):t('alert_cfg'))}">${BELL}</button>`:''}${
         opts.remove?`<button class="wbtn xbtn" data-x="${e.uid}" aria-label="${esc(t('wish_remove'))}" title="${esc(t('wish_remove'))}">${XICON}</button>`:''}
-    <div class="img">${imgTag(e.image,e.setId,e.localId,e.name,'low','',e.lang)}${e.grade?.co?`<span class="gbadge">${esc(gradeStr(e))}</span>`:!opts.wish&&gcSt(e)?gcBadge(e.gc):''}</div>
+    ${slab?`<div class="slab-f" data-co="${esc(e.grade.co)}"><div class="slab-l"><span class="lflag">${FLAGS[e.lang]}</span><span class="slab-g">${esc(gradeStr(e))}</span>${game}${
+        nCopies>1?`<span class="slab-n" title="${esc(t('copies',{n:nCopies}))}">×${nCopies}</span>`:''}</div>`:''}<div class="img">${
+        imgTag(e.image,e.setId,e.localId,e.name,'low','',e.lang)}${slab?'':e.grade?.co?`<span class="gbadge">${esc(gradeStr(e))}</span>`:!opts.wish&&gcSt(e)?gcBadge(e.gc):''}</div>${slab?'</div>':''}
     <div class="nm" title="${esc(e.name)}">${opts.wish?`<button class="prio ${e.prio?'on':''}" data-prio="${e.uid}" aria-pressed="${!!e.prio}" aria-label="${esc(t('prio'))}" title="${esc(t('prio'))}">${e.prio?'★':'☆'}</button>`:''}${e.alert&&!opts.bell?`<span title="${t('alert')}">🔔 </span>`:''}${esc(e.name)}</div>
     <div class="meta">${e.manualCard?`<span class="man-tag">${t('man_tag')}</span> `:''}${esc(e.setName||'')}${e.setName?' · ':''}${esc(numLabel(e.localId,e.official))}${e.variant&&e.variant!=='normal'?' · '+t('v_'+e.variant):''}</div>
     <div class="row"><span class="price">${

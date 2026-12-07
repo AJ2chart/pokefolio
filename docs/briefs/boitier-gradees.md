@@ -36,3 +36,7 @@ CSP inchangée, aucun `on…=`. Textes FR / EN. Version à publier : contrôle c
 
 ## RETEX
 _Retours à noter ici._
+- 7 déc. 2026 (v-169, branche `claude/serene-knuth-jhmao1`) : suite `tests/boitier_t.py` (5 parties, 12 sabotages), écrite avant le code et en échec sur v-168.
+  - Ancien défaut trouvé : la règle `.gbadge{position:absolute}` des vignettes s'appliquait aussi à la fiche → « PSA 10 » sortait de la ligne de l'exemplaire et finissait caché sous la barre du bas. Règle limitée à `.tile .gbadge`.
+  - Ancien défaut trouvé (données multi-jeux, absentes de `a11y_t`) : nombres du sélecteur de jeu à 75 % d'opacité, contraste 3,5:1. Opacité retirée.
+  - Piège : le texte de remplacement d'une image absente (`.noimg`, gris) devient illisible sur le fond clair du boîtier → couleur de la société.
