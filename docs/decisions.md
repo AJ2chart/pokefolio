@@ -2,6 +2,7 @@
 
 Une ligne par choix tranché par l'utilisateur : la date, le quoi, le pourquoi. Le plus récent en bas.
 Les notes détaillées restent dans le Projet claude.ai « Gleamvault » ; ce fichier est la référence commune au Projet et à Claude Code.
+Les décisions de plus d'un mois qui ne servent plus au quotidien partent dans `docs/decisions-archive.md` (rien n'est supprimé).
 
 ## Produit
 - Nov. 2026 — Reconstruire l'app à partir de l'ébauche Perplexity (pokefolio.pplx.app), qui n'était qu'un brouillon.
