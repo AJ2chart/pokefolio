@@ -221,15 +221,34 @@ const isField=el=>el&&(el.tagName==='INPUT'&&!['checkbox','radio','button','subm
 document.addEventListener('pointerdown',ev=>{const a=document.activeElement;if(isField(a)&&!isField(ev.target)&&!ev.target.closest('label'))a.blur()},true);
 document.getElementById('main').addEventListener('touchmove',()=>{const a=document.activeElement;if(isField(a)&&view==='add')a.blur()},{passive:true});
 
-/* ============ pull to refresh (touch screens: Collection, Wishlist, Value) ============ */
+/* ============ pull to refresh (touch screens: Collection, Wishlist, Value: prices; Ajouter: search) ============ */
+// Ajouter: the card list is downloaded again only if it changed online (new sets: the small list of sets says so), then the
+// search in progress (or the home of Ajouter) is shown again. No prices here. Magic searches Scryfall live: shown again only.
+async function refreshAdd(){
+  if(navigator.onLine===false){toast(t('err_net'));return}
+  const g=gameOn()?addGame():'pk';let fresh=false;
+  try{
+    if(g==='pk'){const lang=settings.cardLang,cur=await loadIndex(lang);
+      const sets=await getJSON(`${API}/${lang}/sets`);
+      if(!cur?.sig||idxSig(sets)!==cur.sig){await loadIndex(lang,true);fresh=true}}
+    else if(g==='op'){const cur=await loadOpIndex(),r=await fetch(OPAPI+'/allSets/');if(!r.ok)throw new Error(r.status);
+      const sets=await r.json(),known=new Set(cur.sets.map(s=>s.id));
+      if(Array.isArray(sets)&&sets.some(s=>s&&s.set_id&&!known.has(s.set_id))){await loadOpIndex(true);fresh=true}}
+  }catch(e){toast(t('err_net'));return}
+  if(view==='add'&&!document.querySelector('.ov'))render();
+  toast(t(fresh?'ptr_add_new':'ptr_add_ok'));
+}
 (function(){
   const main=document.getElementById('main'),ptr=document.getElementById('ptr');
   const TH=70;let y0=null,dy=0,busy=false;
   const tx=ptr.querySelector('.ptr-tx'),ic=ptr.querySelector('.ptr-ic');
-  const show=d=>{ptr.style.transform=`translate(-50%,${Math.min(d,TH+30)-50}px)`;ptr.style.opacity=Math.min(1,d/TH);ic.style.transform=`rotate(${d>TH?180:0}deg)`;tx.textContent=t(d>TH?'ptr_release':'ptr_pull')};
+  const show=d=>{ptr.style.transform=`translate(-50%,${Math.min(d,TH+30)-50}px)`;ptr.style.opacity=Math.min(1,d/TH);ic.style.transform=`rotate(${d>TH?180:0}deg)`;
+    tx.textContent=t(d>TH?'ptr_release':view==='add'?'ptr_pull_add':'ptr_pull')};
   const reset=()=>{ptr.classList.remove('busy');ptr.style.transform='';ptr.style.opacity='';dy=0;y0=null};
-  main.addEventListener('touchstart',e=>{if(busy||refreshing||!['collection','wishlist','evolution'].includes(view)||document.querySelector('.ov')||main.scrollTop>0||!collection.length){y0=null;return}y0=e.touches[0].clientY;dy=0},{passive:true});
+  // never while a list is scrolled, a window (scan, card…) is open or the guided tour runs; Ajouter works with an empty collection
+  main.addEventListener('touchstart',e=>{if(busy||refreshing||!['collection','wishlist','evolution','add'].includes(view)||document.querySelector('.ov')||document.querySelector('.tour')||main.scrollTop>0
+    ||!collection.length&&view!=='add'){y0=null;return}y0=e.touches[0].clientY;dy=0},{passive:true});
   main.addEventListener('touchmove',e=>{if(y0==null)return;dy=(e.touches[0].clientY-y0)*0.55;if(dy<=0||main.scrollTop>0){if(dy<=0)reset();return}if(e.cancelable)e.preventDefault();show(dy)},{passive:false});
-  main.addEventListener('touchend',async()=>{if(y0==null)return;if(dy>TH){busy=true;ptr.classList.add('busy');ptr.style.transform='translate(-50%,24px)';tx.textContent=t('ptr_busy');try{await refreshPrices()}catch(_){}busy=false}reset()});
+  main.addEventListener('touchend',async()=>{if(y0==null)return;if(dy>TH){busy=true;ptr.classList.add('busy');ptr.style.transform='translate(-50%,24px)';tx.textContent=t(view==='add'?'ptr_busy_add':'ptr_busy');try{await(view==='add'?refreshAdd():refreshPrices())}catch(_){}busy=false}reset()});
 })();
 

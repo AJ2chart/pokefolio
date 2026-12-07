@@ -8,6 +8,37 @@ let sb=null,user=null,authKnown=false,syncState='off',syncTimer=null,syncing=fal
 let bootSyncDone;const bootSync=new Promise(r=>bootSyncDone=r);
 // the accounts library is downloaded in parallel (preloaded in <head>) instead of blocking the first display
 let sbReady=null;
+// « forgot password » link: the « new password » window has priority (no other window replaces it, it comes back after a reload,
+// closing it asks « keep the old password? ») until a new password is saved or the user keeps the old one
+let recovOn=false;try{recovOn=sessionStorage.getItem('pf_recov')==='1'||/type=recovery/.test(location.hash)}catch(_){}
+function recovSet(on){recovOn=!!on;try{on?sessionStorage.setItem('pf_recov','1'):sessionStorage.removeItem('pf_recov')}catch(_){}}
+const recovShown=()=>!!document.querySelector('#modalRoot .modal.recov');
+// openModal: true when the window asked for must not replace the « new password » window
+const recovBlocks=cls=>recovOn&&recovShown()&&!/\brecov\b/.test(cls);
+// closeModal: closing the « new password » window without saving asks first (true = handled here)
+function recovGuard(fromPop){
+  if(!recovOn||!recovShown())return false;
+  if(fromPop===true)modalHist=false;   // the back button already used the window's history entry
+  if(document.getElementById('rKeep'))openRecovery();else recovAsk();
+  return true;
+}
+function recovAsk(){
+  const m=openModal(`<div class="mpad"><h2 style="margin:0 40px 8px 0">${t('new_pwd')}</h2><p>${t('pwd_keep_q')}</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="btn" id="rKeep" type="button">${t('pwd_keep')}</button><button class="btn primary" id="rBack" type="button">${t('pwd_choose')}</button></div></div>`,'sm auth recov');
+  m.querySelector('#rKeep').onclick=()=>{recovSet(false);closeModal()};
+  m.querySelector('#rBack').onclick=()=>openRecovery();
+}
+// a sign-in / reset link that cannot end here: opened in another browser than the one of the request (the library then ignores
+// the code without a word), expired or already used. Seen once the library has started (INITIAL_SESSION).
+const LINK_AT_BOOT=/[?&](code|error_description)=/.test(location.search+'&'+location.hash.replace(/^#/,''));
+function openBadLink(){
+  const m=openModal(`<div class="mpad"><h2 style="margin:0 40px 8px 0">${t('link_bad')}</h2><p>${t('link_bad_d')}</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="btn" id="lnkNo" type="button">${t('close')}</button>${user
+      ?`<button class="btn primary" id="lnkPwd" type="button">${t('pwd_change')}</button>`:`<button class="btn primary" id="lnkAgain" type="button">${t('link_again')}</button>`}</div></div>`,'sm auth');
+  m.querySelector('#lnkNo').onclick=()=>closeModal();
+  m.querySelector('#lnkPwd')?.addEventListener('click',()=>openRecovery(true));
+  m.querySelector('#lnkAgain')?.addEventListener('click',()=>openForgot());
+}
 function initSupabase(){sbReady=(window.supabase?.createClient?Promise.resolve():loadScript(LIBS.sb.src,LIBS.sb.sri)).then(setupSupabase,()=>{bootSyncDone();authSettled()})}
 // the account is only known once Supabase has read the saved session (loaded in the background): until then no « guest » reminder
 function authSettled(){if(authKnown)return;authKnown=true;if(backupDue()&&!document.getElementById('bkBan')&&view==='collection')render()}
@@ -18,14 +49,21 @@ function setupSupabase(){
   }catch(e){sb=null;bootSyncDone();authSettled();return}
   sb.auth.onAuthStateChange((ev,session)=>{
     const prev=user?.id;user=session?.user||null;
-    if(ev==='PASSWORD_RECOVERY')setTimeout(openRecovery,0);
+    if(ev==='INITIAL_SESSION'){
+      // the library removes the code it has used: one still there (or an error from the server) means the link did not work here
+      const bad=LINK_AT_BOOT&&/[?&](code|error_description)=/.test(location.search+'&'+location.hash.replace(/^#/,''));
+      if(bad){cleanUrl();setTimeout(openBadLink,0)}
+      else if(recovOn&&user)setTimeout(()=>openRecovery(),0);   // page reloaded before the new password was saved
+      if(recovOn&&!user)recovSet(false);
+    }
+    if(ev==='PASSWORD_RECOVERY'){recovSet(true);setTimeout(()=>openRecovery(),0)}
     if(user&&user.id!==prev){cleanUrl();setTimeout(()=>syncNow(true),0)}
     if(!user){syncState='off';bootSyncDone()}
     if(user)document.getElementById('bkBan')?.remove();
     renderShell();authSettled();
   });
 }
-function cleanUrl(){if(/[?&]code=/.test(location.search))history.replaceState(null,'',location.pathname+(VIEWS.includes(location.hash.slice(1))?location.hash:''))}
+function cleanUrl(){if(/[?&](code|error|error_description)=/.test(location.search)||/(^#|&)(error|access_token)/.test(location.hash))history.replaceState(history.state,'',location.pathname+(VIEWS.includes(location.hash.slice(1))?location.hash:''))}
 function setSync(s){syncState=s;renderShell();const el=document.getElementById('syncInfo');if(el)el.innerHTML=syncLabel()}
 function syncLabel(){return syncState==='ok'?'✓ '+t('sync_ok',{d:new Date(settings.lastSync||Date.now()).toLocaleTimeString(settings.lang==='fr'?'fr-FR':'en-GB',{hour:'2-digit',minute:'2-digit'})}):syncState==='syncing'?t('sync_running'):syncState==='error'?'⚠ '+t('sync_error'):t('sync_off')}
 function scheduleSync(){if(!user)return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncNow(),1500)}
@@ -94,6 +132,7 @@ async function openAccount(){
     const m=openModal(`<div class="mpad"><h2 style="margin:0 40px 6px 0">${t('account')}</h2>
       <p class="muted" style="overflow-wrap:anywhere">${esc(user.email)}</p><p id="syncInfo">${syncLabel()}</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn primary" id="aSync">↻ ${t('sync_now')}</button><button class="btn" id="aOut">${t('logout')}</button></div>
+      <p style="margin:14px 0 0"><button class="btn" id="aPwd" type="button">${t('pwd_change')}</button></p>
       <h3 style="margin:22px 0 10px;font-size:15px">${t('display')}</h3>${pillControl()}
       <p style="margin:26px 0 0"><button class="linkbtn danger-link" id="aDel" type="button">${t('del_acc')}</button></p></div>`,'sm');
     bindPill(m);
@@ -111,6 +150,7 @@ async function openAccount(){
         catch(e){logErr('delete account: '+(e?.message||e),'rpc');msg.textContent=/function|does not exist|404|PGRST202/i.test(String(e?.message||e?.code||''))?t('del_acc_missing'):t('err_net');yes.disabled=false}};
     };
     m.querySelector('#aSync').onclick=()=>syncNow();
+    m.querySelector('#aPwd').onclick=()=>openRecovery(true);
     m.querySelector('#aOut').onclick=()=>{
       const m2=openModal(`<div class="mpad"><p style="margin:10px 30px 18px 0">${t('logout_q')}</p><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
         <button class="btn" id="oKeep">${t('logout_keep')}</button><button class="btn danger" id="oWipe">${t('logout_wipe')}</button></div></div>`,'sm');
@@ -198,14 +238,15 @@ function openForgot(prefill){
     if(!f.email.checkValidity()){say(t('err_email'));return}
     run('auth_send',async()=>{const{error}=await sb.auth.resetPasswordForEmail(f.email.value.trim(),{redirectTo:APP_URL});if(error)throw error;say(t('reset_sent'),true)})};
 }
-function openRecovery(){
-  const m=openModal(`<div class="mpad"><h2 style="margin:0 40px 10px 0">${t('new_pwd')}</h2><form class="form" id="rForm" style="grid-template-columns:1fr">
+// change = « Change password » from the account window (signed in, nothing pending); otherwise the window of the e-mail link
+function openRecovery(change){
+  const m=openModal(`<div class="mpad"><h2 style="margin:0 40px 10px 0">${t(change?'pwd_change':'new_pwd')}</h2><form class="form" id="rForm" style="grid-template-columns:1fr">
     <label>${t('password')}${pwdField('pwd','new-password')}</label>
-    <p id="rMsg" class="small" style="margin:0;color:var(--ko)"></p><div><button class="btn primary" type="submit">${t('save')}</button></div></form></div>`,'sm auth');
+    <p id="rMsg" class="small" style="margin:0;color:var(--ko)"></p><div><button class="btn primary" type="submit">${t('save')}</button></div></form></div>`,change?'sm auth':'sm auth recov');
   bindPwdToggles(m);
   const f=m.querySelector('#rForm'),{say,run}=authForm(f,m.querySelector('#rMsg'));
   f.onsubmit=ev=>{ev.preventDefault();say('');if(f.pwd.value.length<PWD_MIN){say(t('err_pwd_len'));return}
-    run('auth_send',async()=>{const{error}=await sb.auth.updateUser({password:f.pwd.value});if(error)throw error;closeModal();toast(t('saved'))})};
+    run('auth_send',async()=>{const{error}=await sb.auth.updateUser({password:f.pwd.value});if(error)throw error;if(!change)recovSet(false);closeModal();toast(t('pwd_changed'))})};
 }
 
 /* ============ price notifications, app closed (Web Push) ============ */

@@ -234,7 +234,7 @@ function openNews(){
   m.querySelector('#nwOk').onclick=()=>closeModal();
   m.querySelector('#nwTry').onclick=()=>{settings.game='op';saveSettings();closeModal();setTimeout(()=>{location.hash='#add';render()},60)};
 }
-setTimeout(()=>Promise.all([collReady,flagsReady]).then(()=>{if(SHARED_TOKEN)return;if(!LS.get('pf_tour',0)&&!collection.length&&!user){flagSet('pf_news',NEWS_ID);tourStart()}else{flagSet('pf_tour',1);if((+LS.get('pf_news',0)||0)<NEWS_ID&&!document.getElementById('ov'))openNews()}}),1400);
+setTimeout(()=>Promise.all([collReady,flagsReady]).then(()=>{if(SHARED_TOKEN||recovOn||LINK_AT_BOOT)return;if(!LS.get('pf_tour',0)&&!collection.length&&!user){flagSet('pf_news',NEWS_ID);tourStart()}else{flagSet('pf_tour',1);if((+LS.get('pf_news',0)||0)<NEWS_ID&&!document.getElementById('ov'))openNews()}}),1400);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 // An update made by an older version (up to 2026.11.29-152) stored the new page and its scripts, not styles.css (unknown to it):
 // offline, the page would open without styles until the browser updates the worker. Once online, this page stores its own missing files.

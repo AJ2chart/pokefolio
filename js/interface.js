@@ -12,6 +12,7 @@ let modalHist=false,fwdDone=false,ignorePop=false,backPending=null,backInFlight=
 // in flight is awaited before pushing a new one — otherwise the next close went one step too far (back to another tab, or out of the app)
 function histPush(){if(backInFlight){pushWanted=true;return}try{history.pushState({gvModal:1},'',location.href);modalHist=true}catch(_){}}
 function closeModal(fromPop){
+  if(typeof recovGuard==='function'&&recovGuard(fromPop))return;   // « new password » window of a reset link: asks first (compte.js)
   document.querySelector('.imgfs')?.remove();
   const root=document.getElementById('modalRoot');const had=!!root.innerHTML;
   root.innerHTML='';document.body.style.overflow='';
@@ -32,6 +33,8 @@ window.addEventListener('popstate',()=>{if(ignorePop){if(!fwdDone){if(history.st
 let modalOpener=null;
 function openModal(html,cls=''){
   const root=document.getElementById('modalRoot');
+  // the « new password » window of a reset link stays on top: the other window is built aside, never shown (compte.js)
+  if(typeof recovBlocks==='function'&&recovBlocks(cls)){const d=document.createElement('div');d.innerHTML=`<div class="modal ${cls}">${html}</div>`;return d.firstChild}
   if(!document.getElementById('ov'))modalOpener=document.activeElement;
   root.innerHTML=`<div class="ov" id="ov"><div class="modal ${cls}" role="dialog" aria-modal="true" tabindex="-1"><button class="iconbtn mclose" id="mclose" aria-label="${t('close')}">✕</button>${html}</div></div>`;
   {const md=root.querySelector('.modal'),h=md.querySelector('h1,h2,h3');if(h){h.id=h.id||'mtitle';md.setAttribute('aria-labelledby',h.id)}try{md.focus({preventScroll:true})}catch(_){}}
@@ -96,6 +99,17 @@ function printedNum(setId,localId,off,lang){
     return max?`${l}/${m[1]}${String(max).padStart(m[2].length,'0')}`:l}
   return numLabel(l,off);
 }
+// reprints print the number of the ORIGINAL card (Classic Collection of the 30th anniversary: n° 014 of the app = Pikachu 58/102;
+// Celebrations Classic Collection: « 4_A » at TCGdex = Charizard 4/102): sellers write that number and the edition's name
+// (seen on real listings: « 30th Celebration … Classic Collection », « 30e Anniversaire », « Célébrations »).
+// The original total is not known here, so only the number: eBay also finds « 58/102 » with « 58 ».
+const REPRINT_KW={'30':{fr:'(30e,"30 ans",30eme,30ème,anniversaire)',en:'30th'},cel:{fr:'(célébrations,celebrations)',en:'celebrations'}};
+function reprintNum(setId,num){
+  const l=String(num||'').split('/')[0];
+  if(setId==='30th-c'){const n=SCRYDEX_NUM['30th-c'][l];return n?String(parseInt(n,10)):''}
+  if(/^cel25c/.test(setId||'')){const m=/^(\d+)_/.exec(l);return m?m[1]:''}
+  return '';
+}
 function ebayUrl(name,num,setName,grade,lang,setId,sold=true,game='pk',id=''){
   const host=settings.lang==='fr'?'www.ebay.fr':'www.ebay.com';
   // a raw card is compared with raw cards (graded slabs sell at other prices), and obvious fakes are left out
@@ -107,7 +121,8 @@ function ebayUrl(name,num,setName,grade,lang,setId,sold=true,game='pk',id=''){
     return `https://${host}/sch/i.html?_nkw=${encodeURIComponent(['mtg',name,setName,grade,L,X].filter(Boolean).join(' '))}${sold?'&LH_Sold=1&LH_Complete=1':'&_sop=15'}`}
   // card language: exclude the OTHER languages (many sellers don't state the language of their own card); the number already pins the card, so the set name is left out
   const L={fr:'-english -anglais -anglaise -eng -japanese -japonais -japonaise -jap -jpn',en:'-francais -français -francaise -française -french -vf -japanese -japonais -japonaise -jap -jpn'}[lang];
-  const q=lang==='ja'?['pokemon japanese',setId,num,grade,X].filter(Boolean).join(' '):[name,num,grade,L,X].filter(Boolean).join(' ');
+  let ed='';const rn=reprintNum(setId,num);if(rn){num=rn;ed=REPRINT_KW[setId.startsWith('cel25c')?'cel':'30'][lang==='fr'?'fr':'en']}
+  const q=lang==='ja'?['pokemon japanese',setId,num,grade,X].filter(Boolean).join(' '):[name,num,ed,grade,L,X].filter(Boolean).join(' ');
   // sold = completed sales (to value a card); otherwise live listings, cheapest first incl. shipping (to buy it)
   return `https://${host}/sch/i.html?_nkw=${encodeURIComponent(q)}&_sacat=183454${sold?'&LH_Sold=1&LH_Complete=1':'&_sop=15'}`;
 }

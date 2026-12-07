@@ -56,3 +56,9 @@ Aujourd'hui une carte gradée a une petite étiquette texte (`.gbadge`, ex. « P
 
 ## RETEX
 _Retours à noter ici (date, ce qui a marché ou pas)._
+- 7 déc. 2026 (lot A + B1, branche `claude/serene-knuth-jhmao1` : la session ne pouvait pousser que là) :
+  - A1 : cause principale trouvée dans supabase-js 2.119.2 (`_isPKCECallback`) : sans la clé locale de la demande (lien ouvert dans un autre navigateur, ex. l'app installée sur iPhone et Safari), le `?code=` est **ignoré sans erreur** et un navigateur déjà connecté le reste avec l'ancien mot de passe. Désormais message clair. Fenêtre prioritaire en plus (drapeau `pf_recov` dans `sessionStorage`). Tests : `auth_t --only recovery` (6 sabotages).
+  - A2 : cause confirmée (« lati » dans « Platine »). `recherche_t`.
+  - A3 : cause confirmée, et pire pour `cel25c` : le numéro TCGdex « 4_A » partait tel quel. `liens_t`. À valider par l'utilisateur sur 3 vrais liens.
+  - B1 : `tirer_t` (3 jeux, liste défilée, fenêtre, hors ligne, `--slow`).
+  - Piège de test : `pg.evaluate("f=()=>…")` exécute la fonction renvoyée ; finir par `;0`.

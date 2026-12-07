@@ -460,7 +460,10 @@ function findCards(data,raw,setFilter){
     const st=data.sets[c.s];
     if(!c.k)c.k=norm(c.n);
     if(!c.h)c.h=c.k+' '+norm(st?.n)+' '+norm(st?.alt)+' '+norm(c.s)+' '+norm(c.l);
-    if(words.length&&!words.every(w=>c.h.includes(w)))continue;
+    // a word matches part of the card's name (« lati » → Latias), but only the START of a word of the set (« plat » → Platine,
+    // while « lati » no longer brings up the whole Platine set)
+    if(!c.w)c.w=(norm(st?.n)+' '+norm(st?.alt)+' '+norm(c.s)+' '+norm(c.l)).split(' ').filter(Boolean);
+    if(words.length&&!words.every(w=>c.k.includes(w)||c.w.some(x=>x.startsWith(w))))continue;
     const ln=parseInt(c.l,10);
     if(nums.length&&!nums.every(n=>ln===+n||c.h.split(' ').includes(n)))continue;
     if(fracs.length&&!fracs.every(([a,b])=>ln===a&&(st?.off===b||st?.tot===b)))continue;

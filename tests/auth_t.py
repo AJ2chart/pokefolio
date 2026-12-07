@@ -2,9 +2,13 @@
 #   python3 tests/auth_t.py [--slow] [--selftest] [--only flows|layout]
 # flows : login / sign-up / forgot password / new password / account deletion, each against a server that answers
 #         ok, with an error, « address already used », « check your e-mail », network cut, or never (clock sped up)
+# recovery: « forgot password » link (A1, 7 Dec.): the real events of the accounts library (INITIAL_SESSION, PASSWORD_RECOVERY)
+#         from a fake client; the « new password » window stays on top of any other window, comes back after a reload,
+#         closing it asks « keep the old password? »; a link that cannot end here (other browser, expired) says so;
+#         « Change password » from the account window (success, error, network cut), FR / EN, 320 px
 # layout: in every combination (340 / 390 / 1280 × dark / light × FR / EN): one main button, e-mail carried from one
 #         window to the next, no keyboard opened by itself on a phone, windows placed at the top, nothing sideways
-from commun import Suite, main, entry
+from commun import Suite, main, entry, BASE as BASE_URL
 
 # The fake server: window.__mode decides the answer of the next call (ok, error, exists, confirm, offline, hang).
 FAKE_SB = r"""()=>{
@@ -34,6 +38,7 @@ MSG = "s=>{const e=document.querySelector(s);return e?e.textContent.trim():null}
 
 def body(s, only):
     if only in (None, 'flows'): flows(s)
+    if only in (None, 'recovery'): recovery(s)
     if only in (None, 'layout'): layout(s)
 
 def flows(s):
@@ -146,6 +151,146 @@ def flows(s):
     s.errors(pg, 'flows', journal=False)   # the failures provoked above are logged on purpose
     ctx.close()
 
+# A fake accounts library installed before the app starts: the app builds its client with it and registers its listener,
+# which the test then calls with the events the real library sends (window.__cb).
+FAKE_CLIENT = r"""window.supabase={createClient:()=>{
+  window.__calls=[];
+  const ans=async(name,ok)=>{window.__calls.push(name);const m=window.__mode||'ok';
+    if(m==='hang')return new Promise(()=>{});
+    if(m==='offline')throw new TypeError('Failed to fetch');
+    if(m==='error')return {data:{},error:{message:'New password should be different from the old password.'}};
+    return ok()};
+  return {auth:{onAuthStateChange:cb=>{window.__cb=cb;return {data:{subscription:{unsubscribe(){}}}}},
+      updateUser:()=>ans('update',()=>({data:{},error:null})),resetPasswordForEmail:()=>ans('reset',()=>({data:{},error:null})),
+      signInWithPassword:()=>ans('signIn',()=>({data:{session:{}},error:null})),signOut:async()=>({error:null})},
+    rpc:async()=>({data:null,error:null}),
+    from:()=>{const q={select:()=>q,eq:()=>q,delete:()=>q,maybeSingle:async()=>({data:null,error:null}),upsert:async()=>({error:null})};return q},
+    functions:{invoke:async()=>({data:{}})}}}};
+if(!window.__fastClock){window.__fastClock=1;const st=window.setTimeout;window.setTimeout=(f,d,...a)=>st(f,d>=20000?1200:d,...a)}"""
+SESSION = "{user:{id:'u1',email:'a@b.fr'}}"
+
+def recovery(s):
+    T = None
+    def setup(vw=412, vh=915, lang='fr', url=None, seed=None):
+        ctx, pg = s.page(vw, vh, settings={'lang': lang}, coll=[entry(1)], init=FAKE_CLIENT, url=url, seed=seed)
+        pg.wait_for_function('typeof window.__cb==="function"', timeout=10000)
+        return ctx, pg
+    shown = "!!document.querySelector('#modalRoot #rForm')"
+    # ---- the link from the e-mail, opened where the request was made ----
+    ctx, pg = setup()
+    T = lambda k: pg.evaluate('k=>t(k)', k)
+    pg.evaluate(f"__cb('INITIAL_SESSION',{SESSION});__cb('PASSWORD_RECOVERY',{SESSION})")
+    pg.wait_for_timeout(400)
+    s.check(pg.evaluate(shown), 'recovery: the « new password » window opens on the reset event')
+    # windows that may open at the same moment (news, sync, a card…) never replace it
+    pg.evaluate("openNews()"); pg.wait_for_timeout(100)
+    s.check(pg.evaluate(shown), 'recovery: « Quoi de neuf ? » opened at the same moment does not replace it')
+    pg.evaluate("openModal('<div class=\"mpad\"><h2 id=\"other\">X</h2></div>','sm')"); pg.wait_for_timeout(100)
+    s.check(pg.evaluate(shown) and not pg.evaluate("!!document.getElementById('other')"), 'recovery: any other window opened by the app does not replace it')
+    pg.evaluate("syncNow(true)"); pg.wait_for_timeout(500)
+    s.check(pg.evaluate(shown), 'recovery: the first sync after the link leaves it open')
+    # closing it without saving: confirmation, both ways
+    for how, act in [('Escape', lambda: pg.keyboard.press('Escape')), ('✕', lambda: pg.click('#mclose')),
+                     ('a tap beside it', lambda: pg.mouse.click(200, 880)), ('the back button', lambda: pg.go_back())]:
+        if not pg.evaluate(shown):
+            pg.evaluate("openRecovery()"); pg.wait_for_timeout(150)
+        act(); pg.wait_for_timeout(350)
+        ask = pg.evaluate("!!document.querySelector('#modalRoot #rKeep')&&!!document.querySelector('#modalRoot #rBack')")
+        s.check(ask, f'recovery: closing with {how} asks « keep the old password? »')
+        if ask:
+            txt = pg.evaluate("document.querySelector('#modalRoot .modal').textContent")
+            s.check(T('pwd_keep_q') in txt, f'recovery: the question is written in full ({how})')
+            pg.click('#rBack'); pg.wait_for_timeout(150)
+            s.check(pg.evaluate(shown), f'recovery: « choose a new one » brings the form back ({how})')
+    # still there after a reload of the page (the flag lives in sessionStorage)
+    pg.reload(); s.ready(pg); pg.wait_for_function('typeof window.__cb==="function"', timeout=10000)
+    pg.evaluate(f"__cb('INITIAL_SESSION',{SESSION})"); pg.wait_for_timeout(400)
+    s.check(pg.evaluate(shown), 'recovery: after a reload, the « new password » window comes back')
+    # keep the old password: closed for good, other windows work again
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(200); pg.click('#rKeep'); pg.wait_for_timeout(200)
+    s.check(not pg.evaluate("!!document.getElementById('ov')"), 'recovery: « keep the old password » closes it')
+    pg.evaluate("openModal('<div class=\"mpad\"><h2 id=\"other\">X</h2></div>','sm')")
+    s.check(pg.evaluate("!!document.getElementById('other')"), 'recovery: other windows open normally afterwards')
+    pg.evaluate("closeModal()"); pg.reload(); s.ready(pg); pg.wait_for_function('typeof window.__cb==="function"', timeout=10000)
+    pg.evaluate(f"__cb('INITIAL_SESSION',{SESSION})"); pg.wait_for_timeout(400)
+    s.check(not pg.evaluate(shown), 'recovery: after « keep the old password », a reload does not bring it back')
+    # saving a new password ends it too
+    pg.evaluate(f"__cb('PASSWORD_RECOVERY',{SESSION})"); pg.wait_for_timeout(300)
+    pg.fill('#rForm [name=pwd]', 'court'); pg.click('#rForm [type=submit]'); pg.wait_for_timeout(150)
+    short = pg.evaluate(MSG, '#rMsg') == T('err_pwd_len') or not pg.evaluate("document.querySelector('#rForm').checkValidity()")
+    s.check(short and pg.evaluate(shown) and 'update' not in pg.evaluate('__calls'), 'recovery: too short → refused (message or browser bubble), window kept')
+    pg.fill('#rForm [name=pwd]', 'motdepasse'); pg.evaluate("window.__mode='ok'"); pg.click('#rForm [type=submit]')
+    pg.wait_for_function("!document.querySelector('#rForm')", timeout=10000)
+    s.check(pg.evaluate("sessionStorage.getItem('pf_recov')") is None, 'recovery: a saved password ends the reset (nothing left to reopen)')
+    s.check(pg.evaluate("[...document.querySelectorAll('.toast')].some(x=>x.textContent===t('pwd_changed'))"), 'recovery: success message shown')
+    s.errors(pg, 'recovery: link in the same browser')
+    ctx.close()
+
+    # a brand-new device (empty collection, guided tour not seen): neither the tour nor « Quoi de neuf ? » covers the window
+    # slow network: the library ends the link 2.5 s after the start (after the moment the tour would begin)
+    ctx, pg = s.page(412, 915, settings={'lang': 'fr'}, coll=[], seed={'pf_tour': None, 'pf_news': None}, init=FAKE_CLIENT,
+                     url=BASE_URL + '?code=abc123#collection')
+    pg.wait_for_function('typeof window.__cb==="function"', timeout=10000); pg.wait_for_timeout(2500)
+    pg.evaluate(f"history.replaceState(history.state,'',location.pathname+location.hash);__cb('INITIAL_SESSION',{SESSION});__cb('PASSWORD_RECOVERY',{SESSION})")
+    pg.wait_for_timeout(600)
+    s.check(pg.evaluate(shown) and not pg.evaluate("!!document.querySelector('.tour')"), 'recovery: on a new device, no guided tour over the « new password » window')
+    ctx.close()
+
+    # ---- the link opened in another browser (or expired): the library ignores the code without a word ----
+    for lang in ('fr', 'en'):
+        for logged, what in [(True, 'already signed in there'), (False, 'not signed in')]:
+            ctx, pg = setup(url=BASE_URL + '?code=abc123#collection', lang=lang)
+            pg.evaluate(f"__cb('INITIAL_SESSION',{SESSION if logged else 'null'})"); pg.wait_for_timeout(400)
+            box = pg.evaluate("(()=>{const m=document.querySelector('#modalRoot .modal');return m?m.textContent:''})()")
+            s.check(pg.evaluate("t('link_bad_d')") in box, f'{lang} | link in another browser, {what}: a clear message instead of silence')
+            s.check('code=' not in pg.url, f'{lang} | link in another browser, {what}: the code is removed from the address')
+            btn = '#lnkPwd' if logged else '#lnkAgain'
+            s.check(pg.locator(btn).count() == 1, f'{lang} | link in another browser, {what}: button {btn} offered')
+            if pg.locator(btn).count():
+                pg.click(btn); pg.wait_for_timeout(200)
+                s.check(pg.locator('#rForm' if logged else '#fForm').count() == 1, f'{lang} | link in another browser, {what}: {btn} opens the right window')
+            s.errors(pg, f'{lang} | bad link {what}')
+            ctx.close()
+    ctx, pg = setup(url=BASE_URL + '?error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired#collection')
+    pg.evaluate("__cb('INITIAL_SESSION',null)"); pg.wait_for_timeout(400)
+    s.check(pg.evaluate("!!document.querySelector('#modalRoot #lnkAgain')") and 'error_description' not in pg.url, 'expired link: message, address cleaned')
+    ctx.close()
+    ctx, pg = setup()
+    pg.evaluate(f"__cb('INITIAL_SESSION',{SESSION})"); pg.wait_for_timeout(400)
+    s.check(not pg.evaluate("!!document.getElementById('ov')"), 'ordinary start (no link in the address): no message')
+    ctx.close()
+
+    # ---- « Change password » from the account window, signed in ----
+    for vw, vh, lang in [(320, 568, 'fr'), (320, 568, 'en'), (1366, 800, 'fr')]:
+        where = f'change password {vw} {lang}'
+        ctx, pg = setup(vw, vh, lang)
+        pg.evaluate(f"__cb('INITIAL_SESSION',{SESSION})"); pg.wait_for_timeout(300)
+        pg.evaluate("openAccount()"); pg.wait_for_selector('#aPwd', timeout=5000)
+        pg.click('#aPwd'); pg.wait_for_selector('#rForm', timeout=5000); pg.wait_for_timeout(200)
+        s.check(pg.evaluate("document.querySelector('#modalRoot h2').textContent") == pg.evaluate("t('pwd_change')"), f'{where}: window titled « change password »')
+        geo = pg.evaluate("""(()=>{const md=document.querySelector('.modal'),i=document.querySelector('#rForm [name=pwd]'),r=i.getBoundingClientRect(),se=document.scrollingElement;
+          return {top:md.getBoundingClientRect().top,ib:r.bottom,h:innerHeight,w:r.width,side:se.scrollWidth>innerWidth+1||md.scrollWidth>md.clientWidth+1,
+            focus:document.activeElement&&document.activeElement.tagName,eye:!!document.querySelector('#rForm .pwdeye')}})()""")
+        s.check(not geo['side'] and geo['w'] >= 150 and geo['eye'], f'{where}: field readable with its eye button, nothing sideways {geo}')
+        if vw < 800:
+            # a phone keyboard takes about half of the screen: the field must stay in the top part
+            s.check(geo['ib'] < geo['h'] * 0.5 and geo['focus'] not in ('INPUT',), f'{where}: field in the top half (never under the keyboard), no keyboard by itself {geo}')
+        pg.fill('#rForm [name=pwd]', 'nouveaumdp')
+        for mode, want in [('error', None), ('offline', None), ('hang', 'err_timeout')]:
+            pg.evaluate(f"window.__mode='{mode}'"); pg.click('#rForm [type=submit]')
+            pg.wait_for_function("!document.querySelector('#rForm').dataset.busy", timeout=15000); pg.wait_for_timeout(100)
+            m = pg.evaluate(MSG, '#rMsg')
+            s.check(bool(m) and m != T('auth_send') and (want is None or m == pg.evaluate(f"t('{want}')")) and pg.evaluate(shown),
+                    f'{where}: server {mode} → message shown, window kept ({m})')
+        pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+        s.check(not pg.evaluate("!!document.getElementById('ov')"), f'{where}: closing it needs no confirmation (nothing pending)')
+        pg.evaluate("openAccount()"); pg.wait_for_selector('#aPwd'); pg.click('#aPwd'); pg.wait_for_selector('#rForm')
+        pg.fill('#rForm [name=pwd]', 'nouveaumdp'); pg.evaluate("window.__mode='ok'"); pg.click('#rForm [type=submit]')
+        pg.wait_for_function("!document.querySelector('#rForm')", timeout=10000)
+        s.check(pg.evaluate("[...document.querySelectorAll('.toast')].some(x=>x.textContent===t('pwd_changed'))"), f'{where}: success → message, window closed')
+        s.errors(pg, where, journal=False)
+        ctx.close()
+
 def layout(s):
     combos = [(340, 640, 'small phone'), (390, 844, 'phone'), (1280, 800, 'PC')]
     for vw, vh, label in combos:
@@ -154,8 +299,8 @@ def layout(s):
                 where = f'{label} {theme} {lang}'
                 ctx, pg = s.page(vw, vh, settings={'lang': lang, 'theme': theme}, coll=[])
                 pg.evaluate(FAKE_SB)
-                for name, js, form in [('login', 'openLogin()', '#aForm'), ('sign-up', 'openSignup()', '#uForm'), ('forgot', 'openForgot()', '#fForm'), ('new password', 'openRecovery()', '#rForm')]:
-                    pg.evaluate('closeModal()'); pg.evaluate(js); pg.wait_for_selector(form); pg.wait_for_timeout(250)
+                for name, js, form in [('login', 'openLogin()', '#aForm'), ('sign-up', 'openSignup()', '#uForm'), ('forgot', 'openForgot()', '#fForm'), ('new password', 'openRecovery()', '#rForm'), ('change password', 'recovSet(false);closeModal();openRecovery(true)', '#rForm')]:
+                    pg.evaluate("if(typeof recovSet==='function')recovSet(false);closeModal()"); pg.evaluate(js); pg.wait_for_selector(form); pg.wait_for_timeout(250)
                     info = pg.evaluate(f"""(()=>{{const md=document.querySelector('.modal'),r=md.getBoundingClientRect(),se=document.scrollingElement;
                       const vis=e=>{{const q=e.getBoundingClientRect();return q.width>0&&q.height>0&&getComputedStyle(e).visibility!=='hidden'}};
                       return {{prim:[...md.querySelectorAll('.btn.primary')].filter(vis).length,top:r.top,h:innerHeight,
@@ -188,6 +333,12 @@ SABOTAGES = {
     'phone-keyboard': {'js': [("if(matchMedia('(hover: hover) and (pointer: fine)').matches)setTimeout(()=>(f.email.value?f.pwd:f.email).focus(),30);\n  f.onsubmit=ev=>{ev.preventDefault();say('');\n    if(!f.email.checkValidity()||!f.pwd.value)",
                                 "setTimeout(()=>(f.email.value?f.pwd:f.email).focus(),30);\n  f.onsubmit=ev=>{ev.preventDefault();say('');\n    if(!f.email.checkValidity()||!f.pwd.value)")], 'only': 'layout'},
     'two-buttons': {'js': [("<button class=\"btn\" type=\"button\" id=\"fBack\">", "<button class=\"btn primary\" type=\"button\" id=\"fBack\">")], 'only': 'layout'},
+    'recov-replaced': {'js': [("if(typeof recovBlocks==='function'&&recovBlocks(cls))", 'if(0)')], 'only': 'recovery'},
+    'recov-no-ask': {'js': [("if(typeof recovGuard==='function'&&recovGuard(fromPop))return;", '')], 'only': 'recovery'},
+    'recov-no-reload': {'js': [("else if(recovOn&&user)setTimeout(()=>openRecovery(),0);", '')], 'only': 'recovery'},
+    'recov-tour': {'js': [('if(SHARED_TOKEN||recovOn||LINK_AT_BOOT)return;', 'if(SHARED_TOKEN)return;')], 'only': 'recovery'},
+    'bad-link-silent': {'js': [('if(bad){cleanUrl();setTimeout(openBadLink,0)}', 'if(0){}')], 'only': 'recovery'},
+    'pwd-error-ignored': {'js': [("if(error)throw error;if(!change)", "if(0)throw error;if(!change)")], 'only': 'recovery'},
     'delete-unlocked': {'js': [("yes.disabled=w.value.trim().toUpperCase()!==t('del_acc_word').toUpperCase()", 'yes.disabled=false')], 'only': 'flows'},
 }
 
