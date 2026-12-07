@@ -51,6 +51,10 @@ Les notes détaillées restent dans le Projet claude.ai « Gleamvault » ; ce fi
 - 6 déc. 2026 — Page de notes mise à jour avec les v-162 à v-164 sans attendre le Contrôle béton (exception à la règle, demandée par l'utilisateur pour qu'elle reste à jour).
 - 6 déc. 2026 — Outil des coins de la gradation agrandi (≈ 72 % de la hauteur de l'écran ; bouton de coin = zoom ×4 sur ce coin, loupe plus grosse), demandé par l'utilisateur car l'image était bloquée à 220 px sur téléphone ; choix de Claude (à valider) : le scan garde son outil tel quel.
 - 6 déc. 2026 — 4 lignes de la gradation : la ligne choisie suit le doigt glissé n'importe où sur la carte (plus besoin de viser la ligne près du bord de l'écran, où Android capte le geste retour) ; image et loupe recalées sur la taille réellement affichée (la ligne de droite semblait bloquée).
+- 7 déc. 2026 — Brief « Améliorations du 7 déc. » lancé par l'utilisateur : lien de réinitialisation du mot de passe, « Changer le mot de passe » dans Réglages, recherche (« Lati » ≠ Platine), liens eBay des réimpressions 30 ans, tirer pour actualiser sur Ajouter.
+- 7 déc. 2026 — Cartes gradées : cadre façon boîtier choisi sur maquette, avec une bande d'étiquette au-dessus de l'image (drapeau, société et note, compteur) pour ne rien masquer, une couleur par société et une vignette par exemplaire gradé (brief `boitier-gradees.md`).
+- 7 déc. 2026 — Gradation : viser une mesure au plus près de la note réelle avec une seule photo par face, et ne proposer une 2ᵉ photo (carte tournée d'un demi-tour) que si le résultat est trop près d'un seuil (brief `gradation-precision.md`).
+- 7 déc. 2026 — Produits scellés : Pokémon d'abord, en français seulement pour l'instant, source gratuite = fichiers publics de Cardmarket, avec une étape de vérification de la source avant tout code (brief `scelle-pokemon-fr.md`).
 
 ## Idées gardées de côté
 - (aucune pour l'instant)
