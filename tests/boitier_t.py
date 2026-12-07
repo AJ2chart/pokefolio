@@ -6,7 +6,8 @@
 # meme     : même carte PSA 10 + CGC 9,5 + non gradée → 2 boîtiers et 1 vignette normale, compteur ×3
 # extreme  : nom très long, « Collect Aura 10 », ×999 à 320 px : ni débordement ni texte coupé ; jeu (multi-jeux) dans la bande
 # ecrans   : 320 / 412 / 1366 × sombre / clair × FR / EN (+ Mode Safe) : géométrie + audit d'accessibilité de a11y_t (contrastes AA)
-import colorsys, json
+import colorsys, io, json
+from PIL import Image
 from commun import Suite, main, entry
 from a11y_t import AUDIT
 
@@ -48,8 +49,16 @@ def tile_ok(s, g, where, count=None):
     if count is not None:
         s.check((f'×{count}' in g['txt']) == (count > 1), f'{where} : compteur ×{count} ' + ('dans la bande' if count > 1 else 'absent') + f' ({g["txt"]!r})')
 
+def card_png(route):   # image aux proportions d'une carte (63 × 88) : une image carrée de 1 px ne déborde jamais (bug de v-169)
+    buf = io.BytesIO(); Image.new('RGB', (126, 176), (70, 120, 190)).save(buf, 'PNG'); route.fulfill(status=200, content_type='image/png', body=buf.getvalue())
+
 def bande(s):
-    ctx, pg = s.page(coll=COLL + [entry(50, uid='w', status='wish', grade={'co': 'PSA', 'g': '10'})])
+    ctx, pg = s.page(coll=[dict(e, image=f'https://assets.tcgdex.net/fr/sv/sv01/{i:03}') for i, e in enumerate(COLL)]
+                     + [entry(50, uid='w', status='wish', grade={'co': 'PSA', 'g': '10'})], fakes={'assets.tcgdex.net': card_png})
+    pg.wait_for_function("[...document.querySelectorAll('.slab-f img')].every(i=>i.complete&&i.naturalWidth>1)", timeout=20000)
+    fit = pg.evaluate("[...document.querySelectorAll('.slab-f .img')].map(b=>{const i=b.querySelector('img').getBoundingClientRect(),r=b.getBoundingClientRect();"
+                      "return i.top>=r.top-0.5&&i.bottom<=r.bottom+0.5&&i.left>=r.left-0.5&&i.right<=r.right+0.5?'':Math.round(i.height)+' px dans '+Math.round(r.height)})")
+    s.check(fit and not any(fit), f'bande : la carte entière tient dans le boîtier, rien de coupé en bas ({[x for x in fit if x]})')
     g = geo(pg, 'g0'); tile_ok(s, g, 'bande PSA', 1)
     s.check('PSA 9.5' in g.get('txt', ''), f'bande : « PSA 9.5 » dans la bande ({g.get("txt")!r})')
     s.check(abs(g['h'] - geo(pg, 'raw')['h']) < 1, 'bande : même hauteur qu\'une vignette normale (noms et prix alignés)')
@@ -134,6 +143,8 @@ SABOTAGES = {
     'pas-de-boitier': {'js': [('const slab=!opts.wish&&e.grade?.co', 'const slab=0')], 'only': 'bande'},
     'drapeau-double': {'js': [("${slab?'':`<span class=\"lbadge\">${FLAGS[e.lang]}</span>`}", '<span class="lbadge">${FLAGS[e.lang]}</span>')], 'only': 'bande'},
     'bande-sur-image': {'css': '.slab-l{position:absolute;top:0;left:0;right:0}', 'only': 'bande'},
+    # v-169 : l'image gardait sa hauteur naturelle (228 px dans 209) → bas de la carte coupé, vu sur les captures du 7 déc.
+    'carte-coupee': {'css': '.tile .slab-f img{position:static!important}', 'only': 'bande'},
     'hauteur': {'css': '.slab-f{aspect-ratio:auto}', 'only': 'bande'},
     'compteur-x1': {'js': [("nCopies>1?`<span class=\"slab-n\"", "nCopies>0?`<span class=\"slab-n\"")], 'only': 'bande'},
     'couleur-unique': {'css': '[data-co]{--gb:#fde2e2!important;--gf:#9b1c1c!important}', 'only': 'couleurs'},

@@ -40,3 +40,4 @@ _Retours à noter ici._
   - Ancien défaut trouvé : la règle `.gbadge{position:absolute}` des vignettes s'appliquait aussi à la fiche → « PSA 10 » sortait de la ligne de l'exemplaire et finissait caché sous la barre du bas. Règle limitée à `.tile .gbadge`.
   - Ancien défaut trouvé (données multi-jeux, absentes de `a11y_t`) : nombres du sélecteur de jeu à 75 % d'opacité, contraste 3,5:1. Opacité retirée.
   - Piège : le texte de remplacement d'une image absente (`.noimg`, gris) devient illisible sur le fond clair du boîtier → couleur de la société.
+- 7 déc. 2026 (v-170) : vu sur des captures avec de vraies proportions de carte : dans le boîtier, l'image gardait sa hauteur naturelle (228 px dans 209) → bas de la carte coupé (numéro invisible). Les tests utilisaient des images carrées de 1 px, qui ne débordent jamais : `bande` affiche maintenant des images 63 × 88. Leçon : tester une mise en page d'image avec une image aux vraies proportions.

@@ -774,7 +774,7 @@ html[data-pill=l]{--pill:25px;--pillfs:13.5px;--pillic:17px;--pillx:13px}
 .slab-l .tgame{position:static;flex:none;display:flex}
 .slab-l .tgame .gdot{width:14px;height:14px}
 .tile .slab-f .img{flex:1;min-height:0;aspect-ratio:auto;border-radius:5px;background:none}
-.tile .slab-f img{object-fit:contain}
+.tile .slab-f img{position:absolute;inset:0;object-fit:contain}   /* height:100% ne se résout pas dans une case étirée par flex : la carte débordait en bas */
 .slab-f .noimg{color:var(--gf)}
 details.extra{border:1px solid var(--line);border-radius:10px;padding:8px 12px}
 details.extra summary{cursor:pointer;font-size:13px;color:var(--text);font-weight:500}
