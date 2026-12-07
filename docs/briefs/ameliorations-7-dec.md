@@ -61,4 +61,5 @@ _Retours à noter ici (date, ce qui a marché ou pas)._
   - A2 : cause confirmée (« lati » dans « Platine »). `recherche_t`.
   - A3 : cause confirmée, et pire pour `cel25c` : le numéro TCGdex « 4_A » partait tel quel. `liens_t`. À valider par l'utilisateur sur 3 vrais liens.
   - B1 : `tirer_t` (3 jeux, liste défilée, fenêtre, hors ligne, `--slow`).
+  - A3 validé par l'utilisateur le 7 déc. 2026 (v-168 en ligne) : les liens eBay « 30 ans » ouvrent des ventes de la bonne carte.
   - Piège de test : `pg.evaluate("f=()=>…")` exécute la fonction renvoyée ; finir par `;0`.

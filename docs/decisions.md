@@ -60,6 +60,7 @@ Les notes détaillées restent dans le Projet claude.ai « Gleamvault » ; ce fi
 - 7 déc. 2026 — Recherche : le nom de l'extension n'est plus cherché qu'en début de mot (« plat » → Platine, « lati » ne sort plus toute l'extension Platine) ; le nom de la carte garde la recherche par morceau.
 - 7 déc. 2026 — Liens eBay des réimpressions (Collection Classique 30 ans, Célébrations) : numéro de la carte d'origine (58, 4…) et mot de l'édition comme sur les vraies annonces (« 30th » ; « 30e / 30 ans / anniversaire » ; « célébrations »), car le numéro de l'app n'est pas imprimé sur la carte et rien n'était trouvé ; le total d'origine (/102) n'est pas connu de l'app, eBay trouve « 58/102 » avec « 58 ». Lien Cardmarket inchangé (non vérifiable d'ici).
 - 7 déc. 2026 — Choix de Claude (à valider) : tirer pour actualiser sur Ajouter ne retélécharge la liste des cartes que si la petite liste des extensions a changé en ligne (Pokémon : même signature que le chargement ; One Piece : une extension inconnue), Magic affiche seulement la recherche de nouveau (Scryfall est interrogé en direct) ; hors ligne, message « Erreur réseau » existant (celui des prix parle de prix).
+- 7 déc. 2026 — v-168 publiée avec l'accord de l'utilisateur (lot A + B1 du brief « Améliorations du 7 déc. »), après le contrôle complet à 0 point et les captures 320 / 412 / 1366.
 
 ## Idées gardées de côté
 - (aucune pour l'instant)
