@@ -64,6 +64,7 @@ Les notes détaillées restent dans le Projet claude.ai « Gleamvault » ; ce fi
 - 7 déc. 2026 — Choix de Claude (à valider) pour les boîtiers des cartes gradées : le boîtier garde la hauteur d'une vignette normale (l'image se réduit dedans, la carte entière reste visible) pour que noms et prix restent alignés ; couleurs PSA #a01b2a / CGC #174a8c / BGS #24282e / CCC #0d5c52 / PCA #4f2496 / Collect Aura #7a4500 / inconnue #474d57 sur fond clair de la même teinte ; la pastille du jeu (multi-jeux) passe dans la bande ; pas de filtre coloré par société (« éventuel » dans le brief).
 - 7 déc. 2026 — v-169 publiée avec l'accord de l'utilisateur (cartes gradées en boîtier, brief `boitier-gradees.md`), après le contrôle complet à 0 point et les captures 320 / 412 / 1366.
 - 7 déc. 2026 — v-170 publiée avec l'accord de l'utilisateur : carte entière dans le boîtier des cartes gradées (le bas était coupé en v-169), après le contrôle complet à 0 point.
+- 7 déc. 2026 — Boîtier des cartes gradées, choisi par l'utilisateur sur maquette (« juste milieu ») : cadre coloré de 5 px sur les côtés et en bas avec un liseré, bande en haut, la carte garde presque sa taille normale ; la vignette est un peu plus haute (≈ 20 px) qu'une vignette normale. Remplace le choix « même hauteur », qui rendait la carte trop petite.
 
 ## Idées gardées de côté
 - (aucune pour l'instant)

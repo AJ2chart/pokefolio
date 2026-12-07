@@ -1,7 +1,7 @@
 # Cartes gradées : cadre façon boîtier (brief boitier-gradees.md, 7 déc. 2026).
 #   python3 tests/boitier_t.py [--slow] [--selftest] [--only bande|couleurs|meme|extreme|ecrans]
 # bande    : vignette gradée = cadre + bande d'étiquette (drapeau, « PSA 10 », ×N) au-dessus de l'image, sans chevauchement,
-#            ni drapeau / compteur / note en double sur l'image ; même hauteur qu'une vignette normale ; wishlist inchangée
+#            ni drapeau / compteur / note en double sur l'image ; carte entière et grande (cadre de 5 px) ; wishlist inchangée
 # couleurs : 6 sociétés + société inconnue : une teinte par société, la même dans la vignette et la fiche (note dans sa ligne)
 # meme     : même carte PSA 10 + CGC 9,5 + non gradée → 2 boîtiers et 1 vignette normale, compteur ×3
 # extreme  : nom très long, « Collect Aura 10 », ×999 à 320 px : ni débordement ni texte coupé ; jeu (multi-jeux) dans la bande
@@ -61,7 +61,10 @@ def bande(s):
     s.check(fit and not any(fit), f'bande : la carte entière tient dans le boîtier, rien de coupé en bas ({[x for x in fit if x]})')
     g = geo(pg, 'g0'); tile_ok(s, g, 'bande PSA', 1)
     s.check('PSA 9.5' in g.get('txt', ''), f'bande : « PSA 9.5 » dans la bande ({g.get("txt")!r})')
-    s.check(abs(g['h'] - geo(pg, 'raw')['h']) < 1, 'bande : même hauteur qu\'une vignette normale (noms et prix alignés)')
+    # choix de l'utilisateur du 7 déc. (« juste milieu » 5 px) : carte en proportions de carte, largeur normale moins le cadre (5 px + liseré de chaque côté)
+    w = pg.evaluate("['g0','raw'].map(u=>{const r=document.querySelector(`.tile[data-uid=${u}] .img`).getBoundingClientRect();return [r.width,r.height]})")
+    (gw, gh), (rw, _) = w
+    s.check(abs(gw / gh - 63 / 88) < 0.01 and gw >= rw - 14, f'bande : carte grande dans le boîtier ({gw:.0f}×{gh:.0f} px, vignette normale {rw:.0f} px de large)')
     r = geo(pg, 'raw'); s.check(not r.get('band') and 'lbadge' in ' '.join(r['corner']), 'bande : vignette non gradée inchangée (drapeau dans le coin)')
     pg.evaluate("location.hash='#wishlist'"); pg.wait_for_timeout(500)
     w = geo(pg, 'w'); s.check(not w.get('band') and any('gbadge' in c for c in w.get('corner', [])), 'bande : wishlist inchangée (pas de boîtier)')
@@ -144,8 +147,9 @@ SABOTAGES = {
     'drapeau-double': {'js': [("${slab?'':`<span class=\"lbadge\">${FLAGS[e.lang]}</span>`}", '<span class="lbadge">${FLAGS[e.lang]}</span>')], 'only': 'bande'},
     'bande-sur-image': {'css': '.slab-l{position:absolute;top:0;left:0;right:0}', 'only': 'bande'},
     # v-169 : l'image gardait sa hauteur naturelle (228 px dans 209) → bas de la carte coupé, vu sur les captures du 7 déc.
-    'carte-coupee': {'css': '.tile .slab-f img{position:static!important}', 'only': 'bande'},
-    'hauteur': {'css': '.slab-f{aspect-ratio:auto}', 'only': 'bande'},
+    'carte-coupee': {'css': '.slab-f{aspect-ratio:63/88!important}.tile .slab-f .img{flex:1!important;min-height:0;aspect-ratio:auto!important}.tile .slab-f img{position:static!important}', 'only': 'bande'},
+    # mise en page de v-170 (boîtier à la hauteur d'une vignette normale) : carte trop petite
+    'petite-carte': {'css': '.slab-f{aspect-ratio:63/88!important}.tile .slab-f .img{flex:1!important;aspect-ratio:auto!important}', 'only': 'bande'},
     'compteur-x1': {'js': [("nCopies>1?`<span class=\"slab-n\"", "nCopies>0?`<span class=\"slab-n\"")], 'only': 'bande'},
     'couleur-unique': {'css': '[data-co]{--gb:#fde2e2!important;--gf:#9b1c1c!important}', 'only': 'couleurs'},
     'fiche-absolue': {'css': '.sh-copy .gbadge{position:absolute}', 'only': 'couleurs'},
