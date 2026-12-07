@@ -5,7 +5,7 @@ Gleamvault (ex-Pokéfolio) : app web installable (PWA) pour suivre sa collection
 - Décisions : `docs/decisions.md` (à lire avant un chantier ; anciennes : `docs/decisions-archive.md`). Briefs : `docs/briefs/` (un par chantier, à lire en entier avant de commencer ; retours d'expérience dans sa section RETEX).
 - Notes détaillées et schéma : Projet claude.ai « Gleamvault » et page de notes https://claude.ai/artifact/GTX48nTMYfvcTdkUkd9y5a, inaccessibles d'ici (l'utile pour développer est ici ou dans `docs/`). **Elles font foi** ; relues seulement pour un chantier d'architecture. README et page de notes : mis à jour **seulement au Contrôle béton**.
 - `docs/carte-du-code.md` : quel fichier fait quoi — **à lire seulement si le chantier touche ces fichiers**.
-- `docs/tests.md` : les suites de tests, leurs options, les étapes du Contrôle béton — **à lire seulement si le chantier touche ces tests** (ou pour trouver la suite d'une retouche).
+- `docs/tests.md` : les suites de tests, leurs options, les étapes du Contrôle béton — **à lire seulement si le chantier touche ces tests**.
 
 <!-- DÉBUT bloc commun « Façon de travailler » — identique dans Gleamvault, Carnet d'aube et Trad Journal : le modifier partout à la fois -->
 ## Façon de travailler (demandée par l'utilisateur, valable sur tous ses projets)
@@ -37,13 +37,13 @@ Gleamvault (ex-Pokéfolio) : app web installable (PWA) pour suivre sa collection
 | Situation | Vérification |
 |---|---|
 | **Retouche** (texte, couleur, petit bug) | `node --check` sur les fichiers JS modifiés + `python3 tests/controle_beton.py --quick` (≈ 1,5 min) + le détecteur ou la suite concernés (`--only <partie>`) |
-| **Version à publier** | contrôle complet `python3 tests/controle_beton.py` (≈ 6 min) avant de demander l'accord pour `git push` |
-| **Contrôle béton** | seulement sur demande de l'utilisateur, après une grosse évolution (voir plus bas) |
+| **Version à publier** | workflow GitHub « Contrôle complet » (≈ 10 min, lancé par l'envoi sur la branche de session) : lire seulement son bilan avant de demander l'accord pour `git push` ; en local, `--only <détecteur>` pour déboguer une alerte |
+| **Contrôle béton** | sur demande de l'utilisateur (voir plus bas) |
 
 ## Publier une version
-1. `node tools/bump.mjs` : passe au numéro suivant (format `AAAA.MM.JJ-NNN`, date du jour) partout dans `index.html` (meta `app-version`, commentaire `APP_VERSION = '…'`, `?v=` de `styles.css`, `boot.js`, `i18n.js`, `icons.js` et de chaque `js/*.js`). Il affiche ce qu'il change et refuse, sans rien modifier, si une version est incohérente. Un nouveau fichier de code ou de styles : l'ajouter à `FILES` dans `tools/bump.mjs` et dans la page (`tests/version_t.py` et `tests/decoupage_t.py` le réclament s'il manque).
+1. `node tools/bump.mjs` : passe au numéro suivant (format `AAAA.MM.JJ-NNN`, date du jour) partout dans `index.html` (meta, commentaire `APP_VERSION`, tous les `?v=` ; détail : `docs/carte-du-code.md`). Il affiche ce qu'il change et refuse, sans rien modifier, si une version est incohérente. Un nouveau fichier de code ou de styles : l'ajouter à `FILES` dans `tools/bump.mjs` et dans la page (`tests/version_t.py` et `tests/decoupage_t.py` le réclament s'il manque).
 2. `MIN_VERSION` (meta `app-min-version`) : jamais touchée par `bump.mjs` ; à changer à la main seulement pour un changement critique (format de synchro).
-3. `node --check` sur les JS + contrôle complet (`python3 tests/controle_beton.py`, zéro point), commit `v-NNN: …` en français, puis demander l'accord avant `git push`.
+3. `node --check` sur les JS, commit `v-NNN: …` en français, envoi sur la branche de session, workflow « Contrôle complet » à zéro point (lecture du bilan : `docs/tests.md`), puis demander l'accord avant `git push` sur `main`.
 
 ## Contrôle béton
-Sur demande, après une grosse évolution (skill `controle-beton`) : zéro alerte, rapports jamais tronqués, sauvegarde sur une branche `sauvegarde-AAAA-MM-JJ`. Un test ne note jamais en dur un numéro de version ou de cache (il le lit dans le code) ; les données extrêmes font apparaître au moins une fois chaque texte conditionnel.
+Sur demande, après une grosse évolution (skill `controle-beton`) : zéro alerte, rapports jamais tronqués. Un test ne note jamais en dur un numéro de version ou de cache (il le lit dans le code) ; les données extrêmes font apparaître au moins une fois chaque texte conditionnel.

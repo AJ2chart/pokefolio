@@ -2,6 +2,11 @@
 
 À lire seulement si le chantier touche ces tests (ou pour choisir la suite à lancer pour une retouche). Déplacé de `CLAUDE.md` le 7 déc. 2026 (chantier « allègement »), sans rien changer.
 
+## Contrôle complet sur GitHub (depuis le 7 déc. 2026)
+- `.github/workflows/controle-beton.yml` lance `python3 tests/controle_beton.py` sur une machine de GitHub : à chaque envoi sur une branche `claude/*` ou `ccr-*`, ou à la main (onglet Actions → « Contrôle complet » → Run workflow, choix `complet` / `rapide` / `autotest` ; possible seulement une fois le fichier sur `main`).
+- Bilan : récapitulatif de l'exécution (nombre de points, détecteurs concernés) et la même ligne en annotation, lisible depuis une session : `gh api "repos/AJ2chart/pokefolio/actions/runs?branch=<branche>&per_page=1"` (statut et `conclusion` ; `head_sha` = le commit contrôlé), puis `gh api "repos/AJ2chart/pokefolio/actions/runs/<id>/jobs"` → `check_run_url`, puis `gh api repos/AJ2chart/pokefolio/check-runs/<id>/annotations`.
+- Rapport complet, jamais tronqué : artefact « controle-beton » (`gh api repos/AJ2chart/pokefolio/actions/runs/<id>/artifacts` → `archive_download_url`). Une alerte se débogue ensuite en local avec `--only <détecteur>`.
+
 ## Tests (dans `tests/`, toujours dans le dépôt, jamais seulement dans /tmp)
 - `bash tests/tout.sh [--ref <dossier>] [--slow] [--selftest]` : lance **toutes** les suites ci-dessous l'une après l'autre (≈ 30 min ; ≈ 3 h avec `--slow --selftest`, dont ≈ 55 min pour `gains_t --selftest` : trop long pour une seule commande en arrière-plan limitée à 2 h, lancer alors les suites en deux fois), sorties complètes dans `$OUT` (défaut `/tmp/gv-tests`), bilan avec toutes les alertes.
 - `python3 tests/controle_beton.py` : contrôle complet (≈ 6 min : 66 tâches — 24 combinaisons × données normales / vides, 16 avec 1 500 cartes, 2 de minutage — réparties sur 4 navigateurs en parallèle ; `--workers N` pour en changer, `--seq` = un seul navigateur, ≈ 22 min). `--quick` pour itérer (≈ 1,5 min), `--selftest` pour vérifier que chaque détecteur attrape un vrai bug, en passant par le mode parallèle (dont « perte » : un navigateur qui s'arrête doit être signalé), `--only <détecteur>`.

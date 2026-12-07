@@ -12,6 +12,8 @@
 
 Lignes de plus de ~200 caractères tolérées (règle d'écriture de `CLAUDE.md`) : Restent plus longues : des textes de `i18n.js`, quelques règles de `styles.css`, deux tracés de `icons.js`, et ≈ 250 lignes anciennes de `js/` (toutes sous 500).
 
+`tools/bump.mjs` (publier une version, voir `CLAUDE.md`) change le numéro partout dans `index.html` (meta `app-version`, commentaire `APP_VERSION = '…'`, `?v=` de `styles.css`, `boot.js`, `i18n.js`, `icons.js` et de chaque `js/*.js`).
+
 ## Carte du code (`js/`, chargés dans cet ordre par `index.html`, après `i18n.js` et `icons.js`)
 Scripts classiques (pas de module ni d'outil de build) : les fonctions et variables globales sont partagées entre fichiers comme avant. Chaque fichier commence par `'use strict';`.
 | Fonctionnalité | Fichier |
