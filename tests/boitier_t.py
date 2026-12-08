@@ -1,11 +1,15 @@
-# Cartes gradées : cadre façon boîtier (brief boitier-gradees.md, 7 déc. 2026).
-#   python3 tests/boitier_t.py [--slow] [--selftest] [--only bande|couleurs|meme|extreme|ecrans]
-# bande    : vignette gradée = cadre + bande d'étiquette (drapeau, « PSA 10 », ×N) au-dessus de l'image, sans chevauchement,
-#            ni drapeau / compteur / note en double sur l'image ; carte entière et grande (cadre de 5 px) ; wishlist inchangée
-# couleurs : 6 sociétés + société inconnue : une teinte par société, la même dans la vignette et la fiche (note dans sa ligne)
-# meme     : même carte PSA 10 + CGC 9,5 + non gradée → 2 boîtiers et 1 vignette normale, compteur ×3
-# extreme  : nom très long, « Collect Aura 10 », ×999 à 320 px : ni débordement ni texte coupé ; jeu (multi-jeux) dans la bande
-# ecrans   : 320 / 412 / 1366 × sombre / clair × FR / EN (+ Mode Safe) : géométrie + audit d'accessibilité de a11y_t (contrastes AA)
+# Cartes gradées : étoile dans la Collection, roue des exemplaires avec boîtier dans la fiche
+# (briefs boitier-gradees.md puis fiche-roue-gradees.md, 7 déc. 2026).
+#   python3 tests/boitier_t.py [--slow] [--selftest] [--only vignette|meme|roue|couleurs|extreme|ecrans]
+# vignette : exemplaire gradé = vignette normale, alignée (même hauteur), drapeau et compteur dans les coins, étoile dorée en bas
+#            à gauche de l'image (sans nombre pour un seul gradé), plus de boîtier ni de note sur l'image ; wishlist inchangée
+# meme     : même carte PSA 10 + CGC 9,5 + non gradée → étoile « 2 » sur les deux gradées, rien sur l'autre, compteur 3 partout
+# roue     : fiche ouverte sur l'exemplaire touché (compteur « 2 / 3 »), boîtier pour les gradés et image seule sinon, carte entière
+#            dans le boîtier (images aux proportions d'une carte), flèches, clavier, glisser, exemplaire mis en avant dans la liste,
+#            un seul exemplaire non gradé → fiche inchangée, un seul gradé → boîtier sans flèches, agrandir l'image
+# couleurs : 6 sociétés + société inconnue : une teinte par société, la même dans le boîtier et la note de la liste (dans sa ligne)
+# extreme  : « Collect Aura 10 » à 320 px, nom très long, 12 exemplaires gradés → « 9+ » dans l'étoile, sans débordement
+# ecrans   : 320 / 412 / 1366 × sombre / clair × FR / EN (+ Mode Safe) : étoiles, roue et boîtier + audit de a11y_t
 import colorsys, io, json
 from PIL import Image
 from commun import Suite, main, entry
@@ -17,149 +21,196 @@ COLL += [entry(20, uid='raw')]
 SAME = [entry(30, uid='s1', cardId='sv05-030', grade={'co': 'PSA', 'g': '10'}), entry(31, uid='s2', cardId='sv05-030', grade={'co': 'CGC', 'g': '9.5'}),
         entry(32, uid='s3', cardId='sv05-030')]
 LONG = 'Dracaufeu-ex-Méga-Évolution-Illustration-Spéciale-Extrêmement-Longue'
-EXTREME = [entry(40, uid='x1', name=LONG, grade={'co': 'Collect Aura', 'g': '10'}, qty=999), entry(41, uid='x2', grade={'co': 'PSA', 'g': '10'}),
-           entry(42, uid='op', cardId='op:OP01-001', name='Luffy', grade={'co': 'BGS', 'g': '9.5'})]
+EXTREME = [entry(40, uid='x1', name=LONG, grade={'co': 'Collect Aura', 'g': '10'}, qty=2)] + \
+          [entry(41 + k, uid=f'm{k}', cardId='sv06-041', grade={'co': 'PSA', 'g': '10'}) for k in range(12)]
+WISH = entry(50, uid='w', status='wish', grade={'co': 'PSA', 'g': '10'})
 
-# géométrie d'une vignette (uid) : bande, image, doublons, débordements
-GEO = r"""uid=>{const t=document.querySelector(`.tile[data-uid="${uid}"]`);if(!t)return {miss:1};
- const R=el=>{const r=el.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom,w:r.width,h:r.height}};
- const band=t.querySelector('.slab-l'),img=t.querySelector('.img');
- const o={band:!!band,txt:band?band.innerText.replace(/\s+/g,' ').trim():'',flag:!!band?.querySelector('svg'),
-  corner:[...t.querySelectorAll('.lbadge,.badge,.gbadge')].filter(x=>!band||!band.contains(x)).map(x=>x.className),h:R(t).h,tile:R(t)};
- if(band){const b=R(band),i=R(img);o.overlap=b.b>i.t+0.5&&b.t<i.b&&b.r>i.l&&b.l<i.r;
-  o.kids=[...band.querySelectorAll('*')].filter(x=>!x.closest('svg')).map(x=>({c:x.className.baseVal??x.className,cut:x.scrollWidth>x.clientWidth+1&&getComputedStyle(x).overflow!=='visible',
-   out:R(x).l<b.l-0.5||R(x).r>b.r+0.5||R(x).w>0&&(R(x).t<b.t-0.5||R(x).b>b.b+0.5)}));
-  o.bg=getComputedStyle(band).backgroundColor;o.fg=getComputedStyle(band).color;o.inside=b.l>=o.tile.l&&b.r<=o.tile.r}
- return o}"""
-
-def rgb(s): return [int(float(x)) for x in s[s.index('(') + 1:s.index(')')].replace(',', ' ').split()[:3]]
-def hue(s):
-    h, l, sat = colorsys.rgb_to_hls(*[v / 255 for v in rgb(s)]); return h * 360, sat, l
-
-def geo(pg, uid): return pg.evaluate(f'({GEO})({json.dumps(uid)})')
-
-def tile_ok(s, g, where, count=None):
-    s.check(g.get('band'), f'{where} : bande d\'étiquette présente')
-    if not g.get('band'): return
-    s.check(g['flag'], f'{where} : drapeau dans la bande')
-    s.check(not g['corner'], f'{where} : ni drapeau, ni compteur, ni note en double sur l\'image ({g["corner"]})')
-    s.check(not g['overlap'], f'{where} : la bande ne chevauche jamais l\'image')
-    bad = [k['c'] for k in g['kids'] if k['cut'] or k['out']]
-    s.check(not bad and g['inside'], f'{where} : rien ne déborde ni n\'est coupé dans la bande ({bad})')
-    if count is not None:
-        s.check((f'×{count}' in g['txt']) == (count > 1), f'{where} : compteur ×{count} ' + ('dans la bande' if count > 1 else 'absent') + f' ({g["txt"]!r})')
-
+def with_img(lst): return [dict(e, image=f'https://assets.tcgdex.net/fr/sv/sv01/{i:03}') for i, e in enumerate(lst)]
 def card_png(route):   # image aux proportions d'une carte (63 × 88) : une image carrée de 1 px ne déborde jamais (bug de v-169)
     buf = io.BytesIO(); Image.new('RGB', (126, 176), (70, 120, 190)).save(buf, 'PNG'); route.fulfill(status=200, content_type='image/png', body=buf.getvalue())
+FAKES = {'assets.tcgdex.net': card_png}
 
-def bande(s):
-    ctx, pg = s.page(coll=[dict(e, image=f'https://assets.tcgdex.net/fr/sv/sv01/{i:03}') for i, e in enumerate(COLL)]
-                     + [entry(50, uid='w', status='wish', grade={'co': 'PSA', 'g': '10'})], fakes={'assets.tcgdex.net': card_png})
-    pg.wait_for_function("[...document.querySelectorAll('.slab-f img')].every(i=>i.complete&&i.naturalWidth>1)", timeout=20000)
-    fit = pg.evaluate("[...document.querySelectorAll('.slab-f .img')].map(b=>{const i=b.querySelector('img').getBoundingClientRect(),r=b.getBoundingClientRect();"
-                      "return i.top>=r.top-0.5&&i.bottom<=r.bottom+0.5&&i.left>=r.left-0.5&&i.right<=r.right+0.5?'':Math.round(i.height)+' px dans '+Math.round(r.height)})")
-    s.check(fit and not any(fit), f'bande : la carte entière tient dans le boîtier, rien de coupé en bas ({[x for x in fit if x]})')
-    g = geo(pg, 'g0'); tile_ok(s, g, 'bande PSA', 1)
-    s.check('PSA 9.5' in g.get('txt', ''), f'bande : « PSA 9.5 » dans la bande ({g.get("txt")!r})')
-    # choix de l'utilisateur du 7 déc. (« juste milieu » 5 px) : carte en proportions de carte, largeur normale moins le cadre (5 px + liseré de chaque côté)
-    w = pg.evaluate("['g0','raw'].map(u=>{const r=document.querySelector(`.tile[data-uid=${u}] .img`).getBoundingClientRect();return [r.width,r.height]})")
-    (gw, gh), (rw, _) = w
-    s.check(abs(gw / gh - 63 / 88) < 0.01 and gw >= rw - 14, f'bande : carte grande dans le boîtier ({gw:.0f}×{gh:.0f} px, vignette normale {rw:.0f} px de large)')
-    r = geo(pg, 'raw'); s.check(not r.get('band') and 'lbadge' in ' '.join(r['corner']), 'bande : vignette non gradée inchangée (drapeau dans le coin)')
+# vignette (uid) : hauteur, coins, étoile
+TILE = r"""uid=>{const t=document.querySelector(`.tile[data-uid="${uid}"]`);if(!t)return {miss:1};const s=t.querySelector('.gstar'),im=t.querySelector('.img').getBoundingClientRect();
+ const o={h:t.getBoundingClientRect().height,slab:!!t.querySelector('.slab-f'),lb:!!t.querySelector(':scope>.lbadge'),badge:t.querySelector(':scope>.badge')?.textContent||'',
+  gb:!!t.querySelector('.gbadge'),star:!!s};
+ if(s){const r=s.getBoundingClientRect(),i=s.querySelector('i')||s;o.txt=s.textContent.trim();o.label=s.getAttribute('aria-label')||'';
+  o.in=r.left>=im.left-0.5&&r.right<=im.right+0.5&&r.top>=im.top-0.5&&r.bottom<=im.bottom+0.5;o.corner=r.left-im.left<im.width*0.25&&im.bottom-r.bottom<im.height*0.12;
+  o.fit=i.scrollWidth<=i.clientWidth+1&&i.scrollHeight<=i.clientHeight+1;o.bg=getComputedStyle(i).backgroundColor}
+ return o}"""
+# boîtier d'une diapositive de la roue (élément .slab-f)
+SLAB = r"""el=>{const R=x=>x.getBoundingClientRect();const band=el.querySelector('.slab-l'),box=el.querySelector('.img'),img=box&&box.querySelector('img');
+ if(!band||!img)return {miss:1};const b=R(band),i=R(img),bx=R(box),f=R(el);
+ return {txt:band.innerText.replace(/\s+/g,' ').trim(),flag:!!band.querySelector('svg'),overlap:b.bottom>bx.top+0.5,
+  fit:i.top>=bx.top-0.5&&i.bottom<=bx.bottom+0.5&&i.left>=bx.left-0.5&&i.right<=bx.right+0.5,inside:b.left>=f.left-0.5&&b.right<=f.right+0.5,
+  bad:[...band.querySelectorAll('*')].filter(x=>!x.closest('svg')&&(x.scrollWidth>x.clientWidth+1||R(x).left<b.left-0.5||R(x).right>b.right+0.5)).map(x=>x.className),
+  bg:getComputedStyle(band).backgroundColor,fg:getComputedStyle(band).color}}"""
+# état de la roue de la fiche ouverte
+ROUE = r"""()=>{const r=document.querySelector('#modalRoot .sh-roue');if(!r)return {none:1,img:!!document.querySelector('#modalRoot .sh-img')};
+ const sl=[...r.querySelectorAll('.sh-slide')],i=Math.round(r.scrollLeft/(sl.length>1?sl[1].offsetLeft-sl[0].offsetLeft:1)),cur=sl[i];
+ return {n:sl.length,i,cnt:document.querySelector('#modalRoot .sh-cnt')?.textContent.trim()||'',cur:cur?.dataset.slide,slab:!!cur?.querySelector('.slab-f'),
+  slabs:sl.map(x=>!!x.querySelector('.slab-f')),nav:document.querySelectorAll('#modalRoot [data-roue]').length,
+  focus:[...document.querySelectorAll('#modalRoot .sh-copy.focus')].map(x=>x.dataset.copy)}}"""
+CUR_SLAB = "(()=>{const r=document.querySelector('#modalRoot .sh-roue');const c=r.children;return c[Math.round(r.scrollLeft/(c.length>1?c[1].offsetLeft-c[0].offsetLeft:1))].querySelector('.slab-f')})()"
+
+def rgb(s): return [int(float(x)) for x in s[s.index('(') + 1:s.index(')')].replace(',', ' ').split()[:3]]
+def hls(s):
+    h, l, sat = colorsys.rgb_to_hls(*[v / 255 for v in rgb(s)]); return h * 360, sat, l
+def tile(pg, uid): return pg.evaluate(f'({TILE})({json.dumps(uid)})')
+def roue(pg): return pg.evaluate(f'({ROUE})()')
+def slab(pg): return pg.evaluate(f'({SLAB})({CUR_SLAB})')
+def open_entry(pg, uid):
+    pg.evaluate('closeModal()'); pg.wait_for_timeout(150)
+    pg.evaluate(f'openEntry({json.dumps(uid)})'); pg.wait_for_selector('#modalRoot .sh-hero', timeout=20000)
+    pg.wait_for_function("[...document.querySelectorAll('#modalRoot .sh-hero img')].every(i=>i.complete||i.loading==='lazy')", timeout=20000)   # hors écran : chargées à l'approche; pg.wait_for_timeout(250)
+def wait_cnt(pg, want):
+    try: pg.wait_for_function(f"(document.querySelector('#modalRoot .sh-cnt')?.textContent||'').trim()==={json.dumps(want)}", timeout=5000)
+    except Exception: pass
+    pg.wait_for_timeout(200)
+
+def slab_ok(s, g, where):
+    if not s.check(not g.get('miss'), f'{where} : boîtier (bande + image)'): return
+    s.check(g['flag'], f'{where} : drapeau dans la bande')
+    s.check(not g['overlap'], f'{where} : la bande ne chevauche jamais l\'image')
+    s.check(g['fit'], f'{where} : la carte entière tient dans le boîtier, rien de coupé')
+    s.check(not g['bad'] and g['inside'], f'{where} : rien ne déborde ni n\'est coupé dans la bande ({g["bad"]})')
+
+def vignette(s):
+    ctx, pg = s.page(coll=COLL + [WISH])
+    raw = tile(pg, 'raw')
+    for i, co in enumerate(COS):
+        g = tile(pg, f'g{i}')
+        s.check(abs(g['h'] - raw['h']) < 1 and not g['slab'], f'vignette {co} : alignée (même hauteur qu\'une vignette normale, pas de boîtier)')
+        s.check(g['lb'] and not g['gb'], f'vignette {co} : drapeau dans le coin, pas de note sur l\'image')
+        if s.check(g['star'], f'vignette {co} : étoile présente'):
+            s.check(g['in'] and g['corner'], f'vignette {co} : étoile en bas à gauche de l\'image')
+            s.check(g['txt'] == '', f'vignette {co} : un seul exemplaire gradé → étoile sans nombre ({g["txt"]!r})')
+            s.check(bool(g['label']), f'vignette {co} : étoile annoncée aux lecteurs d\'écran (aria-label)')
+            h, sat, l = hls(g['bg']); s.check(35 <= h <= 55 and sat > 0.6 and l > 0.4, f'vignette {co} : étoile dorée ({g["bg"]})')
+    s.check(not raw['star'] and raw['lb'], 'vignette : exemplaire non gradé sans étoile')
     pg.evaluate("location.hash='#wishlist'"); pg.wait_for_timeout(500)
-    w = geo(pg, 'w'); s.check(not w.get('band') and any('gbadge' in c for c in w.get('corner', [])), 'bande : wishlist inchangée (pas de boîtier)')
-    s.errors(pg, 'bande'); ctx.close()
+    w = tile(pg, 'w'); s.check(not w.get('star') and w.get('gb'), 'vignette : wishlist inchangée (note, pas d\'étoile)')
+    s.errors(pg, 'vignette'); ctx.close()
+
+def meme(s):
+    ctx, pg = s.page(coll=SAME)
+    for uid in ('s1', 's2'):
+        g = tile(pg, uid); s.check(g.get('txt') == '2', f'même carte {uid} : étoile « 2 » (2 exemplaires gradés) ({g.get("txt")!r})')
+    s.check(not tile(pg, 's3')['star'], 'même carte : l\'exemplaire non gradé n\'a pas d\'étoile')
+    b = [tile(pg, u)['badge'] for u in ('s1', 's2', 's3')]; s.check(b == ['3'] * 3, f'même carte : compteur 3 sur les trois vignettes ({b})')
+    s.errors(pg, 'meme'); ctx.close()
+
+def roue_t(s):
+    ctx, pg = s.page(coll=with_img(SAME + COLL), fakes=FAKES)
+    open_entry(pg, 's2'); r = roue(pg)
+    s.check(r.get('n') == 3 and r.get('cur') == 's2' and r.get('cnt') == '2 / 3', f'roue : ouverte sur l\'exemplaire touché, « 2 / 3 » ({r})')
+    s.check(r.get('slabs') == [True, True, False], f'roue : boîtier pour les 2 gradés, image seule pour l\'autre ({r.get("slabs")})')
+    s.check(r.get('focus') == ['s2'], f'roue : l\'exemplaire affiché est mis en avant dans la liste ({r.get("focus")})')
+    g = slab(pg); slab_ok(s, g, 'roue CGC 9.5'); s.check('CGC 9.5' in g.get('txt', ''), f'roue : « CGC 9.5 » dans la bande ({g.get("txt")!r})')
+    pg.click('#modalRoot .sh-next'); wait_cnt(pg, '3 / 3'); r = roue(pg)
+    s.check(r['cur'] == 's3' and r['cnt'] == '3 / 3' and r['focus'] == ['s3'], f'roue : flèche suivante → 3ᵉ exemplaire ({r})')
+    pg.focus('#modalRoot .sh-roue'); pg.keyboard.press('ArrowLeft'); wait_cnt(pg, '2 / 3'); r = roue(pg)
+    s.check(r['cur'] == 's2', f'roue : touche ← du clavier → exemplaire précédent ({r})')
+    pg.evaluate("document.querySelector('#modalRoot .sh-roue').scrollTo({left:0})"); wait_cnt(pg, '1 / 3'); r = roue(pg)   # comme un glissé du doigt
+    s.check(r['cur'] == 's1' and r['slab'] and r['focus'] == ['s1'], f'roue : glisser → 1er exemplaire, compteur et liste suivent ({r})')
+    pg.click('#modalRoot .sh-prev'); pg.wait_for_timeout(500); s.check(roue(pg)['cur'] == 's1', 'roue : flèche précédente au début → reste sur le 1er')
+    # filet de l'exemplaire voisin visible au bord (vu sur la capture du 8 déc.) : rien d'un autre exemplaire dans la roue affichée
+    v = pg.evaluate("(()=>{const r=document.querySelector('#modalRoot .sh-roue'),b=r.getBoundingClientRect();return [...r.children].filter(x=>{const a=x.getBoundingClientRect();"
+                    "return a.right>b.left+0.5&&a.left<b.right-0.5}).length})()")
+    s.check(v == 1, f'roue : un seul exemplaire visible à la fois, aucun bord du voisin ({v})')
+    pg.click('#modalRoot .sh-zoom'); pg.wait_for_timeout(300); s.check(pg.locator('.imgfs').count() == 1, 'roue : le bouton agrandir ouvre l\'image en grand')
+    pg.evaluate("document.querySelector('.imgfs')?.remove()")
+    open_entry(pg, 'raw'); r = roue(pg); s.check(r.get('none') and r.get('img'), f'roue : un seul exemplaire non gradé → image seule, fiche inchangée ({r})')
+    open_entry(pg, 'g0'); r = roue(pg); s.check(r.get('n') == 1 and r.get('slab') and r.get('nav') == 0 and not r.get('cnt'), f'roue : un seul exemplaire gradé → boîtier sans flèches ({r})')
+    slab_ok(s, slab(pg), 'roue PSA seul')
+    pg.evaluate("openCard('fr','sv09-099')"); pg.wait_for_selector('#modalRoot .sh-hero', timeout=20000); r = roue(pg)
+    s.check(r.get('none') and r.get('img'), f'roue : carte non possédée → image seule ({r})')
+    s.errors(pg, 'roue'); ctx.close()
 
 # teinte attendue (degrés HSL) du texte de chaque société ; None = gris (saturation faible)
 HUES = {'PSA': (345, 15), 'CGC': (200, 240), 'BGS': None, 'CCC': (160, 190), 'PCA': (255, 290), 'Collect Aura': (25, 50), 'Maison X': None}
 
 def couleurs(s):
-    ctx, pg = s.page(coll=COLL)
+    ctx, pg = s.page(coll=with_img(COLL), fakes=FAKES)
     seen = {}
     for i, co in enumerate(COS):
-        g = geo(pg, f'g{i}')
-        if not s.check(g.get('band'), f'couleurs {co} : boîtier'): continue
-        h, sat, l = hue(g['fg']); want = HUES[co]
+        open_entry(pg, f'g{i}'); g = slab(pg)
+        if not s.check(not g.get('miss'), f'couleurs {co} : boîtier dans la fiche'): continue
+        h, sat, l = hls(g['fg']); want = HUES[co]
         ok = sat < 0.15 if want is None else sat > 0.3 and (want[0] <= h <= want[1] if want[0] < want[1] else h >= want[0] or h <= want[1])
-        s.check(ok and hue(g['bg'])[2] > 0.75 and l < 0.4, f'couleurs {co} : texte foncé de la bonne teinte sur fond clair ({g["fg"]} sur {g["bg"]})')
+        s.check(ok and hls(g['bg'])[2] > 0.75 and l < 0.4, f'couleurs {co} : texte foncé de la bonne teinte sur fond clair ({g["fg"]} sur {g["bg"]})')
         seen[co] = (g['bg'], g['fg'])
-        pg.evaluate(f"openEntry('g{i}')"); pg.wait_for_selector('.sh-copy .gbadge', timeout=20000)
         b = pg.evaluate("(()=>{const x=document.querySelector('.sh-copy .gbadge'),c=getComputedStyle(x),r=x.getBoundingClientRect(),"
                         "l=x.parentElement.getBoundingClientRect();return {bg:c.backgroundColor,fg:c.color,pos:c.position,in:r.top>=l.top-2&&r.bottom<=l.bottom+2}})()")
-        s.check((b['bg'], b['fg']) == seen[co], f'couleurs {co} : même couleur dans la fiche ({b["fg"]} sur {b["bg"]})')
-        s.check(b['pos'] == 'static' and b['in'], f'couleurs {co} : dans la fiche, la note reste dans sa ligne ({b["pos"]})')
-        pg.evaluate('closeModal()'); pg.wait_for_timeout(250)
+        s.check((b['bg'], b['fg']) == seen[co], f'couleurs {co} : même couleur pour la note de la liste ({b["fg"]} sur {b["bg"]})')
+        s.check(b['pos'] == 'static' and b['in'], f'couleurs {co} : la note de la liste reste dans sa ligne ({b["pos"]})')
     s.check(len(set(seen.values())) == len(COS), f'couleurs : une couleur différente par société, inconnue comprise ({len(set(seen.values()))}/{len(COS)})')
     s.check(seen.get('BGS') != seen.get('Maison X'), 'couleurs : BGS (anthracite) ≠ société inconnue (neutre)')
     s.errors(pg, 'couleurs'); ctx.close()
 
-def meme(s):
-    ctx, pg = s.page(coll=SAME)
-    for uid, lab in (('s1', 'PSA 10'), ('s2', 'CGC 9.5')):
-        g = geo(pg, uid); tile_ok(s, g, f'même carte {lab}', 3)
-        s.check(lab in g.get('txt', ''), f'même carte : « {lab} » dans sa bande')
-    s.check(geo(pg, 's1').get('bg') != geo(pg, 's2').get('bg'), 'même carte : chaque boîtier a la couleur de sa société')
-    r = geo(pg, 's3'); s.check(not r.get('band'), 'même carte : l\'exemplaire non gradé garde une vignette normale')
-    n = pg.evaluate("document.querySelector('.tile[data-uid=s3] .badge')?.textContent"); s.check(n == '3', f'même carte : compteur 3 sur la vignette normale ({n})')
-    s.check(pg.locator('.slab-l').count() == 2, 'même carte : 2 boîtiers')
-    s.errors(pg, 'meme'); ctx.close()
-
 def extreme(s):
     for lang in ('fr', 'en'):
-        ctx, pg = s.page(320, 640, settings={'lang': lang}, coll=EXTREME)
-        g = geo(pg, 'x1'); tile_ok(s, g, f'extrême 320 {lang} Collect Aura ×999', 999)
-        s.check('Collect Aura 10' in g.get('txt', ''), f'extrême : « Collect Aura 10 » entier ({g.get("txt")!r})')
+        ctx, pg = s.page(320, 640, settings={'lang': lang}, coll=with_img(EXTREME), fakes=FAKES)
+        g = tile(pg, 'm0'); s.check(g.get('txt') == '9+' and g.get('fit'), f'extrême 320 {lang} : 12 exemplaires gradés → « 9+ » qui tient dans l\'étoile ({g.get("txt")!r})')
+        x = tile(pg, 'x1'); s.check(x.get('txt') == '2' and x.get('fit'), f'extrême 320 {lang} : un exemplaire ×2 compte pour 2 ({x.get("txt")!r})')
         s.check(pg.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'extrême 320 {lang} : pas de défilement horizontal')
-        o = geo(pg, 'op'); tile_ok(s, o, f'extrême 320 {lang} multi-jeux', 1)
-        s.check(pg.evaluate("!!document.querySelector('.tile[data-uid=op] .slab-l .tgame')"), 'extrême : pastille du jeu dans la bande (pas sur l\'étiquette)')
+        open_entry(pg, 'x1'); g = slab(pg); slab_ok(s, g, f'extrême 320 {lang} Collect Aura')
+        s.check('Collect Aura 10' in g.get('txt', ''), f'extrême : « Collect Aura 10 » entier ({g.get("txt")!r})')
+        open_entry(pg, 'm11'); r = roue(pg); s.check(r.get('n') == 12 and r.get('cnt') == '12 / 12', f'extrême : roue de 12 exemplaires ouverte sur le dernier ({r.get("cnt")})')
+        s.check(pg.evaluate("(o=>!o||o.scrollWidth<=o.clientWidth+1)(document.getElementById('ov'))"), f'extrême 320 {lang} : la fiche ne défile pas de côté')
         s.errors(pg, f'extreme {lang}'); ctx.close()
 
 def ecrans(s):
-    data = COLL + SAME + EXTREME
+    data = with_img(COLL + SAME + EXTREME)
     for vw, vh in ((320, 640), (412, 915), (1366, 800)):
         for th in ('dark', 'light'):
             for lang, safe in (('fr', False), ('en', True)):
                 where = f'{vw} {th} {lang}' + (' Safe' if safe else '')
-                ctx, pg = s.page(vw, vh, settings={'lang': lang, 'theme': th, 'hidePrices': safe}, coll=data)
-                for uid in ('g0', 'g5', 'g6', 's1', 'x1', 'op'):
-                    g = geo(pg, uid)
-                    if not g.get('band'): s.check(False, f'{where} {uid} : bande présente'); continue
-                    bad = [k['c'] for k in g['kids'] if k['cut'] or k['out']]
-                    if bad or g['overlap'] or g['corner'] or not g['inside']: s.check(False, f'{where} {uid} : bande correcte ({bad} {g["overlap"]} {g["corner"]})')
-                    if safe: s.check(any(c.isdigit() for c in g['txt']), f'{where} {uid} : la note reste visible en Mode Safe')
-                # contraste AA et autres contrôles de a11y_t sur chaque boîtier visible (on fait défiler la grille)
+                ctx, pg = s.page(vw, vh, settings={'lang': lang, 'theme': th, 'hidePrices': safe}, coll=data, fakes=FAKES)
+                h = {tile(pg, u)['h'] for u in ('g0', 'raw', 's1', 's3')}
+                if max(h) - min(h) >= 1: s.check(False, f'{where} : vignettes gradées et normales alignées ({sorted(h)})')
                 out = set()
-                for y in range(0, pg.evaluate('document.documentElement.scrollHeight'), vh // 2):
+                for y in range(0, pg.evaluate('document.documentElement.scrollHeight'), vh // 2):   # étoiles visibles en faisant défiler la grille
                     pg.evaluate(f'scrollTo(0,{y})'); pg.wait_for_timeout(60)
-                    out |= {f'[{c}] {m}' for c, m in pg.evaluate(AUDIT) if 'slab' in m or 'gbadge' in m or c == 'CONTRAST'}
+                    out |= {f'[{c}] {m}' for c, m in pg.evaluate(AUDIT) if 'gstar' in m or c == 'CONTRAST'}
                 pg.evaluate('scrollTo(0,0)')
-                pg.evaluate("openEntry('g5')"); pg.wait_for_selector('.sh-copy .gbadge', timeout=20000); pg.wait_for_timeout(400)
-                out |= {f'[{c}] {m}' for c, m in pg.evaluate(AUDIT) if 'gbadge' in m or c == 'CONTRAST'}
-                s.check(not out, f'{where} : audit des boîtiers et de la fiche' + ('' if not out else ' — ' + ' | '.join(sorted(out))[:600]))
+                for uid in ('s2', 'g5', 'x1'):
+                    open_entry(pg, uid); g = slab(pg)
+                    if g.get('miss') or g['overlap'] or not g['fit'] or g['bad'] or not g['inside']: s.check(False, f'{where} {uid} : boîtier correct dans la fiche ({g})')
+                    elif safe: s.check(any(c.isdigit() for c in g['txt']), f'{where} {uid} : la note reste visible en Mode Safe')
+                    out |= {f'[{c}] {m}' for c, m in pg.evaluate(AUDIT)}
+                s.check(not out, f'{where} : audit des étoiles, de la roue et du boîtier' + ('' if not out else ' — ' + ' | '.join(sorted(out))[:700]))
                 s.errors(pg, where); ctx.close()
 
 def body(s, only):
-    for name, f in (('bande', bande), ('couleurs', couleurs), ('meme', meme), ('extreme', extreme), ('ecrans', ecrans)):
+    for name, f in (('vignette', vignette), ('meme', meme), ('roue', roue_t), ('couleurs', couleurs), ('extreme', extreme), ('ecrans', ecrans)):
         if only in (None, name): f(s)
 
 SABOTAGES = {
-    'pas-de-boitier': {'js': [('const slab=!opts.wish&&e.grade?.co', 'const slab=0')], 'only': 'bande'},
-    'drapeau-double': {'js': [("${slab?'':`<span class=\"lbadge\">${FLAGS[e.lang]}</span>`}", '<span class="lbadge">${FLAGS[e.lang]}</span>')], 'only': 'bande'},
-    'bande-sur-image': {'css': '.slab-l{position:absolute;top:0;left:0;right:0}', 'only': 'bande'},
-    # v-169 : l'image gardait sa hauteur naturelle (228 px dans 209) → bas de la carte coupé, vu sur les captures du 7 déc.
-    'carte-coupee': {'css': '.slab-f{aspect-ratio:63/88!important}.tile .slab-f .img{flex:1!important;min-height:0;aspect-ratio:auto!important}.tile .slab-f img{position:static!important}', 'only': 'bande'},
-    # mise en page de v-170 (boîtier à la hauteur d'une vignette normale) : carte trop petite
-    'petite-carte': {'css': '.slab-f{aspect-ratio:63/88!important}.tile .slab-f .img{flex:1!important;aspect-ratio:auto!important}', 'only': 'bande'},
-    'compteur-x1': {'js': [("nCopies>1?`<span class=\"slab-n\"", "nCopies>0?`<span class=\"slab-n\"")], 'only': 'bande'},
+    'pas-d-etoile': {'css': '.gstar{display:none!important}', 'only': 'vignette'},
+    'etoile-haut': {'css': '.gstar{bottom:auto!important;top:6px!important}', 'only': 'vignette'},
+    'etoile-sans-nom': {'js': [('<span class="gstar" role="img" aria-label="${esc(t(\'graded_n\',{n:nG}))}"', '<span class="gstar"')], 'only': 'vignette'},
+    'nombre-pour-un': {'js': [("nG>9?'9+':nG>1?nG:''", "nG>9?'9+':nG")], 'only': 'vignette'},
+    'boitier-grille': {'css': '.tile .img{aspect-ratio:auto!important;height:calc(100% + 24px)}.tile .img::before{content:"";display:block;height:24px}', 'only': 'vignette'},
+    'compte-non-grades': {'js': [('if(x.grade?.co&&x.status!==\'wish\')', "if(x.status!=='wish')")], 'only': 'meme'},
+    'roue-au-debut': {'js': [("sl.findIndex(x=>x.dataset.slide===(st.slide||st.focus))", "sl.findIndex(x=>x.dataset.slide===st.slide)")], 'only': 'roue'},
+    'sans-boitier': {'js': [('c.grade?.co?`<div class="slab-f"', '0?`<div class="slab-f"')], 'only': 'roue'},
+    'liste-ne-suit-pas': {'js': [("r.classList.toggle('focus',r.dataset.copy===sl[i]?.dataset.slide)", "0")], 'only': 'roue'},
+    'pas-de-clavier': {'js': [("roue.addEventListener('keydown',", "roue.addEventListener('keydown-x',")], 'only': 'roue'},
+    # v-169 : l'image gardait sa hauteur naturelle → bas de la carte coupé, vu sur les captures du 7 déc.
+    'filet-voisin': {'css': '.sh-roue{gap:0!important}.sh-slide{width:calc(100% - 3px)!important}', 'only': 'roue'},
+    'carte-coupee': {'css': '.sh-slide .slab-f .sh-img{position:static!important;height:auto!important}', 'only': 'roue'},
+    'bande-sur-image': {'css': '.slab-l{position:absolute!important;top:0;left:0;right:0}', 'only': 'roue'},
     'couleur-unique': {'css': '[data-co]{--gb:#fde2e2!important;--gf:#9b1c1c!important}', 'only': 'couleurs'},
     'fiche-absolue': {'css': '.sh-copy .gbadge{position:absolute}', 'only': 'couleurs'},
-    'texte-coupe': {'css': '.slab-g{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}', 'only': 'extreme'},
+    'texte-coupe': {'css': '.slab-g{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40px}', 'only': 'extreme'},
+    'neuf-plus': {'js': [("nG>9?'9+'", "nG>99?'99+'")], 'only': 'extreme'},
     'contraste': {'css': '[data-co=PCA]{--gf:#a78bfa!important}', 'only': 'ecrans'},
-    'image-absente': {'css': '.slab-f .noimg{color:var(--muted)}', 'only': 'ecrans'},
-    # trouvé par cette suite le 7 déc. : les nombres du sélecteur de jeu (multi-jeux) à 75 % d'opacité, contraste 3,5:1
+    # trouvé le 7 déc. (données multi-jeux) : les nombres du sélecteur de jeu à 75 % d'opacité, contraste 3,5:1
     'compteur-jeux-pale': {'css': '.gv-b em{opacity:.75}', 'only': 'ecrans'},
     'safe-cache': {'css': 'html[data-priv] .slab-g{display:none}', 'only': 'ecrans'},
+    'fleche-sans-nom': {'js': [('data-roue="1" aria-label="${esc(t(\'next_copy\'))}"', 'data-roue="1"')], 'only': 'ecrans'},
 }
 
 if __name__ == '__main__':
-    main('Cartes gradées : cadre façon boîtier (boitier_t)', body, SABOTAGES)
+    main('Cartes gradées : étoile et roue des exemplaires (boitier_t)', body, SABOTAGES)
