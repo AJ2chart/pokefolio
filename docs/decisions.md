@@ -61,6 +61,7 @@ Les décisions qui ne servent plus au quotidien (de plus d'un mois, ou déjà re
 - 8 déc. 2026 — Collection, choisi par l'utilisateur sur sa capture (2 Mew = 2 vignettes identiques « 2 ») : **une seule vignette par carte** (même carte, même langue), celle du 1er exemplaire selon le tri, étoile dorée dès qu'un exemplaire est gradé, prix de tous les exemplaires additionnés « · ×N » ; la toucher ouvre la roue des exemplaires. Remplace « une vignette par exemplaire » du brief `fiche-roue-gradees.md`.
 - 8 déc. 2026 — Roue des exemplaires de la fiche, choisie par l'utilisateur sur maquette (https://claude.ai/artifact/MKL54moGfPJvwrECedjHhQ) : style **« Pile » en boucle** (« comme une ouverture de booster ») : on jette la carte du dessus, elle repasse sous le paquet ; glisser dans l'autre sens ressort celle du dessous ; préférée à l'éventail et au coverflow 3D. Brief `roue-pile-boucle.md`.
 - 8 déc. 2026 — Ordre des exemplaires choisi par l'utilisateur : **maintien du doigt puis glisser** sur une ligne de « Mes exemplaires » (pas de poignée ⋮⋮, jugée trop lourde ; une phrase d'aide suffit ; clavier Alt + ↑ ↓) ; l'ordre est enregistré et synchronisé, et la vignette de la Collection montre le 1er exemplaire de cet ordre (le dessus du paquet) au lieu du 1er selon le tri.
+- 8 déc. 2026 — v-175 publiée avec l'accord de l'utilisateur (une seule vignette par carte), après le contrôle complet à 0 point ; la pile qui boucle suivra dans une version à part (« une à une, pour éviter les surprises »).
 
 ## Idées gardées de côté
 - (aucune pour l'instant)
