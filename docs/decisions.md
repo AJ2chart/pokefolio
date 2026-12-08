@@ -57,6 +57,7 @@ Les décisions qui ne servent plus au quotidien (de plus d'un mois, ou déjà re
 - 8 déc. 2026 — Choix de Claude, validé par l'utilisateur le 8 déc. : le contrôle force la police DejaVu Sans, car la police de secours dépend de la machine (un débordement du total de Valeur à 320 px n'était vu que sur GitHub ; corrigé : taille selon la largeur d'écran).
 - 8 déc. 2026 — Chargement à la demande du scan et de la gradation essayé puis abandonné (conseillé par Claude, validé par l'utilisateur) : aucun gain de démarrage mesurable (± 1 %, sous la variation de la machine) pour deux fichiers et un mécanisme de chargement de plus à entretenir.
 - 8 déc. 2026 — v-174 publiée avec l'accord de l'utilisateur (total de Valeur qui tient sur un petit téléphone, contrôle complet sur GitHub, CLAUDE.md allégé), après le contrôle complet à 0 point sur GitHub et les suites ciblées au vert.
+- 8 déc. 2026 — Façon de travailler (décidé par l'utilisateur, bloc commun à ses projets) : temps estimé et commandes prévues expliquées une seule fois au début d'un chantier, puis seulement les commandes imprévues ou qui modifient / publient ; un chantier = un objectif, une heure au plus, sinon proposer des lots.
 
 ## Idées gardées de côté
 - (aucune pour l'instant)
