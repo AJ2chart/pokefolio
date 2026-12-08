@@ -27,3 +27,4 @@ _Retours à noter ici._
   - Vu sur capture : un filet de l'exemplaire voisin dépassait au bord (largeur arrondie au pixel) → espace de 16 px entre exemplaires, position calculée sur le pas réel ; test « un seul exemplaire visible ».
   - Piège de test : les images des exemplaires hors écran se chargent à l'approche (chargement différé) ; n'attendre que les images visibles.
   - Demande de l'utilisateur : étoile dans la même colonne que le compteur → position calculée depuis `--pill`, test d'alignement à 2 px.
+- v-173 : sur le téléphone de l'utilisateur, carte collée à gauche dans le boîtier (la règle `.sh.compact .sh-img{width:auto}` l'emportait) ; le test mesure maintenant la carte réellement dessinée (centrée, bords ≈ 5 px) avec une image aux proportions TCGdex, pas une image pile 63/88 qui masquait le défaut.

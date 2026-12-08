@@ -26,8 +26,8 @@ EXTREME = [entry(40, uid='x1', name=LONG, grade={'co': 'Collect Aura', 'g': '10'
 WISH = entry(50, uid='w', status='wish', grade={'co': 'PSA', 'g': '10'})
 
 def with_img(lst): return [dict(e, image=f'https://assets.tcgdex.net/fr/sv/sv01/{i:03}') for i, e in enumerate(lst)]
-def card_png(route):   # image aux proportions d'une carte (63 × 88) : une image carrée de 1 px ne déborde jamais (bug de v-169)
-    buf = io.BytesIO(); Image.new('RGB', (126, 176), (70, 120, 190)).save(buf, 'PNG'); route.fulfill(status=200, content_type='image/png', body=buf.getvalue())
+def card_png(route):   # image aux proportions des images TCGdex (600 × 825) : une image carrée de 1 px ne déborde jamais (bug de v-169)
+    buf = io.BytesIO(); Image.new('RGB', (300, 412), (70, 120, 190)).save(buf, 'PNG'); route.fulfill(status=200, content_type='image/png', body=buf.getvalue())
 FAKES = {'assets.tcgdex.net': card_png}
 
 # vignette (uid) : hauteur, coins, étoile
@@ -41,10 +41,12 @@ TILE = r"""uid=>{const t=document.querySelector(`.tile[data-uid="${uid}"]`);if(!
 # boîtier d'une diapositive de la roue (élément .slab-f)
 SLAB = r"""el=>{const R=x=>x.getBoundingClientRect();const band=el.querySelector('.slab-l'),box=el.querySelector('.img'),img=box&&box.querySelector('img');
  if(!band||!img)return {miss:1};const b=R(band),i=R(img),bx=R(box),f=R(el);
+ const q=img.naturalWidth/img.naturalHeight||63/88,cw=Math.min(i.width,i.height*q),ch=Math.min(i.height,i.width/q),cl=i.left+(i.width-cw)/2,ct=i.top+(i.height-ch)/2;   // carte réellement dessinée (contain, centrée)
+ const side=[cl-f.left,f.right-cl-cw,f.bottom-ct-ch].map(x=>Math.round(x*10)/10);
  return {txt:band.innerText.replace(/\s+/g,' ').trim(),flag:!!band.querySelector('svg'),overlap:b.bottom>bx.top+0.5,
   fit:i.top>=bx.top-0.5&&i.bottom<=bx.bottom+0.5&&i.left>=bx.left-0.5&&i.right<=bx.right+0.5,inside:b.left>=f.left-0.5&&b.right<=f.right+0.5,
   bad:[...band.querySelectorAll('*')].filter(x=>!x.closest('svg')&&(x.scrollWidth>x.clientWidth+1||R(x).left<b.left-0.5||R(x).right>b.right+0.5)).map(x=>x.className),
-  bg:getComputedStyle(band).backgroundColor,fg:getComputedStyle(band).color}}"""
+  side,bg:getComputedStyle(band).backgroundColor,fg:getComputedStyle(band).color}}"""
 # état de la roue de la fiche ouverte
 ROUE = r"""()=>{const r=document.querySelector('#modalRoot .sh-roue');if(!r)return {none:1,img:!!document.querySelector('#modalRoot .sh-img')};
  const sl=[...r.querySelectorAll('.sh-slide')],i=Math.round(r.scrollLeft/(sl.length>1?sl[1].offsetLeft-sl[0].offsetLeft:1)),cur=sl[i];
@@ -78,6 +80,9 @@ def slab_ok(s, g, where):
     s.check(not g['overlap'], f'{where} : la bande ne chevauche jamais l\'image')
     s.check(g['fit'], f'{where} : la carte entière tient dans le boîtier, rien de coupé')
     s.check(not g['bad'] and g['inside'], f'{where} : rien ne déborde ni n\'est coupé dans la bande ({g["bad"]})')
+    l, r, b = g['side']   # capture du 8 déc. : carte collée à gauche, grand vide à droite ; choix de l'utilisateur : 5 px autour (comme la v-171)
+    s.check(abs(l - r) <= 1.5, f'{where} : carte centrée dans le boîtier (gauche {l} px, droite {r} px)')
+    s.check(max(l, r) <= 8 and b <= 12, f'{where} : carte presque pleine largeur, bords d\'environ 5 px (gauche {l}, droite {r}, bas {b})')
 
 def vignette(s):
     ctx, pg = s.page(coll=COLL + [WISH])
@@ -187,7 +192,7 @@ def ecrans(s):
                 pg.evaluate('scrollTo(0,0)')
                 for uid in ('s2', 'g5', 'x1'):
                     open_entry(pg, uid); g = slab(pg)
-                    if g.get('miss') or g['overlap'] or not g['fit'] or g['bad'] or not g['inside']: s.check(False, f'{where} {uid} : boîtier correct dans la fiche ({g})')
+                    if g.get('miss') or g['overlap'] or not g['fit'] or g['bad'] or not g['inside'] or abs(g['side'][0] - g['side'][1]) > 1.5 or max(g['side']) > 12: s.check(False, f'{where} {uid} : boîtier correct dans la fiche ({g})')
                     elif safe: s.check(any(c.isdigit() for c in g['txt']), f'{where} {uid} : la note reste visible en Mode Safe')
                     out |= {f'[{c}] {m}' for c, m in pg.evaluate(AUDIT)}
                 s.check(not out, f'{where} : audit des étoiles, de la roue et du boîtier' + ('' if not out else ' — ' + ' | '.join(sorted(out))[:700]))
@@ -212,6 +217,8 @@ SABOTAGES = {
     # v-169 : l'image gardait sa hauteur naturelle → bas de la carte coupé, vu sur les captures du 7 déc.
     'filet-voisin': {'css': '.sh-roue{gap:0!important}.sh-slide{width:calc(100% - 3px)!important}', 'only': 'roue'},
     'carte-coupee': {'css': '.sh-slide .slab-f .sh-img{position:static!important;width:100%!important;height:auto!important}', 'only': 'roue'},
+    'carte-a-gauche': {'css': '.sh.compact .slab-f .sh-img{width:85%!important;right:auto!important}', 'only': 'roue'},   # capture du 8 déc.
+    'bords-larges': {'css': '.slab-f{padding:0 12px 12px!important}', 'only': 'roue'},
     'bande-sur-image': {'css': '.slab-l{position:absolute!important;top:0;left:0;right:0}', 'only': 'roue'},
     'couleur-unique': {'css': '[data-co]{--gb:#fde2e2!important;--gf:#9b1c1c!important}', 'only': 'couleurs'},
     'fiche-absolue': {'css': '.sh-copy .gbadge{position:absolute}', 'only': 'couleurs'},
