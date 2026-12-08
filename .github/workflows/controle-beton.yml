@@ -1,0 +1,88 @@
+# Contrôle complet (tests/controle_beton.py) sur une machine de GitHub, au lieu de la session Claude Code.
+# Lancé à la main (onglet Actions → « Contrôle complet » → Run workflow, une fois ce fichier sur main)
+# ou à chaque envoi sur une branche de session Claude (claude/*, ccr-*).
+# Résumé court (nombre de points) dans le récapitulatif de l'exécution ; rapport complet, jamais tronqué,
+# dans l'artefact « controle-beton ». L'exécution échoue s'il reste un seul point.
+name: Contrôle complet
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'complet (≈ 6 min), rapide (--quick) ou autotest (--selftest : chaque détecteur doit attraper son bug)'
+        type: choice
+        options: [complet, rapide, autotest]
+        default: complet
+  push:
+    branches: ['claude/**', 'ccr-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: controle-beton-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+
+      # Le navigateur utilisé est le Chrome déjà installé sur la machine (/usr/bin/google-chrome) :
+      # pas de « playwright install ».
+      - name: Préparer les outils de test
+        run: |
+          pip install --quiet playwright pillow
+          /usr/bin/google-chrome --version
+
+      - name: Contrôle complet
+        id: controle
+        continue-on-error: true
+        env:
+          MODE: ${{ inputs.mode || 'complet' }}
+        run: |
+          mkdir -p rapport
+          case "$MODE" in rapide) opt=--quick ;; autotest) opt=--selftest ;; *) opt= ;; esac
+          echo "mode : $MODE ($GITHUB_REF_NAME, ${GITHUB_SHA::7})" > rapport/controle-beton.txt
+          set -o pipefail
+          python3 -u tests/controle_beton.py $opt 2>&1 | tee -a rapport/controle-beton.txt
+
+      - name: Garder le rapport complet
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: controle-beton
+          path: rapport/
+
+      - name: Résumé
+        if: always()
+        env:
+          RESULTAT: ${{ steps.controle.outcome }}
+        run: |
+          f=rapport/controle-beton.txt
+          {
+            echo "## Contrôle complet : $([ "$RESULTAT" = success ] && echo '✅ 0 point' || echo '❌ à corriger')"
+            echo
+            grep -E '^===== |^selftest: ' "$f" | tail -1 | sed 's/^===== \(.*\) =====$/\1/' || true
+            n=$(grep -cE '^\[[^]]+\] ' "$f" || true)
+            if [ "${n:-0}" -gt 0 ]; then
+              echo
+              echo "Détecteurs concernés (nombre de messages différents) :"
+              grep -oE '^\[[^]]+\]' "$f" | sort | uniq -c | awk '{print "- " $2 " : " $1}'
+            fi
+            grep -q '^MISSED ' "$f" && { echo; echo "Détecteurs qui ont raté leur bug :"; grep '^MISSED ' "$f" | awk '{print "- " $2}'; }
+            echo
+            echo "Rapport complet : artefact « controle-beton » de cette exécution."
+          } >> "$GITHUB_STEP_SUMMARY"
+          # Même bilan en annotation : lisible par l'API (gh api …/check-runs/<id>/annotations), contrairement au récapitulatif.
+          bilan=$(grep -E '^===== |^selftest: ' "$f" | tail -1 | sed 's/^===== \(.*\) =====$/\1/')
+          if [ "$RESULTAT" = success ]; then echo "::notice title=Contrôle complet::${bilan:-terminé}"; else echo "::error title=Contrôle complet::${bilan:-arrêté avant le bilan, voir le rapport}"; fi
+          [ "$RESULTAT" = success ]
