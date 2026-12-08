@@ -110,6 +110,9 @@ DETECT = r"""(safe)=>{
  return out;
 }"""
 
+# Même police partout (machine locale, GitHub) : la police de l'app (Outfit) n'est pas chargée hors ligne et celle de secours dépend
+# de la machine (Inter ici, DejaVu Sans sur GitHub, plus large) : sans cela, un débordement n'était vu que sur GitHub (8 déc. 2026).
+WIDE_FONT = 'html,body,button,input,select,textarea{font-family:"DejaVu Sans",sans-serif!important}'
 VARIANTS = [(th, la, sa) for th in ['dark', 'light'] for la in ['fr', 'en'] for sa in [False, True]]
 def plan(combos, datasets=('normal',), timing=True, variants=None, selftest_patch=None):
     """The tasks: one per screen size × theme × language × Mode Safe × data, then the timing scenarios (normal, CPU ×6)."""
@@ -210,11 +213,11 @@ def run(selftest_patch=None, combos=(), datasets=('normal',), timing=True, varia
                         if True:
                             coll = {'normal': NORMAL, 'empty': [], 'big': BIG}[data]
                             where = f'{label} {theme} {lang}{" safe" if safe else ""}{"" if data == "normal" else " [" + data + "]"}'
-                            ctx, pg = page(vw, vh, {'lang': lang, 'theme': theme, 'hidePrices': safe}, coll)
+                            ctx, pg = page(vw, vh, {'lang': lang, 'theme': theme, 'hidePrices': safe}, coll, WIDE_FONT)
                             try: screens(pg, where, safe, data)
                             except Exception as ex: add(where, 'run', 'test could not finish: ' + str(ex).split('\n')[0])
                             if data == 'normal' and not safe and theme == 'dark':   # signed-in screens (fake account)
-                                ctx.close(); ctx, pg = page(vw, vh, {'lang': lang, 'theme': theme, 'pushOn': 'u-test', 'notif': True}, coll, user=True)
+                                ctx.close(); ctx, pg = page(vw, vh, {'lang': lang, 'theme': theme, 'pushOn': 'u-test', 'notif': True}, coll, WIDE_FONT, user=True)
                                 try:
                                     pg.evaluate("location.hash='#data'"); pg.wait_for_timeout(500); check(pg, where + ' | settings (signed in)', safe)
                                     pg.evaluate('openAccount()'); pg.wait_for_timeout(500); check(pg, where + ' | account', safe)

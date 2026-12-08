@@ -28,12 +28,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with: { node-version: 22 }
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with: { python-version: '3.12' }
 
       # Le navigateur utilisé est le Chrome déjà installé sur la machine (/usr/bin/google-chrome) :
@@ -42,6 +42,7 @@ jobs:
         run: |
           pip install --quiet playwright pillow
           /usr/bin/google-chrome --version
+          fc-match "DejaVu Sans"   # police forcée par tests/controle_beton.py : même rendu ici et en local
 
       - name: Contrôle complet
         id: controle
@@ -57,7 +58,7 @@ jobs:
 
       - name: Garder le rapport complet
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: controle-beton
           path: rapport/
