@@ -56,6 +56,10 @@ CUR_SLAB = "(()=>{const r=document.querySelector('#modalRoot .sh-roue');const c=
 def rgb(s): return [int(float(x)) for x in s[s.index('(') + 1:s.index(')')].replace(',', ' ').split()[:3]]
 def hls(s):
     h, l, sat = colorsys.rgb_to_hls(*[v / 255 for v in rgb(s)]); return h * 360, sat, l
+# écart horizontal (px) entre le centre de l'étoile et celui du compteur d'une vignette (demande de l'utilisateur du 8 déc. : même colonne)
+ALIGN = r"""uid=>{const t=document.querySelector(`.tile[data-uid="${uid}"]`),s=t?.querySelector('.gstar'),b=t?.querySelector(':scope>.badge');if(!s||!b)return null;
+ const c=x=>{const r=x.getBoundingClientRect();return r.left+r.width/2};return Math.round((c(s)-c(b))*10)/10}"""
+def align(pg, uid): return pg.evaluate(f'({ALIGN})({json.dumps(uid)})')
 def tile(pg, uid): return pg.evaluate(f'({TILE})({json.dumps(uid)})')
 def roue(pg): return pg.evaluate(f'({ROUE})()')
 def slab(pg): return pg.evaluate(f'({SLAB})({CUR_SLAB})')
@@ -98,6 +102,7 @@ def meme(s):
         g = tile(pg, uid); s.check(g.get('txt') == '2', f'même carte {uid} : étoile « 2 » (2 exemplaires gradés) ({g.get("txt")!r})')
     s.check(not tile(pg, 's3')['star'], 'même carte : l\'exemplaire non gradé n\'a pas d\'étoile')
     b = [tile(pg, u)['badge'] for u in ('s1', 's2', 's3')]; s.check(b == ['3'] * 3, f'même carte : compteur 3 sur les trois vignettes ({b})')
+    d = align(pg, 's1'); s.check(d is not None and abs(d) <= 2, f'même carte : étoile centrée sous le compteur, même colonne (écart {d} px)')
     s.errors(pg, 'meme'); ctx.close()
 
 def roue_t(s):
@@ -169,6 +174,8 @@ def ecrans(s):
                 ctx, pg = s.page(vw, vh, settings={'lang': lang, 'theme': th, 'hidePrices': safe}, coll=data, fakes=FAKES)
                 h = {tile(pg, u)['h'] for u in ('g0', 'raw', 's1', 's3')}
                 if max(h) - min(h) >= 1: s.check(False, f'{where} : vignettes gradées et normales alignées ({sorted(h)})')
+                d = align(pg, 's1')
+                if d is None or abs(d) > 2: s.check(False, f'{where} : étoile centrée sous le compteur (écart {d} px)')
                 out = set()
                 for y in range(0, pg.evaluate('document.documentElement.scrollHeight'), vh // 2):   # étoiles visibles en faisant défiler la grille
                     pg.evaluate(f'scrollTo(0,{y})'); pg.wait_for_timeout(60)
@@ -192,6 +199,7 @@ SABOTAGES = {
     'etoile-sans-nom': {'js': [('<span class="gstar" role="img" aria-label="${esc(t(\'graded_n\',{n:nG}))}"', '<span class="gstar"')], 'only': 'vignette'},
     'nombre-pour-un': {'js': [("nG>9?'9+':nG>1?nG:''", "nG>9?'9+':nG")], 'only': 'vignette'},
     'boitier-grille': {'css': '.tile .img{aspect-ratio:auto!important;height:calc(100% + 24px)}.tile .img::before{content:"";display:block;height:24px}', 'only': 'vignette'},
+    'etoile-decalee': {'css': '.gstar{left:9px!important}', 'only': 'meme'},
     'compte-non-grades': {'js': [('if(x.grade?.co&&x.status!==\'wish\')', "if(x.status!=='wish')")], 'only': 'meme'},
     'roue-au-debut': {'js': [("sl.findIndex(x=>x.dataset.slide===(st.slide||st.focus))", "sl.findIndex(x=>x.dataset.slide===st.slide)")], 'only': 'roue'},
     'sans-boitier': {'js': [('c.grade?.co?`<div class="slab-f"', '0?`<div class="slab-f"')], 'only': 'roue'},

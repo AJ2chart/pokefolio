@@ -784,8 +784,8 @@ html[data-pill=l]{--pill:25px;--pillfs:13.5px;--pillic:17px;--pillx:13px}
 .sh-cnt{position:absolute;top:calc(100% + 4px);left:0;right:0;text-align:center;font-size:12px;line-height:16px;color:var(--muted)}
 /* étoile des exemplaires gradés dans la Collection : contour foncé + étoile dorée, nombre si plusieurs gradés */
 .gstar,.gstar i{clip-path:polygon(50% 0,61.5% 34.5%,98% 35%,68.5% 57%,79.5% 92%,50% 70.5%,20.5% 92%,31.5% 57%,2% 35%,38.5% 34.5%)}
-.gstar{position:absolute;left:5px;bottom:5px;z-index:1;width:30px;height:30px;background:#1a1d24}
-.gstar i{position:absolute;inset:2.5px;display:grid;place-items:center;padding-top:3px;box-sizing:border-box;background:#ffcb05;color:#1a1d24;font-style:normal;font-size:10.5px;font-weight:800;line-height:1}
+.gstar{position:absolute;left:max(0px,calc(4px + var(--pill)/2 - 13px));bottom:4px;z-index:1;width:26px;height:26px;background:#1a1d24}   /* centrée sous le compteur (.badge : 4 px dans l'image) */
+.gstar i{position:absolute;inset:2.5px;display:grid;place-items:center;padding-top:3px;box-sizing:border-box;background:#ffcb05;color:#1a1d24;font-style:normal;font-size:10px;font-weight:800;line-height:1}
 details.extra{border:1px solid var(--line);border-radius:10px;padding:8px 12px}
 details.extra summary{cursor:pointer;font-size:13px;color:var(--text);font-weight:500}
 .noimg{color:var(--muted);font-size:12px;text-align:center;padding:10px;box-sizing:border-box;overflow:hidden;overflow-wrap:anywhere}
