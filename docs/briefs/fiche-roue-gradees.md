@@ -23,3 +23,7 @@ compteur), boîtier entier aux couleurs de la société, données extrêmes, 320
 
 ## RETEX
 _Retours à noter ici._
+- 8 déc. 2026 (v-172) : `boitier_t` réécrit avant le code (en échec sur v-171). Roue = défilement natif accroché (`scroll-snap`), sans bibliothèque ni geste à la main.
+  - Vu sur capture : un filet de l'exemplaire voisin dépassait au bord (largeur arrondie au pixel) → espace de 16 px entre exemplaires, position calculée sur le pas réel ; test « un seul exemplaire visible ».
+  - Piège de test : les images des exemplaires hors écran se chargent à l'approche (chargement différé) ; n'attendre que les images visibles.
+  - Demande de l'utilisateur : étoile dans la même colonne que le compteur → position calculée depuis `--pill`, test d'alignement à 2 px.
