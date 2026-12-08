@@ -148,6 +148,8 @@ function viewCollection(m){
 const copyKey=x=>x.cardId+'|'+x.lang+'|'+(x.status==='wish'?1:0);
 const copyCounts=taskCache(()=>{const m=new Map();for(const x of collection){const k=copyKey(x);m.set(k,(m.get(k)||0)+(x.qty||1))}return m});
 const copiesOf=e=>copyCounts().get(copyKey(e))||0;
+// exemplaires gradés de la même carte (étoile des vignettes, brief fiche-roue-gradees.md)
+const gradedCounts=taskCache(()=>{const m=new Map();for(const x of collection)if(x.grade?.co&&x.status!=='wish'){const k=copyKey(x);m.set(k,(m.get(k)||0)+(x.qty||1))}return m});
 const gainOf=e=>e.buy>0&&entryValue(e)!=null?(entryValue(e)-e.buy)*e.qty:-Infinity;
 function openDealSheet(){
   const cur=settings.dealPct||5;
@@ -170,16 +172,16 @@ function entryTile(e,opts={}){
   const good=opts.wish?ch<=0:ch>=0;
   const nCopies=opts.wish?1:copiesOf(e);
   // exemplaire gradé (Collection) : cadre façon boîtier, drapeau / note / compteur dans une bande au-dessus de l'image (brief du 7 déc.)
-  const slab=!opts.wish&&e.grade?.co,game=multiGame()&&!gvActive()?`<span class="tgame">${gdot(gameOf(e))}</span>`:'';
-  return `<div class="tile ${opts.remove?'has-x':''} ${nCopies>1&&!slab?'has-count':''}" data-uid="${e.uid}">
-    ${nCopies>1&&!slab?`<span class="badge" title="${esc(t('copies',{n:nCopies}))}">${nCopies}</span>`:''}${slab?'':`<span class="lbadge">${FLAGS[e.lang]}</span>`}${
-        slab?'':game}${opts.bell?`<button class="wbtn bbtn ${e.alert?'on':''} ${
+  const nG=!opts.wish&&e.grade?.co?gradedCounts().get(copyKey(e))||1:0;   // exemplaire gradé : étoile dorée (le boîtier est dans la fiche)
+  return `<div class="tile ${opts.remove?'has-x':''} ${nCopies>1?'has-count':''}" data-uid="${e.uid}">
+    ${nCopies>1?`<span class="badge" title="${esc(t('copies',{n:nCopies}))}">${nCopies}</span>`:''}<span class="lbadge">${FLAGS[e.lang]}</span>${
+        multiGame()&&!gvActive()?`<span class="tgame">${gdot(gameOf(e))}</span>`:''}${opts.bell?`<button class="wbtn bbtn ${e.alert?'on':''} ${
         e.alert?.hit?'hit':''}" data-bell="${e.uid}" aria-label="${esc(t('alert_cfg'))}" title="${
         esc(e.alert?(e.alert.dir==='below'?'≤ ':'≥ ')+fmtEur(e.alert.price):t('alert_cfg'))}">${BELL}</button>`:''}${
         opts.remove?`<button class="wbtn xbtn" data-x="${e.uid}" aria-label="${esc(t('wish_remove'))}" title="${esc(t('wish_remove'))}">${XICON}</button>`:''}
-    ${slab?`<div class="slab-f" data-co="${esc(e.grade.co)}"><div class="slab-l"><span class="lflag">${FLAGS[e.lang]}</span><span class="slab-g">${esc(gradeStr(e))}</span>${game}${
-        nCopies>1?`<span class="slab-n" title="${esc(t('copies',{n:nCopies}))}">×${nCopies}</span>`:''}</div>`:''}<div class="img">${
-        imgTag(e.image,e.setId,e.localId,e.name,'low','',e.lang)}${slab?'':e.grade?.co?`<span class="gbadge">${esc(gradeStr(e))}</span>`:!opts.wish&&gcSt(e)?gcBadge(e.gc):''}</div>${slab?'</div>':''}
+    <div class="img">${imgTag(e.image,e.setId,e.localId,e.name,'low','',e.lang)}${
+        nG?`<span class="gstar" role="img" aria-label="${esc(t('graded_n',{n:nG}))}" title="${esc(t('graded_n',{n:nG}))}"><i>${nG>9?'9+':nG>1?nG:''}</i></span>`:
+        e.grade?.co?`<span class="gbadge">${esc(gradeStr(e))}</span>`:!opts.wish&&gcSt(e)?gcBadge(e.gc):''}</div>
     <div class="nm" title="${esc(e.name)}">${opts.wish?`<button class="prio ${e.prio?'on':''}" data-prio="${e.uid}" aria-pressed="${!!e.prio}" aria-label="${esc(t('prio'))}" title="${esc(t('prio'))}">${e.prio?'★':'☆'}</button>`:''}${e.alert&&!opts.bell?`<span title="${t('alert')}">🔔 </span>`:''}${esc(e.name)}</div>
     <div class="meta">${e.manualCard?`<span class="man-tag">${t('man_tag')}</span> `:''}${esc(e.setName||'')}${e.setName?' · ':''}${esc(numLabel(e.localId,e.official))}${e.variant&&e.variant!=='normal'?' · '+t('v_'+e.variant):''}</div>
     <div class="row"><span class="price">${

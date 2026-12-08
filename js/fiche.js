@@ -256,6 +256,17 @@ async function openSheet(lang,id,opts={}){
       ${extraFields()}
     </form>`;
   }
+  // roue des exemplaires (brief fiche-roue-gradees.md) : un exemplaire gradé dans son boîtier ; un seul exemplaire non gradé → image seule
+  function hero(cs){
+    const img=()=>imgTag(card.image,card.setId,card.localId,card.name,'high','cimg sh-img',lang);
+    const zoom=`<button type="button" class="sh-zoom" aria-label="${esc(t('fs_open'))}" title="${esc(t('fs_open'))}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 4h5v5M9 20H4v-5M20 4l-6 6M4 20l6-6"/></svg></button>`;
+    if(!(cs.length>1||cs.some(c=>c.grade?.co)))return `<div class="sh-imgw">${img()}${zoom}</div>`;
+    const slides=cs.map(c=>`<div class="sh-slide" data-slide="${c.uid}">${c.grade?.co?`<div class="slab-f" data-co="${esc(c.grade.co)}"><div class="slab-l"><span class="lflag">${
+      FLAGS[lang]}</span><span class="slab-g">${esc(gradeStr(c))}</span></div><div class="img">${img()}</div></div>`:img()}</div>`).join('');
+    const nav=cs.length>1?`<button type="button" class="sh-nav sh-prev" data-roue="-1" aria-label="${esc(t('prev_copy'))}" title="${esc(t('prev_copy'))}">‹</button><button type="button" class="sh-nav sh-next" ${
+      ''}data-roue="1" aria-label="${esc(t('next_copy'))}" title="${esc(t('next_copy'))}">›</button><div class="sh-cnt" aria-live="polite"></div>`:'';
+    return `<div class="sh-imgw"><div class="sh-roue" tabindex="0" role="group" aria-label="${esc(t('copies_wheel'))}">${slides}</div>${zoom}${nav}</div>`;
+  }
   function draw(){
     const cs=copies(),w=wishE(),nOwn=cs.reduce((a,x)=>a+(x.qty||1),0);
     const tot=cs.reduce((a,x)=>{const v=entryValue(x);return v!=null?a+v*(x.qty||1):a},0);
@@ -263,7 +274,7 @@ async function openSheet(lang,id,opts={}){
     m.setAttribute('aria-labelledby','shName');   // the window is announced by the card name
     m.innerHTML=`<button class="iconbtn mclose" id="mclose" aria-label="${t('close')}">✕</button>
     <div class="sh ${compact?'compact':''}">
-      <div class="sh-hero"><div class="sh-imgw">${imgTag(card.image,card.setId,card.localId,card.name,'high','cimg sh-img',lang)}<button type="button" class="sh-zoom" aria-label="${esc(t('fs_open'))}" title="${esc(t('fs_open'))}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 4h5v5M9 20H4v-5M20 4l-6 6M4 20l6-6"/></svg></button></div></div>
+      <div class="sh-hero">${hero(cs)}</div>
       <div class="sh-main">
         <div class="sh-head"><div class="sh-hinfo">
         <h1 class="sh-name" id="shName">${esc(card.name)} <span class="sh-flag">${FLAGS[lang]}</span></h1>
@@ -287,8 +298,18 @@ async function openSheet(lang,id,opts={}){
   function bind(){bindTop();bindRest()}
   function bindTop(){
     m.querySelector('#mclose').onclick=closeModal;
-    const img=m.querySelector('.sh-img');const full=()=>openImageFull(imgTag(card.image,card.setId,card.localId,card.name,'high','fsimg',lang));
-    m.querySelector('.sh-zoom').onclick=full;if(img)img.addEventListener('click',full);
+    const full=()=>openImageFull(imgTag(card.image,card.setId,card.localId,card.name,'high','fsimg',lang));
+    m.querySelector('.sh-zoom').onclick=full;m.querySelectorAll('.sh-img').forEach(i=>i.addEventListener('click',full));
+    const roue=m.querySelector('.sh-roue');
+    if(roue){   // glisser et touches ← → = défilement natif accroché à chaque exemplaire ; flèches ‹ › pour la souris
+      const sl=[...roue.children],step=()=>sl.length>1?sl[1].offsetLeft-sl[0].offsetLeft:1,at=()=>Math.round(roue.scrollLeft/step());   // pas = largeur + espace
+      const upd=()=>{const i=at(),c=m.querySelector('.sh-cnt');if(c)c.textContent=`${i+1} / ${sl.length}`;
+        m.querySelectorAll('.sh-copy').forEach(r=>r.classList.toggle('focus',r.dataset.copy===sl[i]?.dataset.slide))};
+      const go=i=>roue.scrollTo({left:Math.max(0,Math.min(sl.length-1,i))*step(),behavior:'smooth'});
+      roue.scrollLeft=Math.max(0,sl.findIndex(x=>x.dataset.slide===(st.slide||st.focus)))*step();upd();
+      roue.addEventListener('scroll',()=>{clearTimeout(roue._t);roue._t=setTimeout(()=>{st.slide=sl[at()]?.dataset.slide;upd()},80)});
+      m.querySelectorAll('[data-roue]').forEach(b=>b.onclick=()=>go(at()+ +b.dataset.roue));
+    }
     bindPrice();
     const al=m.querySelector('#shAlert');if(al)al.onclick=()=>openAlertSheet(wishE().uid);
     const pr=m.querySelector('#shPrio');if(pr)pr.onclick=()=>{const w=wishE();w.prio=!w.prio;w.upd=Date.now();saveCollection();render();draw()};
