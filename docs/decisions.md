@@ -63,6 +63,8 @@ Les décisions qui ne servent plus au quotidien (de plus d'un mois, ou déjà re
 - 8 déc. 2026 — Ordre des exemplaires choisi par l'utilisateur : **maintien du doigt puis glisser** sur une ligne de « Mes exemplaires » (pas de poignée ⋮⋮, jugée trop lourde ; une phrase d'aide suffit ; clavier Alt + ↑ ↓) ; l'ordre est enregistré et synchronisé, et la vignette de la Collection montre le 1er exemplaire de cet ordre (le dessus du paquet) au lieu du 1er selon le tri.
 - 8 déc. 2026 — v-175 publiée avec l'accord de l'utilisateur (une seule vignette par carte), après le contrôle complet à 0 point ; la pile qui boucle suivra dans une version à part (« une à une, pour éviter les surprises »).
 - 8 déc. 2026 — v-176 publiée avec l'accord de l'utilisateur (paquet des exemplaires qui boucle, ordre au maintien du doigt, vignette = dessus du paquet), après le contrôle complet à 0 point et les suites de la fiche à 0.
+- 8 déc. 2026 — v-177 publiée avec l'accord de l'utilisateur (carte du paquet ≈ 60 % de l'écran, flèches sous le paquet comme la maquette), après le contrôle complet à 0 point.
+- 8 déc. 2026 — Retour de l'utilisateur : la fiche d'une carte (vérification pour la gradation, prix, eBay, graphique, exemplaires…) manque de clarté pour un nouvel utilisateur, « ça part dans tous les sens » ; à retravailler (chantier à cadrer sur maquette).
 
 ## Idées gardées de côté
 - (aucune pour l'instant)
