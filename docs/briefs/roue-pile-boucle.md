@@ -38,3 +38,4 @@ _Retours à noter ici._
   - Un vrai glissé ne déclenche jamais le toucher de l'image (doigt capturé) : pas de garde en plus (elle n'était pas testable).
   - Pièges de test : faire défiler la ligne à l'écran avant d'appuyer (souris hors écran = rien) ; glisser assez loin pour franchir le milieu de la ligne voisine (espace entre lignes).
   - Non testable ici : maintien au doigt et vibration sur un vrai téléphone (la souris de test simule le geste) ; à valider sur le téléphone de l'utilisateur.
+- v-177 : sur le téléphone de l'utilisateur, carte très petite (mode compact : hauteur calculée sur l'écran, ≈ 39 % de la largeur) et flèches sur les côtés, loin de la maquette → carte ≈ 60 % de la largeur (250 px au plus), rangée ‹ points · note et compteur › sous le paquet ; test à 412 × 780 (hauteur réelle d'un téléphone : à 915 px de haut le défaut ne se voyait pas).

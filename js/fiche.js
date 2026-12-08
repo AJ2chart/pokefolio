@@ -261,11 +261,13 @@ async function openSheet(lang,id,opts={}){
     const img=()=>imgTag(card.image,card.setId,card.localId,card.name,'high','cimg sh-img',lang);
     const zoom=`<button type="button" class="sh-zoom" aria-label="${esc(t('fs_open'))}" title="${esc(t('fs_open'))}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 4h5v5M9 20H4v-5M20 4l-6 6M4 20l6-6"/></svg></button>`;
     if(!(cs.length>1||cs.some(c=>c.grade?.co)))return `<div class="sh-imgw">${img()}${zoom}</div>`;
-    const slides=cs.map(c=>`<div class="sh-slide" data-slide="${c.uid}">${c.grade?.co?`<div class="slab-f" data-co="${esc(c.grade.co)}"><div class="slab-l"><span class="lflag">${
+    const slides=cs.map(c=>`<div class="sh-slide" data-slide="${c.uid}" data-lbl="${esc(c.grade?.co?gradeStr(c):c.cond||'NM')}">${c.grade?.co?`<div class="slab-f" data-co="${esc(c.grade.co)}"><div class="slab-l"><span class="lflag">${
       FLAGS[lang]}</span><span class="slab-g">${esc(gradeStr(c))}</span></div><div class="img">${img()}</div></div>`:img()}</div>`).join('');
-    const nav=cs.length>1?`<button type="button" class="sh-nav sh-prev" data-roue="-1" aria-label="${esc(t('prev_copy'))}" title="${esc(t('prev_copy'))}">‹</button><button type="button" class="sh-nav sh-next" ${
-      ''}data-roue="1" aria-label="${esc(t('next_copy'))}" title="${esc(t('next_copy'))}">›</button><div class="sh-cnt" aria-live="polite"></div>`:'';
-    return `<div class="sh-imgw"><div class="sh-roue" tabindex="0" role="group" aria-label="${esc(t('copies_wheel'))}">${slides}</div>${zoom}${nav}</div>`;
+    // sous le paquet, comme la maquette choisie : ‹ points · note et compteur › (capture du 8 déc. : flèches sur les côtés, carte petite)
+    const nav=cs.length>1?`<div class="sh-pnav"><button type="button" class="sh-nav sh-prev" data-roue="-1" aria-label="${esc(t('prev_copy'))}" title="${esc(t('prev_copy'))}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>${
+      ''}<div class="sh-pmid">${cs.length<=10?`<div class="sh-dots" aria-hidden="true">${cs.map(()=>'<i></i>').join('')}</div>`:''}<div class="sh-pline" aria-live="polite"><b class="sh-plbl"></b> · <span class="sh-cnt"></span></div></div>${
+      ''}<button type="button" class="sh-nav sh-next" data-roue="1" aria-label="${esc(t('next_copy'))}" title="${esc(t('next_copy'))}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>`:'';
+    return `<div class="sh-imgw"><div class="sh-roue" tabindex="0" role="group" aria-label="${esc(t('copies_wheel'))}">${slides}</div>${zoom}</div>${nav}`;
   }
   function draw(){
     const cs=copies(),w=wishE(),nOwn=cs.reduce((a,x)=>a+(x.qty||1),0);
@@ -327,7 +329,8 @@ async function openSheet(lang,id,opts={}){
         el.style.zIndex=z;el.style.opacity=op<1?op.toFixed(3):'';el.style.filter=p.b<0.999?`brightness(${p.b.toFixed(3)})`:'';
         const on=i===top;el.classList.toggle('top',on);on?el.removeAttribute('aria-hidden'):el.setAttribute('aria-hidden','true');
       });
-      if(top!==shown){shown=top;const c=m.querySelector('.sh-cnt');if(c)c.textContent=`${top+1} / ${n}`;
+      if(top!==shown){shown=top;const c=m.querySelector('.sh-cnt'),lb=m.querySelector('.sh-plbl');if(c)c.textContent=`${top+1} / ${n}`;if(lb)lb.textContent=sl[top].dataset.lbl;
+        m.querySelectorAll('.sh-dots i').forEach((x,k)=>x.classList.toggle('on',k===top));
         m.querySelectorAll('.sh-copy').forEach(r=>r.classList.toggle('focus',r.dataset.copy===sl[top].dataset.slide));
         const sf=sl[top].querySelector('.slab-f');imgw.style.setProperty('--glow',sf?getComputedStyle(sf).getPropertyValue('--gf').trim()||'var(--accent)':'var(--accent)')}
     };

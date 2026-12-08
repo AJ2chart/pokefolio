@@ -57,7 +57,11 @@ ROUE = r"""()=>{const r=document.querySelector('#modalRoot .sh-roue');if(!r)retu
  // cartes suivantes visibles derrière : décalées à droite et en bas, plus petites, dessinées sous la carte du dessus
  const behind=!cur?[]:sl.filter(x=>x!==cur&&+getComputedStyle(x).opacity>0.5&&getComputedStyle(x).visibility!=='hidden').map(x=>{const b=R(x);
   return b.right>t.right+2&&b.top+b.height/2>t.top+t.height/2&&b.width<t.width&&+getComputedStyle(x).zIndex<+getComputedStyle(cur).zIndex});
- return {n:sl.length,i,behind,tf:cur?getComputedStyle(cur).transform:'',cnt:document.querySelector('#modalRoot .sh-cnt')?.textContent.trim()||'',cur:cur?.dataset.slide,slab:!!cur?.querySelector('.slab-f'),
+ const w=r.parentElement.getBoundingClientRect(),pv=document.querySelector('#modalRoot .sh-prev'),nx=document.querySelector('#modalRoot .sh-next'),pr=pv&&pv.getBoundingClientRect(),nr=nx&&nx.getBoundingClientRect();
+ // capture du 8 déc. (v-176) : carte petite et flèches sur les côtés ; maquette choisie : carte ≈ 60 % de l'écran, flèches sous le paquet
+ const geo={wr:Math.round(w.width/innerWidth*100)/100,below:!pr||(pr.top>=w.bottom-1&&nr.top>=w.bottom-1),inside:!pr||(pr.left>=0&&nr.right<=innerWidth),
+  dots:document.querySelectorAll('#modalRoot .sh-dots i').length,lbl:document.querySelector('#modalRoot .sh-plbl')?.textContent.trim()||''};
+ return {n:sl.length,i,behind,geo,tf:cur?getComputedStyle(cur).transform:'',cnt:document.querySelector('#modalRoot .sh-cnt')?.textContent.trim()||'',cur:cur?.dataset.slide,slab:!!cur?.querySelector('.slab-f'),
   slabs:sl.map(x=>!!x.querySelector('.slab-f')),nav:document.querySelectorAll('#modalRoot [data-roue]').length,
   focus:[...document.querySelectorAll('#modalRoot .sh-copy.focus')].map(x=>x.dataset.copy)}}"""
 CUR_SLAB = "document.querySelector('#modalRoot .sh-slide.top .slab-f')"
@@ -136,11 +140,15 @@ def drag(pg, frac, steps=6, wait=650):   # glisser horizontal sur la pile (frac 
     pg.mouse.up(); pg.wait_for_timeout(wait)
 
 def roue_t(s):
-    ctx, pg = s.page(coll=with_img(SAME + COLL), fakes=FAKES)
+    ctx, pg = s.page(412, 780, coll=with_img(SAME + COLL), fakes=FAKES)   # hauteur d'un vrai téléphone (barres du navigateur ôtées)
     open_entry(pg, 's2'); r = roue(pg)
     s.check(r.get('n') == 3 and r.get('cur') == 's2' and r.get('cnt') == '2 / 3', f'roue : ouverte sur l\'exemplaire touché, « 2 / 3 » ({r})')
     s.check(r.get('slabs') == [True, True, False], f'roue : boîtier pour les 2 gradés, image seule pour l\'autre ({r.get("slabs")})')
     s.check(r.get('focus') == ['s2'], f'roue : l\'exemplaire affiché est mis en avant dans la liste ({r.get("focus")})')
+    gg = r.get('geo', {})
+    s.check(gg.get('wr', 0) >= 0.55, f'roue : carte grande sur téléphone, au moins 55 % de l\'écran comme la maquette ({gg.get("wr")})')
+    s.check(gg.get('below') and gg.get('inside'), f'roue : flèches sous le paquet, dans l\'écran ({gg})')
+    s.check(gg.get('dots') == 3 and 'CGC 9.5' in gg.get('lbl', ''), f'roue : points et note de l\'exemplaire affiché entre les flèches ({gg})')
     s.check(r.get('behind') == [True, True], f'roue : pile, les 2 autres exemplaires visibles derrière (décalés, plus petits, dessous) ({r.get("behind")})')
     s.check(r.get('tf') in ('none', 'matrix(1, 0, 0, 1, 0, 0)'), f'roue : carte du dessus droite et en taille réelle ({r.get("tf")})')
     g = slab(pg); slab_ok(s, g, 'roue CGC 9.5'); s.check('CGC 9.5' in g.get('txt', ''), f'roue : « CGC 9.5 » dans la bande ({g.get("txt")!r})')
@@ -273,7 +281,8 @@ def ecrans(s):
                     out |= {f'[{c}] {m}' for c, m in pg.evaluate(AUDIT) if 'gstar' in m or c == 'CONTRAST'}
                 pg.evaluate('scrollTo(0,0)')
                 for uid in ('s2', 'g5', 'x1'):
-                    open_entry(pg, uid); g = slab(pg)
+                    open_entry(pg, uid); g = slab(pg); gg = roue(pg).get('geo', {})
+                    if not (gg.get('below') and gg.get('inside')) or (vw < 800 and gg.get('wr', 0) < 0.55): s.check(False, f'{where} {uid} : carte assez grande et flèches sous le paquet ({gg})')
                     if g.get('miss') or g['overlap'] or not g['fit'] or g['bad'] or not g['inside'] or abs(g['side'][0] - g['side'][1]) > 1.5 or max(g['side']) > 12: s.check(False, f'{where} {uid} : boîtier correct dans la fiche ({g})')
                     elif safe: s.check(any(c.isdigit() for c in g['txt']), f'{where} {uid} : la note reste visible en Mode Safe')
                     out |= {f'[{c}] {m}' for c, m in pg.evaluate(AUDIT)}

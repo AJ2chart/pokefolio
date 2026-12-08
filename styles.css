@@ -773,6 +773,15 @@ html[data-pill=l]{--pill:25px;--pillfs:13.5px;--pillic:17px;--pillx:13px}
 .sh:has(.sh-roue){overflow-x:clip}   /* carte jetée ou cartes de derrière : jamais de défilement de côté */
 .sh-imgw:has(.sh-roue){background:radial-gradient(70% 60% at 50% 45%,color-mix(in srgb,var(--glow,var(--accent)) 26%,transparent),transparent 72%)}
 .sh-hint{margin:-4px 0 8px;font-size:12px;color:var(--muted)}
+.sh-pnav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
+.sh-pnav .sh-nav{position:static;flex:none;width:44px;height:44px;margin:0;background:var(--card);color:var(--text);border:1px solid var(--line);box-shadow:none}
+.sh-pmid{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;text-align:center}
+.sh-dots{display:flex;gap:6px}
+.sh-dots i{width:6px;height:6px;border-radius:3px;background:var(--line);transition:width .2s}
+.sh-dots i.on{width:18px;background:var(--accent)}
+.sh-pline{font-size:14px;line-height:18px;color:var(--muted)}
+.sh-plbl{color:var(--text)}
+.sh-pnav .sh-cnt{position:static;font-size:inherit;line-height:inherit;color:inherit}
 .sh-copy{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:transform .18s ease}
 .sh-copy.lift{position:relative;z-index:3;transition:none;border-color:var(--accent);box-shadow:0 10px 24px rgba(0,0,0,.4)}
 .sh-slide:has(.slab-f){aspect-ratio:auto}   /* boîtier un peu plus haut qu'une carte : la carte garde presque toute sa largeur (choix du 8 déc.) */
@@ -910,7 +919,10 @@ canvas{max-width:100%}
   .modal:has(.sheet-cta) .sh{flex:1 0 auto}
   .sh.compact .sh-hero{padding:calc(12px + env(safe-area-inset-top)) 0 14px}
   .sh.compact .sh-imgw{width:auto;height:clamp(180px,calc(100dvh - 530px),400px);aspect-ratio:63/88}
+  .sh-hero:has(.sh-pnav){flex-direction:column;align-items:center}
+  .sh-pnav{box-sizing:border-box;width:100%;padding:0 18px}
   .sh.compact .sh-imgw:has(.slab-f){height:auto;aspect-ratio:auto;width:calc((clamp(180px,calc(100dvh - 530px),400px) - 45px)*63/88 + 14px)}   /* même hauteur avec le boîtier (bande 32 + bords 13) */
+  .sh.compact .sh-imgw:has(.sh-roue),.sh-imgw:has(.sh-roue){width:min(60vw,250px);height:auto;aspect-ratio:auto}   /* paquet : carte grande comme la maquette (capture du 8 déc.), la fiche défile un peu plus */
   .sh.compact .sh-img{height:100%;width:auto}
   .sh.compact .sh-name{font-size:21px;margin-bottom:6px}
   .sh.compact .sh-illu{margin-top:6px}
