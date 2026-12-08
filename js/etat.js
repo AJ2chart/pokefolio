@@ -117,6 +117,7 @@ function cleanEntry(e){
   if(e.gc!=null)e.gc=cleanGc(e.gc);
   for(const k of ['date','added','keptSince','keepSince','nameEn'])if(e[k]!=null&&typeof e[k]!=='number')e[k]=String(e[k]).slice(0,k==='nameEn'?300:40);
   if(e.prio!=null)e.prio=!!e.prio;
+  if(e.ord!=null&&!(Number.isInteger(e.ord)&&e.ord>=0&&e.ord<=9999))delete e.ord;   // rang dans le paquet de la fiche (8 déc.)
   if(e.mgTags!=null)e.mgTags=Array.isArray(e.mgTags)?e.mgTags.filter(x=>typeof x==='string').map(x=>x.slice(0,40)).slice(0,12):[];
   e.uid=/^[\w-]{1,64}$/.test(String(e.uid??''))?String(e.uid):uid();
   for(const k of ['cardId','setId','localId','variant','cond','image','official'])if(e[k]!=null)e[k]=safeId(e[k]);
@@ -131,6 +132,8 @@ function cleanEntry(e){
   if(e.buy!=null)e.buy=money(e.buy);
   return e;
 }
+// ordre du paquet des exemplaires (brief roue-pile-boucle.md) : rang choisi par l'utilisateur, sinon ordre d'ajout
+const pileCmp=(a,b)=>(a.ord??1e9)-(b.ord??1e9)||(+a.added||0)-(+b.added||0);
 const cleanList=l=>Array.isArray(l)?l.map(cleanEntry).filter(Boolean):[];
 let collection = cleanList(LS.get('pf_collection',[]));   // quick copy (mirror); the real store is IndexedDB, see « collection storage » below
 // value history (graph of the Value tab): one point a day; from a backup or another device, only well-formed points are kept

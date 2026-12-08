@@ -1,13 +1,16 @@
 # Cartes gradées : étoile dans la Collection, roue des exemplaires avec boîtier dans la fiche
 # (briefs boitier-gradees.md puis fiche-roue-gradees.md, 7 déc. 2026).
-#   python3 tests/boitier_t.py [--slow] [--selftest] [--only vignette|meme|roue|couleurs|extreme|ecrans]
+#   python3 tests/boitier_t.py [--slow] [--selftest] [--only vignette|meme|roue|ordre|couleurs|extreme|ecrans]
 # vignette : exemplaire gradé = vignette normale, alignée (même hauteur), drapeau et compteur dans les coins, étoile dorée en bas
 #            à gauche de l'image (sans nombre pour un seul gradé), plus de boîtier ni de note sur l'image ; wishlist inchangée
-# meme     : même carte PSA 10 + CGC 9,5 + non gradée → UNE vignette (la 1re selon le tri) : étoile « 2 », compteur 3, prix des 3
+# meme     : même carte PSA 10 + CGC 9,5 + non gradée rangée dessus → UNE vignette (le dessus du paquet, non gradé) : étoile « 2 », compteur 3, prix des 3
 #            additionnés « ×3 », roue des 3 exemplaires ; une autre langue garde sa vignette
-# roue     : fiche ouverte sur l'exemplaire touché (compteur « 2 / 3 »), boîtier pour les gradés et image seule sinon, carte entière
-#            dans le boîtier (images aux proportions d'une carte), flèches, clavier, glisser, exemplaire mis en avant dans la liste,
-#            un seul exemplaire non gradé → fiche inchangée, un seul gradé → boîtier sans flèches, agrandir l'image
+# roue     : pile qui boucle (brief roue-pile-boucle.md) : ouverte sur l'exemplaire touché (« 2 / 3 »), cartes suivantes visibles derrière,
+#            boîtier pour les gradés et image seule sinon, carte entière dans le boîtier, glisser à gauche / à droite qui boucle,
+#            petit glissé sans effet, flèches et clavier qui bouclent, liste qui suit, animations réduites, toucher = agrandir,
+#            un seul exemplaire non gradé → fiche inchangée, un seul gradé → boîtier sans flèches ni geste
+# ordre    : maintien puis glisser une ligne de « Mes exemplaires » (paquet et vignette suivent), glisser sans maintien = rien,
+#            toucher court = modifier, Alt + ↑ ↓, ordre gardé après rechargement, champ ord piégé nettoyé
 # couleurs : 6 sociétés + société inconnue : une teinte par société, la même dans le boîtier et la note de la liste (dans sa ligne)
 # extreme  : « Collect Aura 10 » à 320 px, nom très long, 12 exemplaires gradés → « 9+ » dans l'étoile, sans débordement
 # ecrans   : 320 / 412 / 1366 × sombre / clair × FR / EN (+ Mode Safe) : étoiles, roue et boîtier + audit de a11y_t
@@ -50,11 +53,14 @@ SLAB = r"""el=>{const R=x=>x.getBoundingClientRect();const band=el.querySelector
   side,bg:getComputedStyle(band).backgroundColor,fg:getComputedStyle(band).color}}"""
 # état de la roue de la fiche ouverte
 ROUE = r"""()=>{const r=document.querySelector('#modalRoot .sh-roue');if(!r)return {none:1,img:!!document.querySelector('#modalRoot .sh-img')};
- const sl=[...r.querySelectorAll('.sh-slide')],i=Math.round(r.scrollLeft/(sl.length>1?sl[1].offsetLeft-sl[0].offsetLeft:1)),cur=sl[i];
- return {n:sl.length,i,cnt:document.querySelector('#modalRoot .sh-cnt')?.textContent.trim()||'',cur:cur?.dataset.slide,slab:!!cur?.querySelector('.slab-f'),
+ const sl=[...r.querySelectorAll('.sh-slide')],cur=r.querySelector('.sh-slide.top'),i=sl.indexOf(cur),R=x=>x.getBoundingClientRect(),t=cur&&R(cur);
+ // cartes suivantes visibles derrière : décalées à droite et en bas, plus petites, dessinées sous la carte du dessus
+ const behind=!cur?[]:sl.filter(x=>x!==cur&&+getComputedStyle(x).opacity>0.5&&getComputedStyle(x).visibility!=='hidden').map(x=>{const b=R(x);
+  return b.right>t.right+2&&b.top+b.height/2>t.top+t.height/2&&b.width<t.width&&+getComputedStyle(x).zIndex<+getComputedStyle(cur).zIndex});
+ return {n:sl.length,i,behind,tf:cur?getComputedStyle(cur).transform:'',cnt:document.querySelector('#modalRoot .sh-cnt')?.textContent.trim()||'',cur:cur?.dataset.slide,slab:!!cur?.querySelector('.slab-f'),
   slabs:sl.map(x=>!!x.querySelector('.slab-f')),nav:document.querySelectorAll('#modalRoot [data-roue]').length,
   focus:[...document.querySelectorAll('#modalRoot .sh-copy.focus')].map(x=>x.dataset.copy)}}"""
-CUR_SLAB = "(()=>{const r=document.querySelector('#modalRoot .sh-roue');const c=r.children;return c[Math.round(r.scrollLeft/(c.length>1?c[1].offsetLeft-c[0].offsetLeft:1))].querySelector('.slab-f')})()"
+CUR_SLAB = "document.querySelector('#modalRoot .sh-slide.top .slab-f')"
 
 def rgb(s): return [int(float(x)) for x in s[s.index('(') + 1:s.index(')')].replace(',', ' ').split()[:3]]
 def hls(s):
@@ -105,9 +111,10 @@ def vignette(s):
 
 def meme(s):
     # capture du 8 déc. : 2 Mew (un gradé, un non) = 2 vignettes identiques « 2 » ; choix de l'utilisateur : une seule vignette par carte
-    ctx, pg = s.page(coll=SAME + [entry(33, uid='s4', cardId='sv05-030', lang='en')])
+    ctx, pg = s.page(coll=[dict(e, ord=0) if e['uid'] == 's3' else e for e in SAME] + [entry(33, uid='s4', cardId='sv05-030', lang='en')])   # Mew : non gradé rangé sur le dessus
     seen = [u for u in ('s1', 's2', 's3') if not tile(pg, u).get('miss')]
-    s.check(seen == ['s3'], f'même carte : une seule vignette pour les 3 exemplaires, celle du 1er selon le tri ({seen})')
+    nt = pg.evaluate("document.querySelectorAll('#cgrid .tile').length"); s.check(nt == 2, f'même carte : 2 vignettes en tout (la carte en FR et en EN) ({nt})')
+    s.check(seen == ['s3'], f'même carte : une seule vignette pour les 3 exemplaires, le dessus du paquet ({seen})')
     g = tile(pg, 's3')
     if not g.get('miss'):
         s.check(g.get('txt') == '2', f'même carte : étoile « 2 » même si l\'exemplaire affiché n\'est pas gradé ({g.get("txt")!r})')
@@ -117,9 +124,16 @@ def meme(s):
         s.check(want in p and '×3' in p, f'même carte : prix des 3 exemplaires additionnés, « ×3 » ({p!r}, attendu {want!r})')
         d = align(pg, 's3'); s.check(d is not None and abs(d) <= 2, f'même carte : étoile centrée sous le compteur, même colonne (écart {d} px)')
     s.check(not tile(pg, 's4').get('miss'), 'même carte : un exemplaire dans une autre langue garde sa vignette')
-    pg.click('.tile[data-uid="s3"]'); pg.wait_for_selector('#modalRoot .sh-hero', timeout=20000); wait_cnt(pg, '3 / 3'); r = roue(pg)
+    pg.click('.tile[data-uid="s3"]'); pg.wait_for_selector('#modalRoot .sh-hero', timeout=20000); wait_cnt(pg, '1 / 3'); r = roue(pg)
     s.check(r.get('n') == 3 and r.get('cur') == 's3', f'même carte : la vignette ouvre la roue des 3 exemplaires ({r})')
     s.errors(pg, 'meme'); ctx.close()
+
+def drag(pg, frac, steps=6, wait=650):   # glisser horizontal sur la pile (frac × largeur ; < 0 = vers la gauche)
+    b = pg.evaluate("(()=>{const r=document.querySelector('#modalRoot .sh-roue').getBoundingClientRect();return [r.left,r.top,r.width,r.height]})()")
+    x, y = b[0] + b[2] / 2, b[1] + b[3] / 2
+    pg.mouse.move(x, y); pg.mouse.down()
+    for k in range(1, steps + 1): pg.mouse.move(x + b[2] * frac * k / steps, y + 2 * k / steps); pg.wait_for_timeout(16)
+    pg.mouse.up(); pg.wait_for_timeout(wait)
 
 def roue_t(s):
     ctx, pg = s.page(coll=with_img(SAME + COLL), fakes=FAKES)
@@ -127,29 +141,87 @@ def roue_t(s):
     s.check(r.get('n') == 3 and r.get('cur') == 's2' and r.get('cnt') == '2 / 3', f'roue : ouverte sur l\'exemplaire touché, « 2 / 3 » ({r})')
     s.check(r.get('slabs') == [True, True, False], f'roue : boîtier pour les 2 gradés, image seule pour l\'autre ({r.get("slabs")})')
     s.check(r.get('focus') == ['s2'], f'roue : l\'exemplaire affiché est mis en avant dans la liste ({r.get("focus")})')
+    s.check(r.get('behind') == [True, True], f'roue : pile, les 2 autres exemplaires visibles derrière (décalés, plus petits, dessous) ({r.get("behind")})')
+    s.check(r.get('tf') in ('none', 'matrix(1, 0, 0, 1, 0, 0)'), f'roue : carte du dessus droite et en taille réelle ({r.get("tf")})')
     g = slab(pg); slab_ok(s, g, 'roue CGC 9.5'); s.check('CGC 9.5' in g.get('txt', ''), f'roue : « CGC 9.5 » dans la bande ({g.get("txt")!r})')
-    pg.click('#modalRoot .sh-next'); wait_cnt(pg, '3 / 3'); r = roue(pg)
-    s.check(r['cur'] == 's3' and r['cnt'] == '3 / 3' and r['focus'] == ['s3'], f'roue : flèche suivante → 3ᵉ exemplaire ({r})')
-    pg.focus('#modalRoot .sh-roue'); pg.keyboard.press('ArrowLeft'); wait_cnt(pg, '2 / 3'); r = roue(pg)
-    s.check(r['cur'] == 's2', f'roue : touche ← du clavier → exemplaire précédent ({r})')
-    a = pg.evaluate("()=>{const q=s=>document.querySelector('#modalRoot '+s);return {tab:q('.sh-roue').getAttribute('tabindex'),p:q('.sh-prev').getAttribute('aria-label')||'',n:q('.sh-next').getAttribute('aria-label')||''}}")
+    drag(pg, -0.6); r = roue(pg)
+    s.check(r.get('cur') == 's3' and r.get('cnt') == '3 / 3' and r.get('focus') == ['s3'], f'roue : glisser à gauche → carte jetée, la suivante dessus, liste qui suit ({r})')
+    drag(pg, -0.6); r = roue(pg)
+    s.check(r.get('cur') == 's1' and r.get('cnt') == '1 / 3' and r.get('slab'), f'roue : la pile boucle (3 / 3 → 1 / 3) ({r})')
+    drag(pg, 0.6); r = roue(pg)
+    s.check(r.get('cur') == 's3', f'roue : glisser à droite → la carte du dessous revient dessus, en boucle ({r})')
+    drag(pg, -0.04); r = roue(pg); s.check(r.get('cur') == 's3', f'roue : un tout petit glissé ne change rien ({r.get("cur")})')
+    drag(pg, -0.22, steps=2, wait=700); r = roue(pg); s.check(r.get('cur') == 's1', f'roue : glissé court mais rapide → carte suivante (élan) ({r.get("cur")})')
+    s.check(pg.locator('.imgfs').count() == 0, 'roue : un glissé n\'ouvre pas l\'image en grand')
+    pg.evaluate("document.querySelector('.imgfs')?.remove()")
+    pg.click('#modalRoot .sh-next'); wait_cnt(pg, '2 / 3'); r = roue(pg)
+    s.check(r.get('cur') == 's2' and r.get('focus') == ['s2'], f'roue : flèche suivante → exemplaire suivant ({r})')
+    pg.click('#modalRoot .sh-prev'); pg.wait_for_timeout(500); pg.click('#modalRoot .sh-prev'); wait_cnt(pg, '3 / 3')
+    s.check(roue(pg).get('cur') == 's3', 'roue : flèche précédente sur le 1er → dernier (boucle)')
+    pg.focus('#modalRoot .sh-roue'); pg.keyboard.press('ArrowRight'); wait_cnt(pg, '1 / 3'); r = roue(pg)
+    s.check(r.get('cur') == 's1', f'roue : touche → du clavier → exemplaire suivant, en boucle ({r})')
+    pg.keyboard.press('ArrowLeft'); wait_cnt(pg, '3 / 3'); s.check(roue(pg).get('cur') == 's3', 'roue : touche ← du clavier → exemplaire précédent')
+    a = pg.evaluate("()=>{const q=s=>document.querySelector('#modalRoot '+s);return {tab:q('.sh-roue').getAttribute('tabindex'),p:q('.sh-prev').getAttribute('aria-label')||'',n:q('.sh-next').getAttribute('aria-label')||'',"
+                    "hid:[...document.querySelectorAll('#modalRoot .sh-slide')].map(x=>x.classList.contains('top')?x.getAttribute('aria-hidden')!=='true':x.getAttribute('aria-hidden')==='true')}}")
     s.check(a['tab'] == '0', f'roue : atteignable avec la touche Tab (tabindex 0) ({a})')
     s.check(len(a['p']) > 3 and len(a['n']) > 3, f'roue : flèches nommées pour les lecteurs d\'écran, pas seulement « ‹ › » ({a})')
-    pg.evaluate("document.querySelector('#modalRoot .sh-roue').scrollTo({left:0})"); wait_cnt(pg, '1 / 3'); r = roue(pg)   # comme un glissé du doigt
-    s.check(r['cur'] == 's1' and r['slab'] and r['focus'] == ['s1'], f'roue : glisser → 1er exemplaire, compteur et liste suivent ({r})')
-    pg.click('#modalRoot .sh-prev'); pg.wait_for_timeout(500); s.check(roue(pg)['cur'] == 's1', 'roue : flèche précédente au début → reste sur le 1er')
-    # filet de l'exemplaire voisin visible au bord (vu sur la capture du 8 déc.) : rien d'un autre exemplaire dans la roue affichée
-    v = pg.evaluate("(()=>{const r=document.querySelector('#modalRoot .sh-roue'),b=r.getBoundingClientRect();return [...r.children].filter(x=>{const a=x.getBoundingClientRect();"
-                    "return a.right>b.left+0.5&&a.left<b.right-0.5}).length})()")
-    s.check(v == 1, f'roue : un seul exemplaire visible à la fois, aucun bord du voisin ({v})')
+    s.check(all(a['hid']), f'roue : seules les cartes cachées derrière sont masquées aux lecteurs d\'écran ({a["hid"]})')
+    s.check(pg.evaluate("(o=>!o||o.scrollWidth<=o.clientWidth+1)(document.getElementById('ov'))"), 'roue : la pile ne fait pas défiler la fiche de côté')
     pg.click('#modalRoot .sh-zoom'); pg.wait_for_timeout(300); s.check(pg.locator('.imgfs').count() == 1, 'roue : le bouton agrandir ouvre l\'image en grand')
+    pg.evaluate("document.querySelector('.imgfs')?.remove()")
+    pg.click('#modalRoot .sh-slide.top img'); pg.wait_for_timeout(300); s.check(pg.locator('.imgfs').count() == 1, 'roue : toucher la carte l\'ouvre en grand')
     pg.evaluate("document.querySelector('.imgfs')?.remove()")
     open_entry(pg, 'raw'); r = roue(pg); s.check(r.get('none') and r.get('img'), f'roue : un seul exemplaire non gradé → image seule, fiche inchangée ({r})')
     open_entry(pg, 'g0'); r = roue(pg); s.check(r.get('n') == 1 and r.get('slab') and r.get('nav') == 0 and not r.get('cnt'), f'roue : un seul exemplaire gradé → boîtier sans flèches ({r})')
     slab_ok(s, slab(pg), 'roue PSA seul')
+    drag(pg, -0.6); s.check(roue(pg).get('cur') == 'g0', 'roue : un seul exemplaire → le glissé ne fait rien')
+    pg.evaluate("document.querySelector('.imgfs')?.remove()")
     pg.evaluate("openCard('fr','sv09-099')"); pg.wait_for_selector('#modalRoot .sh-hero', timeout=20000); r = roue(pg)
     s.check(r.get('none') and r.get('img'), f'roue : carte non possédée → image seule ({r})')
     s.errors(pg, 'roue'); ctx.close()
+    # animations réduites (réglage du téléphone) : changement immédiat, sans carte qui vole
+    ctx, pg = s.page(coll=with_img(SAME), fakes=FAKES, init="(()=>{const mm=matchMedia.bind(window);window.matchMedia=q=>{const m=mm(q);return /reduce/.test(q)?{matches:true,media:q,addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}}:m}})();")
+    open_entry(pg, 's1'); pg.click('#modalRoot .sh-next'); pg.wait_for_timeout(60); r = roue(pg)
+    s.check(r.get('cur') == 's2' and r.get('tf') in ('none', 'matrix(1, 0, 0, 1, 0, 0)'), f'roue : animations réduites → changement immédiat ({r.get("cur")}, {r.get("tf")})')
+    s.errors(pg, 'roue réduite'); ctx.close()
+
+ROW = "uid=>{const e=document.querySelector(`#modalRoot .sh-copy[data-copy=\"${uid}\"]`);e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height]}"
+def rows(pg): return pg.evaluate("[...document.querySelectorAll('#modalRoot .sh-copy')].map(x=>x.dataset.copy)")
+def press_row(pg, uid, dy, hold=560):
+    b = pg.evaluate(f'({ROW})({json.dumps(uid)})'); x, y = b[0] + 24, b[1] + b[3] / 2
+    pg.mouse.move(x, y); pg.mouse.down(); pg.wait_for_timeout(hold)
+    for k in range(1, 9): pg.mouse.move(x, y + dy * k / 8); pg.wait_for_timeout(16)
+    pg.mouse.up(); pg.wait_for_timeout(450)
+
+def ordre(s):
+    ctx, pg = s.page(coll=with_img(SAME), fakes=FAKES)
+    g = tile(pg, 's1'); s.check(not g.get('miss'), 'ordre : sans ordre choisi, la vignette est le 1er exemplaire ajouté (dessus du paquet)')
+    open_entry(pg, 's1')
+    s.check(rows(pg) == ['s1', 's2', 's3'], f'ordre : liste dans l\'ordre d\'ajout ({rows(pg)})')
+    hint = pg.evaluate("document.querySelector('#modalRoot .sh-hint')?.textContent||''"); s.check(len(hint) > 10, f'ordre : phrase d\'aide sous « Mes exemplaires » ({hint!r})')
+    h = pg.evaluate(f'({ROW})("s1")')[3]
+    press_row(pg, 's3', -3 * h); r = roue(pg)
+    s.check(rows(pg) == ['s3', 's1', 's2'], f'ordre : maintien puis glisser → s3 en tête de liste ({rows(pg)})')
+    s.check(r.get('cur') == 's1' and pg.evaluate("[...document.querySelectorAll('#modalRoot .sh-slide')].map(x=>x.dataset.slide)") == ['s3', 's1', 's2'],
+            f'ordre : le paquet suit l\'ordre, la carte affichée reste la même ({r})')
+    s.check(not pg.locator('#modalRoot .sh-editor').count(), 'ordre : le rangement n\'ouvre pas la modification')
+    press_row(pg, 's2', -1.7 * h, hold=60); s.check(rows(pg) == ['s3', 's1', 's2'], f'ordre : glisser sans maintenir ne range rien ({rows(pg)})')
+    pg.evaluate("document.querySelector('#modalRoot .sh-editor [data-cancel]')?.click()"); pg.wait_for_timeout(200)
+    b = pg.evaluate(f'({ROW})("s1")'); pg.mouse.click(b[0] + 24, b[1] + b[3] / 2); pg.wait_for_timeout(300)
+    s.check(pg.locator('#modalRoot .sh-editor[data-ed="s1"]').count() == 1, 'ordre : toucher court → modifier l\'exemplaire (inchangé)')
+    pg.evaluate("document.querySelector('#modalRoot .sh-editor [data-cancel]')?.click()"); pg.wait_for_timeout(200)
+    pg.focus('#modalRoot .sh-copy[data-copy="s2"] [data-edit]'); pg.keyboard.press('Alt+ArrowUp'); pg.wait_for_timeout(300)
+    s.check(rows(pg) == ['s3', 's2', 's1'], f'ordre : Alt + ↑ sur une ligne la remonte ({rows(pg)})')
+    s.check(pg.evaluate("document.activeElement?.closest('.sh-copy')?.dataset.copy") == 's2', 'ordre : après Alt + ↑, la ligne déplacée garde le focus')
+    k = pg.evaluate("document.querySelector('#modalRoot .sh-copy [data-edit]').getAttribute('aria-keyshortcuts')||''")
+    s.check('Alt+ArrowUp' in k, f'ordre : raccourci annoncé aux lecteurs d\'écran ({k!r})')
+    pg.evaluate('closeModal()'); pg.wait_for_timeout(300)
+    s.check(not tile(pg, 's3').get('miss') and tile(pg, 's1').get('miss'), 'ordre : la vignette de la Collection montre le dessus du paquet (s3)')
+    pg.wait_for_timeout(800); pg.reload(); pg.wait_for_selector('#cgrid .tile', timeout=20000); open_entry(pg, 's3')
+    s.check(rows(pg) == ['s3', 's2', 's1'], f'ordre : gardé après rechargement ({rows(pg)})')
+    bad = pg.evaluate("[ 'x', -3, 1e12, 2.5, null, 7 ].map(o=>cleanEntry({uid:'z',cardId:'sv01-001',ord:o}).ord)")
+    s.check(bad == [None, None, None, None, None, 7], f'ordre : champ ord venu d\'une sauvegarde ou d\'un autre appareil nettoyé ({bad})')
+    s.errors(pg, 'ordre'); ctx.close()
 
 # teinte attendue (degrés HSL) du texte de chaque société ; None = gris (saturation faible)
 HUES = {'PSA': (345, 15), 'CGC': (200, 240), 'BGS': None, 'CCC': (160, 190), 'PCA': (255, 290), 'Collect Aura': (25, 50), 'Maison X': None}
@@ -175,7 +247,7 @@ def couleurs(s):
 def extreme(s):
     for lang in ('fr', 'en'):
         ctx, pg = s.page(320, 640, settings={'lang': lang}, coll=with_img(EXTREME), fakes=FAKES)
-        g = tile(pg, 'm11'); s.check(g.get('txt') == '9+' and g.get('fit'), f'extrême 320 {lang} : 12 exemplaires gradés → « 9+ » qui tient dans l\'étoile ({g.get("txt")!r})')
+        g = tile(pg, 'm0'); s.check(g.get('txt') == '9+' and g.get('fit'), f'extrême 320 {lang} : 12 exemplaires gradés → « 9+ » qui tient dans l\'étoile ({g.get("txt")!r})')
         x = tile(pg, 'x1'); s.check(x.get('txt') == '2' and x.get('fit'), f'extrême 320 {lang} : un exemplaire ×2 compte pour 2 ({x.get("txt")!r})')
         s.check(pg.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'extrême 320 {lang} : pas de défilement horizontal')
         open_entry(pg, 'x1'); g = slab(pg); slab_ok(s, g, f'extrême 320 {lang} Collect Aura')
@@ -191,9 +263,9 @@ def ecrans(s):
             for lang, safe in (('fr', False), ('en', True)):
                 where = f'{vw} {th} {lang}' + (' Safe' if safe else '')
                 ctx, pg = s.page(vw, vh, settings={'lang': lang, 'theme': th, 'hidePrices': safe}, coll=data, fakes=FAKES)
-                h = {tile(pg, u)['h'] for u in ('g0', 'raw', 's3')}
+                h = {tile(pg, u)['h'] for u in ('g0', 'raw', 's1')}
                 if max(h) - min(h) >= 1: s.check(False, f'{where} : vignettes gradées et normales alignées ({sorted(h)})')
-                d = align(pg, 's3')
+                d = align(pg, 's1')
                 if d is None or abs(d) > 2: s.check(False, f'{where} : étoile centrée sous le compteur (écart {d} px)')
                 out = set()
                 for y in range(0, pg.evaluate('document.documentElement.scrollHeight'), vh // 2):   # étoiles visibles en faisant défiler la grille
@@ -209,7 +281,7 @@ def ecrans(s):
                 s.errors(pg, where); ctx.close()
 
 def body(s, only):
-    for name, f in (('vignette', vignette), ('meme', meme), ('roue', roue_t), ('couleurs', couleurs), ('extreme', extreme), ('ecrans', ecrans)):
+    for name, f in (('vignette', vignette), ('meme', meme), ('roue', roue_t), ('ordre', ordre), ('couleurs', couleurs), ('extreme', extreme), ('ecrans', ecrans)):
         if only in (None, name): f(s)
 
 SABOTAGES = {
@@ -225,10 +297,19 @@ SABOTAGES = {
     'compte-non-grades': {'js': [('if(x.grade?.co&&x.status!==\'wish\')', "if(x.status!=='wish')")], 'only': 'meme'},
     'roue-au-debut': {'js': [("sl.findIndex(x=>x.dataset.slide===(st.slide||st.focus))", "sl.findIndex(x=>x.dataset.slide===st.slide)")], 'only': 'roue'},
     'sans-boitier': {'js': [('c.grade?.co?`<div class="slab-f"', '0?`<div class="slab-f"')], 'only': 'roue'},
-    'liste-ne-suit-pas': {'js': [("r.classList.toggle('focus',r.dataset.copy===sl[i]?.dataset.slide)", "0")], 'only': 'roue'},
+    'liste-ne-suit-pas': {'js': [("r.classList.toggle('focus',r.dataset.copy===sl[top].dataset.slide)", "0")], 'only': 'roue'},
+    'pas-de-boucle': {'js': [('go(Math.round(pos)+ +b.dataset.roue)', 'go(Math.max(0,Math.min(n-1,Math.round(pos)+ +b.dataset.roue)))')], 'only': 'roue'},
+    'sans-elan': {'js': [('pos-was.vx*160/W()', 'pos')], 'only': 'roue'},
+    # trouvé en codant la pile (8 déc.) : les cartes passaient au-dessus des flèches ‹ ›, impossibles à toucher
+    'fleches-sous-pile': {'css': '.sh-roue{isolation:auto!important}', 'only': 'roue'},
+    'reduit-anime': {'js': [('if(reduce()){pos=t;settle();return}', '')], 'only': 'roue'},
+    'derriere-lu': {'js': [("on?el.removeAttribute('aria-hidden'):el.setAttribute('aria-hidden','true')", '0')], 'only': 'roue'},
+    'sans-maintien': {'js': [('lift=liftRow(r,i,e.pointerId,sy)},400)', 'lift=liftRow(r,i,e.pointerId,sy)},0)')], 'only': 'ordre'},
+    'ordre-perdu': {'js': [('if(c.ord!==i){c.ord=i;c.upd=now}', '')], 'only': 'ordre'},
+    'ord-non-nettoye': {'js': [('if(e.ord!=null&&!(Number.isInteger', 'if(0&&e.ord!=null&&!(Number.isInteger')], 'only': 'ordre'},
+    'vignette-tri': {'js': [('if(!r||pileCmp(e,r)<0)top.set(k,e)', 'if(!r)top.set(k,e)')], 'only': 'ordre'},
     'pas-de-clavier': {'js': [('<div class="sh-roue" tabindex="0"', '<div class="sh-roue"')], 'only': 'roue'},   # roue impossible à atteindre au clavier
     # v-169 : l'image gardait sa hauteur naturelle → bas de la carte coupé, vu sur les captures du 7 déc.
-    'filet-voisin': {'css': '.sh-roue{gap:0!important}.sh-slide{width:calc(100% - 3px)!important}', 'only': 'roue'},
     'carte-coupee': {'css': '.sh-slide .slab-f .sh-img{position:static!important;width:100%!important;height:auto!important}', 'only': 'roue'},
     'carte-a-gauche': {'css': '.sh.compact .slab-f .sh-img{width:85%!important;right:auto!important}', 'only': 'roue'},   # capture du 8 déc.
     'bords-larges': {'css': '.slab-f{padding:0 12px 12px!important}', 'only': 'roue'},

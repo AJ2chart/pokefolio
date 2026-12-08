@@ -767,9 +767,14 @@ html[data-pill=l]{--pill:25px;--pillfs:13.5px;--pillic:17px;--pillx:13px}
 [data-co=PCA]{--gb:#ebe1fb;--gf:#4f2496}
 [data-co="Collect Aura"]{--gb:#fcebc6;--gf:#7a4500}
 /* roue des exemplaires de la fiche : défilement accroché, un exemplaire gradé dans son boîtier (brief fiche-roue-gradees.md) */
-.sh-roue{display:flex;align-items:center;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:14px;outline-offset:3px}
-.sh-roue::-webkit-scrollbar{display:none}
-.sh-slide{flex:none;width:100%;aspect-ratio:63/88;scroll-snap-align:center;scroll-snap-stop:always}
+/* paquet qui boucle (brief roue-pile-boucle.md) : cartes empilées dans la même case, déplacées par js/fiche.js (bindPile) */
+.sh-roue{display:grid;isolation:isolate;align-items:center;border-radius:14px;outline-offset:3px;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}
+.sh-slide{grid-area:1/1;width:100%;aspect-ratio:63/88;transform-origin:50% 50%;will-change:transform}
+.sh:has(.sh-roue){overflow-x:clip}   /* carte jetée ou cartes de derrière : jamais de défilement de côté */
+.sh-imgw:has(.sh-roue){background:radial-gradient(70% 60% at 50% 45%,color-mix(in srgb,var(--glow,var(--accent)) 26%,transparent),transparent 72%)}
+.sh-hint{margin:-4px 0 8px;font-size:12px;color:var(--muted)}
+.sh-copy{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:transform .18s ease}
+.sh-copy.lift{position:relative;z-index:3;transition:none;border-color:var(--accent);box-shadow:0 10px 24px rgba(0,0,0,.4)}
 .sh-slide:has(.slab-f){aspect-ratio:auto}   /* boîtier un peu plus haut qu'une carte : la carte garde presque toute sa largeur (choix du 8 déc.) */
 .sh-roue .sh-img,.sh.compact .sh-roue .sh-img{width:100%;height:100%;object-fit:cover;box-shadow:none}   /* .compact (largeur auto) collait la carte à gauche */
 .slab-f{box-sizing:border-box;display:flex;flex-direction:column;gap:4px;padding:0 5px 5px;border:2px solid var(--gf);border-radius:14px;overflow:hidden;background:var(--gb)}

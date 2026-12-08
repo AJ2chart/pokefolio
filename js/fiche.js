@@ -130,7 +130,7 @@ async function openSheet(lang,id,opts={}){
     :{name:any.name,setId:any.setId,setName:any.setName,localId:any.localId,off:any.official,rarity:any.rarity||'',illu:'',image:any.image};
   const num=numLabel(card.localId,card.off);
   const variants=d?VARIANTS.filter(v=>d.variants?.[v]):[];if(!variants.length)variants.push(any?.variant||'normal');
-  const copies=()=>collection.filter(x=>x.cardId===id&&x.lang===lang&&x.status!=='wish');
+  const copies=()=>collection.filter(x=>x.cardId===id&&x.lang===lang&&x.status!=='wish').sort(pileCmp);   // dans l'ordre du paquet
   const wishE=()=>collection.find(x=>x.cardId===id&&x.lang===lang&&x.status==='wish');
   // opened from Collection / Wishlist: same layout, card image sized to the screen height so the sheet fits without scrolling
   const compact=!!opts.focus;
@@ -226,7 +226,7 @@ async function openSheet(lang,id,opts={}){
       <div class="q">×${c.qty||1}</div>
       <div class="t"><div>${t('v_'+c.variant)} · ${esc(c.cond||'NM')}${c.grade?.co?` <span class="gbadge" data-co="${esc(c.grade.co)}">${esc(gradeStr(c))}</span>`:gcSt(c)?' '+gcBadge(c.gc,true):''}</div>${sub?`<div>${sub}</div>`:''}</div>
       <div class="v money">${v!=null?fmtEur(v*(c.qty||1)):'—'}${ch!=null?`<small class="${ch>=0?'pos':'neg'}">${fmtPct(ch)}</small>`:c.manual>0?`<small>${t('manual_tag')}</small>`:''}</div>
-      <button type="button" class="sh-edit" data-edit="${c.uid}" aria-label="${esc(t('edit'))}" title="${esc(t('edit'))}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></button>
+      <button type="button" class="sh-edit" data-edit="${c.uid}"${copies().length>1?' aria-describedby="shHint" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"':''} aria-label="${esc(t('edit'))}" title="${esc(t('edit'))}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></button>
       <button type="button" class="sh-edit sh-del" data-qdel="${c.uid}" aria-label="${esc(t((c.qty||1)>1?'del_one':'delete'))}" title="${esc(t((c.qty||1)>1?'del_one':'delete'))}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
     </div>${st.editing===c.uid?editor(c):''}`;
   }
@@ -256,7 +256,7 @@ async function openSheet(lang,id,opts={}){
       ${extraFields()}
     </form>`;
   }
-  // roue des exemplaires (brief fiche-roue-gradees.md) : un exemplaire gradé dans son boîtier ; un seul exemplaire non gradé → image seule
+  // paquet des exemplaires (briefs fiche-roue-gradees.md puis roue-pile-boucle.md) : un exemplaire gradé dans son boîtier ; un seul exemplaire non gradé → image seule
   function hero(cs){
     const img=()=>imgTag(card.image,card.setId,card.localId,card.name,'high','cimg sh-img',lang);
     const zoom=`<button type="button" class="sh-zoom" aria-label="${esc(t('fs_open'))}" title="${esc(t('fs_open'))}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 4h5v5M9 20H4v-5M20 4l-6 6M4 20l6-6"/></svg></button>`;
@@ -284,7 +284,7 @@ async function openSheet(lang,id,opts={}){
         ${gcTopBlock(cs)}
         ${priceHero()}
         ${w?`<div class="sh-wish"><span>${HEART}${t('in_wish')}</span><button type="button" class="linkbtn sh-prio ${w.prio?'on':''}" id="shPrio">${w.prio?'★':'☆'} ${t('prio')}</button><button type="button" class="linkbtn" id="shAlert">🔔 ${w.alert?(settings.hidePrices?t('al_active'):`${w.alert.dir==='below'?'≤':'≥'} ${fmtEur(w.alert.price)}`):t('al_short')}</button></div>`:''}
-        ${cs.length?`<div class="sh-sec">${t('my_copies')} (${nOwn})</div>${cs.map(copyRow).join('')}${tot?`<div class="sh-tot money"><span>${t('copies_value')}</span><b>${fmtEur(tot)}</b></div>`:''}`:''}
+        ${cs.length?`<div class="sh-sec">${t('my_copies')} (${nOwn})</div>${cs.length>1?`<p class="sh-hint" id="shHint">${t('order_hint')}</p>`:''}${cs.map(copyRow).join('')}${tot?`<div class="sh-tot money"><span>${t('copies_value')}</span><b>${fmtEur(tot)}</b></div>`:''}`:''}
         ${st.addOpen?`<div class="sh-sec" id="shAddSec">${cs.length?t('add_copy'):t('add_btn')}</div>${addForm()}`:''}
       </div>
     </div>
@@ -301,18 +301,86 @@ async function openSheet(lang,id,opts={}){
     const full=()=>openImageFull(imgTag(card.image,card.setId,card.localId,card.name,'high','fsimg',lang));
     m.querySelector('.sh-zoom').onclick=full;m.querySelectorAll('.sh-img').forEach(i=>i.addEventListener('click',full));
     const roue=m.querySelector('.sh-roue');
-    if(roue){   // glisser et touches ← → = défilement natif accroché à chaque exemplaire ; flèches ‹ › pour la souris
-      const sl=[...roue.children],step=()=>sl.length>1?sl[1].offsetLeft-sl[0].offsetLeft:1,at=()=>Math.round(roue.scrollLeft/step());   // pas = largeur + espace
-      const upd=()=>{const i=at(),c=m.querySelector('.sh-cnt');if(c)c.textContent=`${i+1} / ${sl.length}`;
-        m.querySelectorAll('.sh-copy').forEach(r=>r.classList.toggle('focus',r.dataset.copy===sl[i]?.dataset.slide))};
-      const go=i=>roue.scrollTo({left:Math.max(0,Math.min(sl.length-1,i))*step(),behavior:'smooth'});
-      roue.scrollLeft=Math.max(0,sl.findIndex(x=>x.dataset.slide===(st.slide||st.focus)))*step();upd();
-      roue.addEventListener('scroll',()=>{clearTimeout(roue._t);roue._t=setTimeout(()=>{st.slide=sl[at()]?.dataset.slide;upd()},80)});
-      m.querySelectorAll('[data-roue]').forEach(b=>b.onclick=()=>go(at()+ +b.dataset.roue));
-    }
+    if(roue)bindPile(roue);
     bindPrice();
     const al=m.querySelector('#shAlert');if(al)al.onclick=()=>openAlertSheet(wishE().uid);
     const pr=m.querySelector('#shPrio');if(pr)pr.onclick=()=>{const w=wishE();w.prio=!w.prio;w.upd=Date.now();saveCollection();render();draw()};
+  }
+  // paquet qui boucle (brief roue-pile-boucle.md) : la carte du dessus suit le doigt ; jetée, elle repasse sous le paquet.
+  // pos = rang de la carte du dessus (réel pendant le geste) ; d = place d'une carte dans le paquet : 0 dessus … n-1 fond,
+  // entre n-1 et n : carte jetée sur le côté (1re moitié) puis glissée sous le paquet (2de moitié).
+  function bindPile(roue){
+    const sl=[...roue.children],n=sl.length,imgw=roue.parentElement,mod=x=>((x%n)+n)%n,R=Math.min(n-1,3);   // 3 cartes au plus derrière
+    const reduce=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let pos=Math.max(0,sl.findIndex(x=>x.dataset.slide===(st.slide||st.focus))),raf=0,shown=-1,g=null;
+    const W=()=>roue.offsetWidth||250;
+    const pose=(r,w)=>({x:r*w*0.065,y:r*w*0.055,s:1-0.07*r,rot:0,b:1-0.2*r});   // rang r derrière la carte du dessus
+    const paint=()=>{
+      const w=W(),top=mod(Math.round(pos));
+      sl.forEach((el,i)=>{
+        const d=n>1?mod(i-pos):0;let p,z,op=1;
+        if(d<=n-1){p=pose(Math.min(d,R),w);z=Math.round((n-d)*10)+10;op=d>R?Math.max(0,R+1-d):1}
+        else{const s=n-d,out={x:-w*1.25,y:-w*0.08,s:1,rot:-18,b:1};
+          if(s<0.5){const u=1-Math.pow(1-s/0.5,2);p={x:out.x*u,y:out.y*u,s:1,rot:out.rot*u,b:1};z=n*10+30}
+          else{const u=(s-0.5)/0.5,e=u*u*(3-2*u),bk=pose(R,w),L=k=>out[k]+(bk[k]-out[k])*e;p={x:L('x'),y:L('y'),s:L('s'),rot:L('rot'),b:L('b')};z=0;op=n-1>R?1-e:1}}
+        el.style.transform=d===0?'none':`translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) rotate(${p.rot.toFixed(2)}deg) scale(${p.s.toFixed(4)})`;
+        el.style.zIndex=z;el.style.opacity=op<1?op.toFixed(3):'';el.style.filter=p.b<0.999?`brightness(${p.b.toFixed(3)})`:'';
+        const on=i===top;el.classList.toggle('top',on);on?el.removeAttribute('aria-hidden'):el.setAttribute('aria-hidden','true');
+      });
+      if(top!==shown){shown=top;const c=m.querySelector('.sh-cnt');if(c)c.textContent=`${top+1} / ${n}`;
+        m.querySelectorAll('.sh-copy').forEach(r=>r.classList.toggle('focus',r.dataset.copy===sl[top].dataset.slide));
+        const sf=sl[top].querySelector('.slab-f');imgw.style.setProperty('--glow',sf?getComputedStyle(sf).getPropertyValue('--gf').trim()||'var(--accent)':'var(--accent)')}
+    };
+    const settle=()=>{pos=Math.round(pos);paint();st.slide=sl[mod(pos)].dataset.slide};
+    const go=t=>{cancelAnimationFrame(raf);if(reduce()){pos=t;settle();return}
+      const p0=pos,t0=performance.now(),tick=now=>{const k=Math.min(1,(now-t0)/320);pos=p0+(t-p0)*(1-Math.pow(1-k,3));paint();
+        if(k<1)raf=requestAnimationFrame(tick);else{pos=t;settle()}};raf=requestAnimationFrame(tick)};
+    paint();
+    if(n<2)return;
+    m.querySelectorAll('[data-roue]').forEach(b=>b.onclick=()=>go(Math.round(pos)+ +b.dataset.roue));
+    roue.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();go(Math.round(pos)+(e.key==='ArrowRight'?1:-1))}});
+    roue.addEventListener('dragstart',e=>e.preventDefault());   // image glissée par la souris
+    // geste horizontal seulement : un glissé vertical laisse défiler la fiche (touch-action: pan-y)
+    roue.addEventListener('pointerdown',e=>{if(e.button>0)return;cancelAnimationFrame(raf);
+      g={x:e.clientX,y:e.clientY,p:pos,lx:e.clientX,lt:e.timeStamp,vx:0,on:false,id:e.pointerId}});
+    roue.addEventListener('pointermove',e=>{if(!g)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;
+      if(!g.on){if(Math.abs(dx)<8&&Math.abs(dy)<8)return;if(Math.abs(dy)>Math.abs(dx)){g=null;settle();return}
+        g.on=true;try{roue.setPointerCapture(g.id)}catch(_){}}   // doigt capturé : le toucher de l'image (agrandir) n'est pas déclenché
+      const dt=e.timeStamp-g.lt;if(dt>0)g.vx=(e.clientX-g.lx)/dt;g.lx=e.clientX;g.lt=e.timeStamp;pos=g.p-dx/W();paint()});
+    const end=()=>{const was=g;g=null;if(!was)return;if(!was.on){if(pos!==Math.round(pos))settle();return}
+      const b=Math.round(was.p),proj=Math.round(pos-was.vx*160/W());go(Math.max(b-1,Math.min(b+1,proj)))};   // élan : un geste vif suffit, une carte à la fois
+    roue.addEventListener('pointerup',end);roue.addEventListener('pointercancel',end);
+  }
+  // ranger les exemplaires (brief roue-pile-boucle.md) : maintien de 0,4 s sur une ligne, puis glisser ; Alt + ↑ ↓ au clavier
+  function moveCopy(from,to){
+    const cs=copies();to=Math.max(0,Math.min(cs.length-1,to));
+    if(from!==to&&cs[from]){const now=Date.now();cs.splice(to,0,cs.splice(from,1)[0]);cs.forEach((c,i)=>{if(c.ord!==i){c.ord=i;c.upd=now}});saveCollection();render()}
+    draw();
+  }
+  function bindOrder(){
+    const rows=[...m.querySelectorAll('.sh-copy')];if(rows.length<2||st.editing)return;
+    rows.forEach((r,i)=>{
+      let tm=0,sx=0,sy=0,lift=null;
+      r.addEventListener('contextmenu',e=>e.preventDefault());   // pas de menu d'appui long du navigateur
+      r.addEventListener('pointerdown',e=>{if(e.button>0||e.target.closest('button'))return;sx=e.clientX;sy=e.clientY;clearTimeout(tm);
+        tm=setTimeout(()=>{tm=0;lift=liftRow(r,i,e.pointerId,sy)},400)});
+      r.addEventListener('pointermove',e=>{if(tm&&Math.hypot(e.clientX-sx,e.clientY-sy)>8){clearTimeout(tm);tm=0}if(lift)lift.move(e.clientY)});
+      const up=()=>{clearTimeout(tm);tm=0;if(lift){const l=lift;lift=null;l.drop()}};
+      r.addEventListener('pointerup',up);r.addEventListener('pointercancel',up);
+      r.addEventListener('touchmove',e=>{if(lift)e.preventDefault()},{passive:false});   // ligne soulevée : la fiche ne défile pas
+      r.addEventListener('keydown',e=>{if(!e.altKey||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;e.preventDefault();const u=r.dataset.copy;
+        moveCopy(i,i+(e.key==='ArrowUp'?-1:1));m.querySelector(`.sh-copy[data-copy="${u}"] [data-edit]`)?.focus()});
+    });
+    function liftRow(r,from,pid,y0){
+      const b=rows.map(x=>x.getBoundingClientRect()),gap=b.length>1?Math.max(0,b[1].top-b[0].bottom):8,hh=b[from].height+gap;let to=from;
+      try{r.setPointerCapture(pid)}catch(_){}
+      try{navigator.vibrate?.(12)}catch(_){}
+      st.noClick=Date.now()+60000;r.classList.add('lift');
+      return {move(y){const dy=Math.max(b[0].top-b[from].top,Math.min(b[b.length-1].bottom-b[from].bottom,y-y0)),c=b[from].top+b[from].height/2+dy;
+          r.style.transform=`translateY(${dy}px) scale(1.03)`;to=b.filter((x,k)=>k!==from&&x.top+x.height/2<c).length;
+          rows.forEach((x,k)=>{if(k===from)return;const s=from<to&&k>from&&k<=to?-hh:from>to&&k>=to&&k<from?hh:0;x.style.transform=s?`translateY(${s}px)`:''})},
+        drop(){st.noClick=Date.now();moveCopy(from,to)}};
+    }
   }
   function bindPrice(){
     const re=()=>{const ph=m.querySelector('.sh-price');if(ph){ph.outerHTML=priceHero();bindPrice()}};
@@ -334,7 +402,8 @@ async function openSheet(lang,id,opts={}){
     m.querySelectorAll('[data-gcgo]').forEach(b=>b.onclick=()=>gcOpen(b.dataset.gcgo));
     // copies: edit inline
     m.querySelectorAll('[data-edit]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();st.editing=st.editing===b.dataset.edit?null:b.dataset.edit;st.focus=null;draw();m.querySelector('.sh-editor')?.scrollIntoView({block:'nearest',behavior:'smooth'})});
-    m.querySelectorAll('[data-copy]').forEach(r=>r.onclick=()=>r.querySelector('[data-edit]').click());
+    m.querySelectorAll('[data-copy]').forEach(r=>r.onclick=()=>{if(Date.now()-(st.noClick||0)<400)return;r.querySelector('[data-edit]').click()});   // pas juste après un rangement
+    bindOrder();
     m.querySelectorAll('[data-qdel]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();delCopy(b.dataset.qdel,true)});
     const ed=m.querySelector('.sh-editor');
     if(ed){

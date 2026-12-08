@@ -32,3 +32,9 @@ animations réduites, 320 / 412 / 1366 × thèmes × langues × Mode Safe, proce
 
 ## RETEX
 _Retours à noter ici._
+- 8 déc. 2026 (v-176) : tests écrits avant le code (en échec sur v-175). Pile = cartes dans la même case d'une grille (`grid-area:1/1`), placées par `transform` à chaque image.
+  - Bug trouvé en codant : les `z-index` des cartes passaient au-dessus des flèches ‹ › (impossibles à toucher) → `isolation:isolate` sur la pile ; faux bug du `--selftest`.
+  - Une carte normale derrière un boîtier (plus haut) ne dépasse qu'à droite : le test vérifie « dépasse à droite, centre plus bas », pas le bas.
+  - Un vrai glissé ne déclenche jamais le toucher de l'image (doigt capturé) : pas de garde en plus (elle n'était pas testable).
+  - Pièges de test : faire défiler la ligne à l'écran avant d'appuyer (souris hors écran = rien) ; glisser assez loin pour franchir le milieu de la ligne voisine (espace entre lignes).
+  - Non testable ici : maintien au doigt et vibration sur un vrai téléphone (la souris de test simule le geste) ; à valider sur le téléphone de l'utilisateur.

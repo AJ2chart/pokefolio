@@ -118,8 +118,9 @@ function viewCollection(m){
     let list=owned.filter(e=>(!q||norm(e.name+' '+e.setName+' '+e.localId).includes(q))&&(!cfilter.set||e.setId===cfilter.set)&&(!cfilter.lang||e.lang===cfilter.lang)&&(!cfilter.gc||gcFilterOk(e,cfilter.gc)));
     const s=settings.sort;
     list.sort((a,b)=>s==='name'?a.name.localeCompare(b.name):s==='added'?b.added-a.added:s==='set'?(a.setName.localeCompare(b.setName)||(parseInt(a.localId)||0)-(parseInt(b.localId)||0)):s==='gain'?gainOf(b)-gainOf(a):(entryValue(b)||0)*b.qty-(entryValue(a)||0)*a.qty);
-    // une seule vignette par carte (même carte, même langue) : le 1er exemplaire selon le tri, la roue de la fiche montre les autres (8 déc.)
-    const seenK=new Set();list=list.filter(e=>{const k=copyKey(e);return !seenK.has(k)&&seenK.add(k)});
+    // une seule vignette par carte (même carte, même langue), placée selon le tri ; elle montre le dessus du paquet de la fiche (8 déc.)
+    const top=new Map();for(const e of list){const k=copyKey(e),r=top.get(k);if(!r||pileCmp(e,r)<0)top.set(k,e)}
+    const seenK=new Set();list=list.filter(e=>{const k=copyKey(e);return !seenK.has(k)&&seenK.add(k)}).map(e=>top.get(copyKey(e)));
     // big collections: tiles are added by pages as the end of the grid comes into view (3 000 tiles at once took seconds on a phone).
     // How far the user had scrolled is kept across re-renders of this view (editing a card re-renders the page).
     const grid=m.querySelector('#cgrid'),CPAGE=120;if(cgObs){cgObs.disconnect();cgObs=null}
