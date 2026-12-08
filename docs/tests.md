@@ -32,9 +32,11 @@
   - `python3 tests/rendu_t.py --ref <dossier>` : rien n'a changé à l'écran entre une version de référence (ex. `git worktree add /tmp/ref <commit>`) et l'actuelle (HTML, mise en page, pixels ; 8 combinaisons × 17 écrans). Indispensable pour tout rangement de code.
   - `python3 tests/i18n_t.py` : textes FR/EN complets, même ordre, une clé par ligne, toute clé de `t('…')` existe.
   - `python3 tests/css_t.py` : `styles.css` chargé dans le `<head>`, jamais de page sans style, une règle par ligne, CSP.
-  - `python3 tests/sw_t.py` : vrai service worker, ouverture hors ligne avec styles après installation et mises à jour.
+  - `python3 tests/sw_t.py` : vrai service worker, ouverture hors ligne avec styles après installation et mises à jour ; scan et gradation (chargés à la demande) se chargent aussi hors ligne.
+  - `python3 tests/demarrage_mesure.py [--n 15]` : temps de démarrage (code prêt, 1er écran, temps JavaScript ; processeur normal et ×6) pour comparer deux versions (mesure, pas dans `tout.sh`).
+  - Module commun : `Suite.page` / `ready` chargent le scan et la gradation d'emblée (`lazyScan()`) pour que les suites les appellent comme avant ; `scan=False` = vrai démarrage.
   - `python3 tests/version_t.py` : même version partout (y compris chaque `js/*.js` présent sur le disque), `tools/bump.mjs` correct.
-  - `python3 tests/decoupage_t.py` : découpage de `app.js` (`--only lignes` : chaque ligne de l'ancien `app.js` une fois et une seule, même ordre ; `page` : chaque `js/*.js` chargé une fois et commençant par `'use strict';` ; `demarrage` : démarrage et 5 onglets sans erreur, aussi en chargement lent).
+  - `python3 tests/decoupage_t.py` : découpage de `app.js` (`--only lignes` : chaque ligne de l'ancien `app.js` une fois et une seule, même ordre ; `page` : chaque `js/*.js` chargé une fois (`<script>` ou, pour cardgeom / scan / gradation, `<link rel="prefetch" data-lazy>` dans cet ordre) et commençant par `'use strict';` ; `demande` : rien du scan ni de la gradation exécuté au démarrage, boutons de la fiche et d'Ajouter, chaque fichier exécuté une fois, fichier injoignable → « Erreur réseau » puis reprise ; `demarrage` : démarrage et 5 onglets sans erreur, aussi en chargement lent).
 - Prérequis : module Python `playwright` (`pip install playwright`) ; le navigateur utilisé est `/usr/bin/google-chrome`.
 - Tout bug trouvé laisse un test permanent qui le reproduit (vérifié en échec sur l'ancienne version).
 
