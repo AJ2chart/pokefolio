@@ -884,7 +884,7 @@ canvas{max-width:100%}
   .ev-two{grid-template-columns:minmax(0,1fr)}
   .ev-car{margin:0 -12px;padding:0 12px 6px}
   .ev-chart+.ev-seg,.ev-nochart+.ev-seg{max-width:none}
-  .ev-big{font-size:38px}
+  .ev-big{font-size:clamp(28px,10.5vw,38px)}
   .stat.wbudget{width:auto}
   .sh{display:block;padding:0 16px 6px}
   .sh-hero{position:relative;margin:0 -16px;padding:calc(58px + env(safe-area-inset-top)) 0 20px;display:flex;justify-content:center}
