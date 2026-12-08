@@ -222,8 +222,6 @@ body:has(#ov .sheet-cta) .toast{bottom:90px}
 @media (max-width:380px){.ed-dl{display:none}
   }
 .sh-edbtns span{flex:1}
-.sh-tot{display:flex;justify-content:space-between;font-size:13.5px;color:var(--muted);margin:4px 2px 0}
-.sh-tot b{color:var(--text)}
 .imgfs{position:fixed;inset:0;z-index:90;background:rgba(5,7,11,.97);display:flex;flex-direction:column}
 .imgfs-x{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:2}
 .imgfs-sc{flex:1;overflow:hidden;display:grid;place-items:center;padding:60px 16px 70px;transition:transform .15s}
@@ -785,6 +783,27 @@ html[data-pill=l]{--pill:25px;--pillfs:13.5px;--pillic:17px;--pillx:13px}
 .sh-pline{font-size:14px;line-height:18px;color:var(--muted)}
 .sh-plbl{color:var(--text)}
 .sh-pnav .sh-cnt{position:static;font-size:inherit;line-height:inherit;color:inherit}
+.sh-ensbtn{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);font:inherit;cursor:pointer}
+.sh-ensbtn svg{flex:none;color:var(--text)}
+.sh-phint{margin:10px 0 0;text-align:center}
+/* vue d'ensemble des exemplaires (brief fiche-onglets.md) : au-dessus du paquet (bug vu sur maquette) */
+.sh-ens{position:fixed;inset:0;z-index:60;isolation:isolate;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(5,8,15,.72)}
+.sh-ens-box{box-sizing:border-box;width:min(100%,460px);max-height:100%;display:flex;flex-direction:column;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--bg2);box-shadow:var(--shadow)}
+.sh-ens-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.sh-ens-head h2{margin:0;font-size:18px}
+.sh-ens-tot{margin-top:2px;font-size:13.5px;color:var(--muted)}
+.sh-ens .sh-hint{margin:8px 0 12px}
+.sh-ens-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:5px;margin:-5px}
+.sh-ens-it{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);font:inherit;font-size:12.5px;line-height:1.25;cursor:grab}
+.sh-ens-it{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:box-shadow .15s}
+.sh-ens-it.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.sh-ens-it.lift{position:relative;z-index:2;cursor:grabbing;transition:none;box-shadow:0 12px 26px rgba(0,0,0,.45)}
+.sh-ens-it.on.lift{box-shadow:0 0 0 2px var(--accent),0 12px 26px rgba(0,0,0,.45)}
+.sh-ens-img{display:block;width:100%;aspect-ratio:63/88;overflow:hidden;border-radius:6px}
+.sh-ens-img[data-co]{box-sizing:border-box;border:3px solid var(--gf)}
+.sh-ens-img img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.sh-ens-it .gbadge{max-width:100%;overflow-wrap:anywhere}
+.sh-ens-v{font-weight:700}
 .sh-copy{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:transform .18s ease}
 .sh-copy.lift{position:relative;z-index:3;transition:none;border-color:var(--accent);box-shadow:0 10px 24px rgba(0,0,0,.4)}
 .sh-slide:has(.slab-f){aspect-ratio:auto}   /* boîtier un peu plus haut qu'une carte : la carte garde presque toute sa largeur (choix du 8 déc.) */

@@ -62,3 +62,10 @@ _Retours à noter ici._
   - Piège de test : la fausse source TCGdex remplace le nom, la série et la rareté de l'exemplaire enregistré (« Carte 30 », « Rare ») ;
     pour un nom très long, identifiant de carte inconnu (`zz99-<nom>`). Total comparé espaces fines normalisées (`fmtEur` → `\s`).
   - Sur ordinateur, la fiche est centrée : positions du nom et du ✕ mesurées par rapport à la fenêtre, pas à l'écran.
+- Étape 2 (v-179) : tests `--only ensemble` écrits avant le code (remplacent `ordre`). La liste « Mes exemplaires » laisse la place à **l'exemplaire
+  affiché seul** sous le paquet (`.sh-cur`, redessiné quand le paquet tourne) : sans lui, plus de bouton modifier / retirer jusqu'à l'étape 3.
+  - Vue d'ensemble = calque `position:fixed` dans la fiche, `z-index:60` + `isolation:isolate` ; test « au-dessus » par `elementFromPoint` au centre et en bas du paquet.
+  - Rangement dans la grille : la carte visée prend la place dans le DOM pendant le glissé (les autres s'écartent), enregistrement au lâcher par `moveCopy`.
+    Au doigt, si la grille défile (beaucoup d'exemplaires), 0,25 s de maintien avant de soulever, pour garder le défilement.
+  - Échap : l'écouteur de la vue arrête la propagation, sinon le Échap global (`interface.js`) fermait toute la fiche.
+  - Non testable ici : appui long et vibration au doigt sur un vrai téléphone (la souris de test simule le geste).
