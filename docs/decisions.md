@@ -56,6 +56,7 @@ Les décisions qui ne servent plus au quotidien (de plus d'un mois, ou déjà re
 - 8 déc. 2026 — Contrôle complet lancé sur GitHub (décidé par l'utilisateur) : workflow « Contrôle complet », à chaque envoi sur une branche de session ou à la main, résumé court et rapport complet en artefact, pour ne plus occuper la session ≈ 6 min à chaque version.
 - 8 déc. 2026 — Choix de Claude (à valider) : le contrôle force la police DejaVu Sans, car la police de secours dépend de la machine (un débordement du total de Valeur à 320 px n'était vu que sur GitHub ; corrigé : taille selon la largeur d'écran).
 - 8 déc. 2026 — Chargement à la demande du scan et de la gradation essayé puis abandonné (conseillé par Claude, validé par l'utilisateur) : aucun gain de démarrage mesurable (± 1 %, sous la variation de la machine) pour deux fichiers et un mécanisme de chargement de plus à entretenir.
+- 8 déc. 2026 — v-174 publiée avec l'accord de l'utilisateur (total de Valeur qui tient sur un petit téléphone, contrôle complet sur GitHub, CLAUDE.md allégé), après le contrôle complet à 0 point sur GitHub et les suites ciblées au vert.
 
 ## Idées gardées de côté
 - (aucune pour l'instant)
