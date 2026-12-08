@@ -6,7 +6,7 @@ import fs from 'fs';
 
 const dir = process.argv[2] || '.', file = `${dir}/index.html`;
 const FILES = ['styles.css', 'boot.js', 'i18n.js', 'icons.js', 'js/etat.js', 'js/prix.js', 'js/interface.js', 'js/compte.js', 'js/collection.js',
-  'js/recherche.js', 'js/onepiece.js', 'js/cardgeom.js', 'js/scan.js', 'js/gradation.js', 'js/fiche.js', 'js/vues.js', 'js/demarrage.js'];
+  'js/recherche.js', 'js/onepiece.js', 'js/resultats.js', 'js/bareme.js', 'js/cardgeom.js', 'js/scan.js', 'js/gradation.js', 'js/fiche.js', 'js/vues.js', 'js/demarrage.js'];
 const fail = msg => { console.error('ERREUR : ' + msg + '\nRien n’a été modifié.'); process.exit(1); };
 
 // every place that must carry the version; returns the problems found for version v

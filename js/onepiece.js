@@ -123,7 +123,7 @@ function viewAddOp(m){
   draw();
 }
 // One Piece: the card number at the bottom right (OP01-001…); the picture picks the version (normal, parallel, manga…)
-function scanOp(src,lang,apply){return scanStart(src,{inputId:'oScan',read:(img,ui,last,prev)=>scanReadOp(img,ui,last,prev,lang,apply)})}
+function scanOp(src,lang,apply){return lazyScan().then(()=>scanStart(src,{inputId:'oScan',read:(img,ui,last,prev)=>scanReadOp(img,ui,last,prev,lang,apply)}),lazyFail)}
 async function scanReadOp(img,ui,last,prev,lang,apply){
   const {st,outEl}=ui;
   const rec=recognize(img,'op',lang).catch(()=>null).then(r=>last?mergeRec(prev&&prev.r,r):r);
@@ -210,7 +210,7 @@ function viewAdd(m){
     m.querySelector('#ssort').onchange=e=>{settings.searchSort=e.target.value;saveSettings();search.page=1;go()};
     m.querySelector('#secretOnly').onclick=e=>{settings.secretOnly=!settings.secretOnly;saveSettings();e.currentTarget.classList.toggle('on',settings.secretOnly);e.currentTarget.setAttribute('aria-pressed',settings.secretOnly);search.page=1;go()};
     const pDone=q=>{sq.value=q;sset.value='';search.page=1;go()};
-    m.querySelector('#scanInput').onchange=ev=>{const f=ev.target.files[0];ev.target.value='';if(f)scanCard(f,data,lang,pDone)};
+    m.querySelector('#scanInput').onchange=ev=>{const f=ev.target.files[0];ev.target.value='';if(f)lazyScan().then(()=>scanCard(f,data,lang,pDone),lazyFail)};
     scanFirstHelp(m.querySelector('#scanInput'),'scan_tips',src=>scanCard(src,data,lang,pDone));
     go();
   }).catch(()=>{info.textContent=t('err_net')});
