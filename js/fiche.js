@@ -301,7 +301,7 @@ async function openSheet(lang,id,opts={}){
     const full=()=>openImageFull(imgTag(card.image,card.setId,card.localId,card.name,'high','fsimg',lang));
     m.querySelector('.sh-zoom').onclick=full;m.querySelectorAll('.sh-img').forEach(i=>i.addEventListener('click',full));
     const roue=m.querySelector('.sh-roue');
-    if(roue){   // glisser = défilement natif accroché à chaque exemplaire ; flèches et clavier pour l'ordinateur
+    if(roue){   // glisser et touches ← → = défilement natif accroché à chaque exemplaire ; flèches ‹ › pour la souris
       const sl=[...roue.children],step=()=>sl.length>1?sl[1].offsetLeft-sl[0].offsetLeft:1,at=()=>Math.round(roue.scrollLeft/step());   // pas = largeur + espace
       const upd=()=>{const i=at(),c=m.querySelector('.sh-cnt');if(c)c.textContent=`${i+1} / ${sl.length}`;
         m.querySelectorAll('.sh-copy').forEach(r=>r.classList.toggle('focus',r.dataset.copy===sl[i]?.dataset.slide))};
@@ -309,7 +309,6 @@ async function openSheet(lang,id,opts={}){
       roue.scrollLeft=Math.max(0,sl.findIndex(x=>x.dataset.slide===(st.slide||st.focus)))*step();upd();
       roue.addEventListener('scroll',()=>{clearTimeout(roue._t);roue._t=setTimeout(()=>{st.slide=sl[at()]?.dataset.slide;upd()},80)});
       m.querySelectorAll('[data-roue]').forEach(b=>b.onclick=()=>go(at()+ +b.dataset.roue));
-      roue.addEventListener('keydown',ev=>{if(ev.key==='ArrowLeft'||ev.key==='ArrowRight'){ev.preventDefault();go(at()+(ev.key==='ArrowRight'?1:-1))}});
     }
     bindPrice();
     const al=m.querySelector('#shAlert');if(al)al.onclick=()=>openAlertSheet(wishE().uid);

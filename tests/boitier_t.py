@@ -32,7 +32,7 @@ FAKES = {'assets.tcgdex.net': card_png}
 
 # vignette (uid) : hauteur, coins, étoile
 TILE = r"""uid=>{const t=document.querySelector(`.tile[data-uid="${uid}"]`);if(!t)return {miss:1};const s=t.querySelector('.gstar'),im=t.querySelector('.img').getBoundingClientRect();
- const o={h:t.getBoundingClientRect().height,slab:!!t.querySelector('.slab-f'),lb:!!t.querySelector(':scope>.lbadge'),badge:t.querySelector(':scope>.badge')?.textContent||'',
+ const o={h:t.getBoundingClientRect().height,it:im.top-t.getBoundingClientRect().top,ih:im.height,slab:!!t.querySelector('.slab-f'),lb:!!t.querySelector(':scope>.lbadge'),badge:t.querySelector(':scope>.badge')?.textContent||'',
   gb:!!t.querySelector('.gbadge'),star:!!s};
  if(s){const r=s.getBoundingClientRect(),i=s.querySelector('i')||s;o.txt=s.textContent.trim();o.label=s.getAttribute('aria-label')||'';
   o.in=r.left>=im.left-0.5&&r.right<=im.right+0.5&&r.top>=im.top-0.5&&r.bottom<=im.bottom+0.5;o.corner=r.left-im.left<im.width*0.25&&im.bottom-r.bottom<im.height*0.12;
@@ -84,7 +84,8 @@ def vignette(s):
     raw = tile(pg, 'raw')
     for i, co in enumerate(COS):
         g = tile(pg, f'g{i}')
-        s.check(abs(g['h'] - raw['h']) < 1 and not g['slab'], f'vignette {co} : alignée (même hauteur qu\'une vignette normale, pas de boîtier)')
+        s.check(abs(g['h'] - raw['h']) < 1 and abs(g['it'] - raw['it']) < 1 and abs(g['ih'] - raw['ih']) < 1 and not g['slab'],
+                f'vignette {co} : alignée (même hauteur et même image qu\'une vignette normale, pas de boîtier)')
         s.check(g['lb'] and not g['gb'], f'vignette {co} : drapeau dans le coin, pas de note sur l\'image')
         if s.check(g['star'], f'vignette {co} : étoile présente'):
             s.check(g['in'] and g['corner'], f'vignette {co} : étoile en bas à gauche de l\'image')
@@ -116,6 +117,9 @@ def roue_t(s):
     s.check(r['cur'] == 's3' and r['cnt'] == '3 / 3' and r['focus'] == ['s3'], f'roue : flèche suivante → 3ᵉ exemplaire ({r})')
     pg.focus('#modalRoot .sh-roue'); pg.keyboard.press('ArrowLeft'); wait_cnt(pg, '2 / 3'); r = roue(pg)
     s.check(r['cur'] == 's2', f'roue : touche ← du clavier → exemplaire précédent ({r})')
+    a = pg.evaluate("()=>{const q=s=>document.querySelector('#modalRoot '+s);return {tab:q('.sh-roue').getAttribute('tabindex'),p:q('.sh-prev').getAttribute('aria-label')||'',n:q('.sh-next').getAttribute('aria-label')||''}}")
+    s.check(a['tab'] == '0', f'roue : atteignable avec la touche Tab (tabindex 0) ({a})')
+    s.check(len(a['p']) > 3 and len(a['n']) > 3, f'roue : flèches nommées pour les lecteurs d\'écran, pas seulement « ‹ › » ({a})')
     pg.evaluate("document.querySelector('#modalRoot .sh-roue').scrollTo({left:0})"); wait_cnt(pg, '1 / 3'); r = roue(pg)   # comme un glissé du doigt
     s.check(r['cur'] == 's1' and r['slab'] and r['focus'] == ['s1'], f'roue : glisser → 1er exemplaire, compteur et liste suivent ({r})')
     pg.click('#modalRoot .sh-prev'); pg.wait_for_timeout(500); s.check(roue(pg)['cur'] == 's1', 'roue : flèche précédente au début → reste sur le 1er')
@@ -166,7 +170,7 @@ def extreme(s):
         s.errors(pg, f'extreme {lang}'); ctx.close()
 
 def ecrans(s):
-    data = with_img(COLL + SAME + EXTREME)
+    data = with_img(COLL + SAME + EXTREME + [entry(60, uid='op', cardId='op:OP01-001', name='Luffy', grade={'co': 'BGS', 'g': '9.5'})])   # 2 jeux : sélecteur de jeu affiché
     for vw, vh in ((320, 640), (412, 915), (1366, 800)):
         for th in ('dark', 'light'):
             for lang, safe in (('fr', False), ('en', True)):
@@ -198,26 +202,26 @@ SABOTAGES = {
     'etoile-haut': {'css': '.gstar{bottom:auto!important;top:6px!important}', 'only': 'vignette'},
     'etoile-sans-nom': {'js': [('<span class="gstar" role="img" aria-label="${esc(t(\'graded_n\',{n:nG}))}"', '<span class="gstar"')], 'only': 'vignette'},
     'nombre-pour-un': {'js': [("nG>9?'9+':nG>1?nG:''", "nG>9?'9+':nG")], 'only': 'vignette'},
-    'boitier-grille': {'css': '.tile .img{aspect-ratio:auto!important;height:calc(100% + 24px)}.tile .img::before{content:"";display:block;height:24px}', 'only': 'vignette'},
+    'boitier-grille': {'css': '.tile:has(.gstar) .img{margin-top:24px}', 'only': 'vignette'},   # vignette gradée plus haute (v-171)
     'etoile-decalee': {'css': '.gstar{left:9px!important}', 'only': 'meme'},
     'compte-non-grades': {'js': [('if(x.grade?.co&&x.status!==\'wish\')', "if(x.status!=='wish')")], 'only': 'meme'},
     'roue-au-debut': {'js': [("sl.findIndex(x=>x.dataset.slide===(st.slide||st.focus))", "sl.findIndex(x=>x.dataset.slide===st.slide)")], 'only': 'roue'},
     'sans-boitier': {'js': [('c.grade?.co?`<div class="slab-f"', '0?`<div class="slab-f"')], 'only': 'roue'},
     'liste-ne-suit-pas': {'js': [("r.classList.toggle('focus',r.dataset.copy===sl[i]?.dataset.slide)", "0")], 'only': 'roue'},
-    'pas-de-clavier': {'js': [("roue.addEventListener('keydown',", "roue.addEventListener('keydown-x',")], 'only': 'roue'},
+    'pas-de-clavier': {'js': [('<div class="sh-roue" tabindex="0"', '<div class="sh-roue"')], 'only': 'roue'},   # roue impossible à atteindre au clavier
     # v-169 : l'image gardait sa hauteur naturelle → bas de la carte coupé, vu sur les captures du 7 déc.
     'filet-voisin': {'css': '.sh-roue{gap:0!important}.sh-slide{width:calc(100% - 3px)!important}', 'only': 'roue'},
-    'carte-coupee': {'css': '.sh-slide .slab-f .sh-img{position:static!important;height:auto!important}', 'only': 'roue'},
+    'carte-coupee': {'css': '.sh-slide .slab-f .sh-img{position:static!important;width:100%!important;height:auto!important}', 'only': 'roue'},
     'bande-sur-image': {'css': '.slab-l{position:absolute!important;top:0;left:0;right:0}', 'only': 'roue'},
     'couleur-unique': {'css': '[data-co]{--gb:#fde2e2!important;--gf:#9b1c1c!important}', 'only': 'couleurs'},
     'fiche-absolue': {'css': '.sh-copy .gbadge{position:absolute}', 'only': 'couleurs'},
     'texte-coupe': {'css': '.slab-g{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40px}', 'only': 'extreme'},
     'neuf-plus': {'js': [("nG>9?'9+'", "nG>99?'99+'")], 'only': 'extreme'},
-    'contraste': {'css': '[data-co=PCA]{--gf:#a78bfa!important}', 'only': 'ecrans'},
+    'contraste': {'css': '[data-co=CGC]{--gf:#8ab4f8!important}', 'only': 'ecrans'},
     # trouvé le 7 déc. (données multi-jeux) : les nombres du sélecteur de jeu à 75 % d'opacité, contraste 3,5:1
     'compteur-jeux-pale': {'css': '.gv-b em{opacity:.75}', 'only': 'ecrans'},
     'safe-cache': {'css': 'html[data-priv] .slab-g{display:none}', 'only': 'ecrans'},
-    'fleche-sans-nom': {'js': [('data-roue="1" aria-label="${esc(t(\'next_copy\'))}"', 'data-roue="1"')], 'only': 'ecrans'},
+    'fleche-sans-nom': {'js': [('data-roue="1" aria-label="${esc(t(\'next_copy\'))}" title="${esc(t(\'next_copy\'))}"', 'data-roue="1"')], 'only': 'roue'},
 }
 
 if __name__ == '__main__':
