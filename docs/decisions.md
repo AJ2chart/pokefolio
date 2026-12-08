@@ -69,6 +69,7 @@ Les notes détaillées restent dans le Projet claude.ai « Gleamvault » ; ce fi
 - 8 déc. 2026 — Cartes gradées, choisi par l'utilisateur sur captures : dans la Collection, vignettes normales et alignées avec une étoile dorée en bas à gauche, centrée sous le compteur, avec le nombre d'exemplaires gradés s'il y en a plus d'un (« 9+ » au-delà) ; dans la fiche, une roue des exemplaires (glisser, flèches, clavier) ouverte sur l'exemplaire touché, les gradés dans leur boîtier coloré (brief `fiche-roue-gradees.md`).
 - 8 déc. 2026 — v-172 publiée avec l'accord de l'utilisateur (étoile dorée dans la Collection, roue des exemplaires avec boîtier dans la fiche) ; la v-171 « juste milieu 5 px » reste sur la branche, non publiée.
 - 8 déc. 2026 — Boîtier de la roue de la fiche, choisi par l'utilisateur sur sa capture : bords de 5 px comme la v-171, la carte garde presque toute sa largeur et c'est le boîtier qui est un peu plus haut ; carte recentrée (elle était collée à gauche en mode compact).
+- 8 déc. 2026 — v-173 publiée avec l'accord de l'utilisateur (boîtier de la roue à 5 px, carte recentrée).
 
 ## Idées gardées de côté
 - (aucune pour l'instant)
