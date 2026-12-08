@@ -1,0 +1,58 @@
+# Gleamvault — brief « Nouvelle fiche d'une carte : paquet entier, vue d'ensemble, onglets »
+
+Choisi par l'utilisateur le 8 déc. 2026 sur maquette (page Design https://claude.ai/artifact/MKL54moGfPJvwrECedjHhQ, artboard « Fiche — C »).
+Pourquoi : la fiche (vérification pour la gradation, prix, eBay, graphique, « Mes exemplaires »…) « part dans tous les sens » pour un nouvel utilisateur.
+Suite de `roue-pile-boucle.md` (paquet qui boucle v-176, carte ≈ 60 % de l'écran v-177). Code : `js/fiche.js`, `openSheet` > `draw`.
+
+## 1. Haut de fiche (étape 1)
+- Nom de la carte + drapeau en haut à gauche, bouton fermer ✕ à droite, sur la même ligne (le nom passe à la ligne s'il est long, jamais sous le ✕).
+- Dessous, une ligne simple « série · numéro · ★ rareté » (les puces ♻ réimpression et ✎ carte manuelle restent, au bout de la ligne).
+- Puis « 4 exemplaires · 3 283 € au total », **seulement si on possède la carte** (quantités comptées ; total masqué si « prix cachés »).
+
+## 2. Le paquet, entier (étape 1)
+- Juste sous le haut de fiche. Hauteur réservée pour qu'une carte gradée (boîtier) soit **entière, ombre comprise** : dans les maquettes A et B,
+  le bas était rogné et l'utilisateur l'a remarqué. Les cartes de derrière (décalées vers le bas) comptent aussi.
+- Rangée ‹ points · bouton « PSA 10 · 1 / 4 ⊞ » › sous le paquet (le compteur devient un **bouton** qui ouvre la vue d'ensemble, étape 2),
+  puis la phrase « Maintiens le paquet pour tout voir et ranger » (remplace « Maintiens un exemplaire pour le déplacer »).
+- Un seul exemplaire non gradé : image seule, sans rangée ni phrase (inchangé).
+
+## 3. Vue d'ensemble (étape 2) — remplace la liste « Mes exemplaires »
+- S'ouvre par un **appui long ≈ 0,4 s sur le paquet** (bouger de plus de 8 px avant = glissé normal du paquet) ou en touchant le bouton compteur.
+- Fenêtre « Mes exemplaires (4) · 3 283 € au total », bouton **OK** ; grille de **3 colonnes** : vignette (boîtier pour les gradés), note ou état, valeur.
+- **Glisser une carte pour la ranger** (champ `ord` existant : enregistré, synchronisé, vignette de la Collection = dessus du paquet) ;
+  **la toucher pour l'afficher** sur le paquet ; OK (ou Échap, ou ✕) pour revenir. L'exemplaire affiché est **entouré de jaune**.
+- Clavier : flèches pour se déplacer dans la grille, Entrée pour afficher, **Alt + ↑ ↓** (et ← →) pour ranger.
+- Doit passer **au-dessus du paquet** (bug vu sur maquette) : `isolation:isolate` sur la pile (déjà là) et z-index de la vue au-dessus de la fiche.
+- Menu d'appui long du navigateur bloqué sur le paquet ; `preventDefault` du `touchmove` seulement une fois la carte soulevée dans la grille.
+
+## 4. Onglets (étape 3)
+- Deux onglets sous le paquet : **« Cet exemplaire »** et **« Marché »** (vrais onglets accessibles : `role="tablist"`, flèches ← →).
+- « Cet exemplaire » (l'exemplaire du dessus du paquet) : état ou note, acheté le, valeur / payé / gain, gradation ou bouton
+  « Vérifier pour la gradation », bouton **Modifier** (ouvre l'éditeur actuel dans l'onglet) ; le bouton supprimer passe dans l'éditeur.
+- « Marché » : prix estimé, variation, graphique d'historique, ventes eBay, « Plus de détails » (mon prix, liens…).
+- **Carte non possédée** : pas d'onglet « Cet exemplaire », directement le marché.
+- Tout tient sur un écran, sans longue descente (référence : 412 × 780, hauteur réelle d'un téléphone). Barre du bas inchangée (♡ + « Ajouter un exemplaire »).
+
+### Choix de Claude, à valider par l'utilisateur
+- Le bloc wishlist (♥ dans la wishlist, prioritaire, alerte de prix) va dans l'onglet « Marché ».
+- L'illustrateur passe dans « Plus de détails » du Marché.
+- Le formulaire « Ajouter un exemplaire » s'ouvre sous les onglets (comme aujourd'hui sous la liste), onglets masqués pendant la saisie.
+- Petit écran (320 px ou très bas) : la carte se réduit pour que les onglets restent visibles ; jamais rognée.
+- Une ligne d'exemplaire ×3 (quantité) compte pour 3 dans « 4 exemplaires » mais reste **une** carte du paquet et de la grille (badge ×3).
+
+## Tests (écrits avant le code, dans `tests/`)
+- Étape 1 : `tests/boitier_t.py --only roue` complété (ou nouvelle partie `haut`) : nom + drapeau à gauche et ✕ à droite sur la même ligne,
+  ligne série · numéro · rareté, ligne « N exemplaires · total » seulement si possédée, boîtier et ombre entiers dans la zone du paquet
+  (bas de l'ombre ≤ haut de la rangée ‹ ›, rien rogné par un `overflow`), à 320 / 412 × 780 / 1366, roue de 12, « Collect Aura 10 ».
+- Étape 2 : partie `ensemble` : ouverture à l'appui long et au bouton, appui court / glissé du paquet sans effet, grille 3 colonnes, au-dessus
+  du paquet (point touché = la vue, `elementFromPoint`), contour jaune sur l'affiché, toucher = affiche, glisser = range (ordre gardé après
+  rechargement et synchronisé), clavier Alt, OK / Échap. La partie `ordre` actuelle (lignes de la liste) est remplacée.
+- Étape 3 : partie `onglets` : deux onglets si possédée, un seul (Marché) sinon, contenu de chaque onglet, Modifier dans l'onglet,
+  onglets visibles sans défiler à 412 × 780, clavier ← →, champ jamais recouvert par le clavier du téléphone (éditeur), thèmes × langues × Mode Safe.
+- À chaque étape : `node --check`, `controle_beton.py --quick`, puis le workflow « Contrôle complet » avant de demander l'accord de publier.
+
+## Hors du dépôt public
+- `comparaison-fiche-B-C.png` (racine de la branche `claude/serene-knuth-jhmao1`) est une image de travail : ne jamais la publier sur `main`.
+
+## RETEX
+_Retours à noter ici._

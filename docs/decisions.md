@@ -65,6 +65,7 @@ Les décisions qui ne servent plus au quotidien (de plus d'un mois, ou déjà re
 - 8 déc. 2026 — v-176 publiée avec l'accord de l'utilisateur (paquet des exemplaires qui boucle, ordre au maintien du doigt, vignette = dessus du paquet), après le contrôle complet à 0 point et les suites de la fiche à 0.
 - 8 déc. 2026 — v-177 publiée avec l'accord de l'utilisateur (carte du paquet ≈ 60 % de l'écran, flèches sous le paquet comme la maquette), après le contrôle complet à 0 point.
 - 8 déc. 2026 — Retour de l'utilisateur : la fiche d'une carte (vérification pour la gradation, prix, eBay, graphique, exemplaires…) manque de clarté pour un nouvel utilisateur, « ça part dans tous les sens » ; à retravailler (chantier à cadrer sur maquette).
+- 8 déc. 2026 — Nouvelle fiche d'une carte, choisie par l'utilisateur sur maquette (https://claude.ai/artifact/MKL54moGfPJvwrECedjHhQ, artboard « Fiche — C ») : nom et drapeau en haut, paquet entier (boîtier et ombre compris) avec ‹ points · « PSA 10 · 1 / 4 ⊞ » ›, **vue d'ensemble** des exemplaires (grille de 3 colonnes, appui long sur le paquet ou bouton compteur) pour les choisir et les ranger, puis **deux onglets** « Cet exemplaire » / « Marché » ; la liste « Mes exemplaires » est retirée, car la fiche « partait dans tous les sens » pour un nouvel utilisateur. En 3 versions publiées à part (brief `fiche-onglets.md`).
 
 ## Idées gardées de côté
 - (aucune pour l'instant)
