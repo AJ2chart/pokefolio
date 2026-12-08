@@ -142,7 +142,10 @@ body:has(#ov .sheet-cta) .toast{bottom:90px}
 .sh-zoom{position:absolute;right:-8px;bottom:-8px;width:36px;height:36px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;background:rgba(14,16,22,.9);color:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.14),0 2px 6px rgba(0,0,0,.4)}
 .sh-name{margin:2px 40px 8px 0;font-size:24px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .sh-flag svg{width:22px;height:15px;border-radius:2px;display:block}
-.sh-chips{display:flex;flex-wrap:wrap;gap:6px}
+.sh-head{grid-column:1/-1;min-width:0}   /* haut de fiche (brief fiche-onglets.md) : nom et ✕ sur la même ligne, au-dessus du paquet */
+.sh-meta{font-size:13.5px;line-height:1.5;color:var(--muted)}
+.sh-meta .sh-chip{font-size:11.5px;padding:2px 8px;margin-left:4px;white-space:nowrap}
+.sh-own{margin-top:4px;font-size:14px;font-weight:600}
 .sh-chip{font-size:12.5px;padding:5px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
 .sh-chip.r{color:var(--accent-ink);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 .sh-illu{font-size:12.5px;color:var(--muted);margin-top:8px}
@@ -912,12 +915,13 @@ canvas{max-width:100%}
   .ev-big{font-size:clamp(28px,10.5vw,38px)}
   .stat.wbudget{width:auto}
   .sh{display:block;padding:0 16px 6px}
-  .sh-hero{position:relative;margin:0 -16px;padding:calc(58px + env(safe-area-inset-top)) 0 20px;display:flex;justify-content:center}
+  .sh-head{padding-top:calc(16px + env(safe-area-inset-top))}
+  .sh-hero{position:relative;margin:0 -16px;padding:16px 0 20px;display:flex;justify-content:center}
   .sh-imgw{width:min(62vw,250px)}
   .sh-name{font-size:22px}
   .modal:has(.sheet-cta){display:flex;flex-direction:column;min-height:100dvh}
   .modal:has(.sheet-cta) .sh{flex:1 0 auto}
-  .sh.compact .sh-hero{padding:calc(12px + env(safe-area-inset-top)) 0 14px}
+  .sh.compact .sh-hero{padding:14px 0 14px}
   .sh.compact .sh-imgw{width:auto;height:clamp(180px,calc(100dvh - 530px),400px);aspect-ratio:63/88}
   .sh-hero:has(.sh-pnav){flex-direction:column;align-items:center}
   .sh-pnav{box-sizing:border-box;width:100%;padding:0 18px}

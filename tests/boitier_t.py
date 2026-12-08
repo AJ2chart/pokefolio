@@ -1,6 +1,6 @@
 # Cartes gradées : étoile dans la Collection, roue des exemplaires avec boîtier dans la fiche
 # (briefs boitier-gradees.md puis fiche-roue-gradees.md, 7 déc. 2026).
-#   python3 tests/boitier_t.py [--slow] [--selftest] [--only vignette|meme|roue|ordre|couleurs|extreme|ecrans]
+#   python3 tests/boitier_t.py [--slow] [--selftest] [--only vignette|meme|roue|haut|ordre|couleurs|extreme|ecrans]
 # vignette : exemplaire gradé = vignette normale, alignée (même hauteur), drapeau et compteur dans les coins, étoile dorée en bas
 #            à gauche de l'image (sans nombre pour un seul gradé), plus de boîtier ni de note sur l'image ; wishlist inchangée
 # meme     : même carte PSA 10 + CGC 9,5 + non gradée rangée dessus → UNE vignette (le dessus du paquet, non gradé) : étoile « 2 », compteur 3, prix des 3
@@ -9,12 +9,16 @@
 #            boîtier pour les gradés et image seule sinon, carte entière dans le boîtier, glisser à gauche / à droite qui boucle,
 #            petit glissé sans effet, flèches et clavier qui bouclent, liste qui suit, animations réduites, toucher = agrandir,
 #            un seul exemplaire non gradé → fiche inchangée, un seul gradé → boîtier sans flèches ni geste
+# haut     : haut de la nouvelle fiche (brief fiche-onglets.md, étape 1) : nom + drapeau à gauche et ✕ à droite sur la même ligne, au-dessus du
+#            paquet ; ligne « série · numéro · ★ rareté » ; « 3 exemplaires · … au total » seulement si on possède la carte (×2 compte pour 2,
+#            total caché en Mode Safe) ; carte entière, boîtier, cartes de derrière et ombre compris : rien de rogné, visible sans défiler
+#            (320 × 640, 412 × 780, 1366 × 800), au-dessus de la rangée ‹ › ; nom très long jamais sous le ✕
 # ordre    : maintien puis glisser une ligne de « Mes exemplaires » (paquet et vignette suivent), glisser sans maintien = rien,
 #            toucher court = modifier, Alt + ↑ ↓, ordre gardé après rechargement, champ ord piégé nettoyé
 # couleurs : 6 sociétés + société inconnue : une teinte par société, la même dans le boîtier et la note de la liste (dans sa ligne)
 # extreme  : « Collect Aura 10 » à 320 px, nom très long, 12 exemplaires gradés → « 9+ » dans l'étoile, sans débordement
 # ecrans   : 320 / 412 / 1366 × sombre / clair × FR / EN (+ Mode Safe) : étoiles, roue et boîtier + audit de a11y_t
-import colorsys, io, json
+import colorsys, io, json, re
 from PIL import Image
 from commun import Suite, main, entry
 from a11y_t import AUDIT
@@ -193,6 +197,66 @@ def roue_t(s):
     s.check(r.get('cur') == 's2' and r.get('tf') in ('none', 'matrix(1, 0, 0, 1, 0, 0)'), f'roue : animations réduites → changement immédiat ({r.get("cur")}, {r.get("tf")})')
     s.errors(pg, 'roue réduite'); ctx.close()
 
+# haut de fiche : nom, ✕, ligne d'infos, ligne « exemplaires · total », et la carte entière (maquettes A et B : bas du boîtier rogné)
+HAUT = r"""()=>{const q=s=>document.querySelector('#modalRoot '+s),R=x=>x.getBoundingClientRect();
+ const nm=q('.sh-name'),x=q('#mclose'),hero=q('.sh-hero'),meta=q('.sh-meta'),own=q('.sh-own'),nav=q('.sh-pnav'),cta=q('.sheet-cta');
+ if(!nm||!x||!hero)return {miss:1};const n=R(nm),c=R(x),h=R(hero),md=R(nm.closest('.modal')||document.body);   // ordinateur : fiche centrée
+ // étendue visible d'une carte : son cadre (boîtier ou image) + son ombre portée (décalage vertical + flou)
+ const ext=el=>{const r=R(el),sh=getComputedStyle(el).boxShadow;let dn=0,up=0,sd=0;
+  if(sh&&sh!=='none'){const m=sh.match(/(-?[\d.]+)px (-?[\d.]+)px ([\d.]+)px(?: (-?[\d.]+)px)?/);if(m){const oy=+m[2],bl=+m[3],sp=+(m[4]||0);dn=Math.max(0,oy+bl+sp);up=Math.max(0,bl+sp-oy);sd=Math.max(0,bl+sp)}}
+  return {t:r.top-up,b:r.bottom+dn,l:r.left-sd,r:r.right+sd,body:r.bottom}};
+ const frames=[...document.querySelectorAll('#modalRoot .sh-slide')].filter(s=>+getComputedStyle(s).opacity>0.5).map(s=>s.querySelector('.slab-f')||s.querySelector('img')||s);
+ if(!frames.length&&q('.sh-imgw img'))frames.push(q('.sh-imgw img'));
+ const E=frames.map(ext),top=Math.min(...E.map(e=>e.t)),bot=Math.max(...E.map(e=>e.b)),body=Math.max(...E.map(e=>e.body)),L=Math.min(...E.map(e=>e.l)),Rr=Math.max(...E.map(e=>e.r));
+ // ancêtres qui rognent (overflow ≠ visible) : la carte et son ombre doivent tenir dedans
+ const clip=[];for(let a=frames[0]?.parentElement;a&&a!==document.body;a=a.parentElement){const cs=getComputedStyle(a),b=R(a);
+  if(cs.overflowY!=='visible'&&(top<b.top-0.5||bot>b.bottom+0.5)&&a.id!=='ov')clip.push('y:'+(a.className||a.id));
+  if(cs.overflowX!=='visible'&&(L<b.left-0.5||Rr>b.right+0.5))clip.push('x:'+(a.className||a.id))}
+ const low=cta&&getComputedStyle(cta).position!=='static'?Math.min(innerHeight,R(cta).top):innerHeight;
+ return {nl:Math.round(n.left-md.left),sameLine:n.top<c.bottom&&c.top<n.top+Math.min(n.height,40),under:n.right>c.left+0.5&&n.top<c.bottom,cr:Math.round(md.right-c.right),
+  above:n.bottom<=h.top+1,name:nm.textContent.trim(),flag:!!nm.querySelector('.sh-flag svg'),meta:meta?meta.innerText.replace(/\s+/g,' ').trim():null,
+  own:own?own.innerText.replace(/\s+/g,' ').trim():null,ownBelow:!own||!meta||R(own).top>=R(meta).bottom-1,
+  top:Math.round(top),bot:Math.round(bot),low:Math.round(low),body:Math.round(body),navTop:nav?Math.round(R(nav).top):null,clip,
+  side:L>=-0.5&&Rr<=innerWidth+0.5}}"""
+def haut(pg): return pg.evaluate(f'({HAUT})()')
+
+def haut_t(s):
+    rar = dict(rarity='Rare Holo', setName='Écarlate et Violet')
+    same = [dict(e, **rar) for e in SAME]
+    for vw, vh, lang in ((412, 780, 'fr'), (320, 640, 'en'), (1366, 800, 'fr')):
+        where = f'haut {vw}×{vh} {lang}'
+        ctx, pg = s.page(vw, vh, settings={'lang': lang}, coll=with_img(same + COLL + EXTREME), fakes=FAKES)
+        for uid in ('s2', 'g5', 'raw', 'm3'):
+            open_entry(pg, uid); pg.evaluate("document.getElementById('ov').scrollTop=0"); pg.wait_for_timeout(120); h = haut(pg); w = f'{where} {uid}'
+            if not s.check(not h.get('miss'), f'{w} : nom, ✕ et paquet présents'): continue
+            s.check(h['sameLine'] and not h['under'] and h['nl'] < 40 and h['cr'] < 40, f'{w} : nom à gauche et ✕ à droite sur la même ligne ({h})')
+            s.check(h['above'] and h['flag'], f'{w} : nom et drapeau au-dessus du paquet ({h})')
+            s.check(not h['clip'] and h['side'], f'{w} : carte, boîtier, cartes de derrière et ombre jamais rognés ({h["clip"]})')
+            s.check(h['bot'] <= h['low'] and h['top'] >= 0, f'{w} : carte entière et son ombre visibles sans défiler (de {h["top"]} à {h["bot"]}, écran utile {h["low"]})')
+            if h['navTop'] is not None: s.check(h['body'] <= h['navTop'] + 1, f'{w} : la carte ne passe pas sous la rangée ‹ › (bas {h["body"]}, rangée {h["navTop"]})')
+        open_entry(pg, 's2'); h = haut(pg)
+        mp = (h.get('meta') or '').split(' · ')
+        s.check(len(mp) == 3 and len(mp[0]) > 3 and re.fullmatch(r'\d+/\d+', mp[1]) and mp[2].startswith('★ '),
+                f'{where} : ligne « série · numéro · ★ rareté » ({h.get("meta")!r})')
+        tot = pg.evaluate("fmtEur(collection.filter(x=>x.cardId==='sv05-030').reduce((a,x)=>a+entryValue(x)*(x.qty||1),0)).replace(/\\s/g,' ')")
+        want = f'3 exemplaires · {tot} au total' if lang == 'fr' else f'3 copies · {tot} total'
+        s.check(h.get('own') == want and h['ownBelow'], f'{where} : « {want} » sous la ligne d\'infos ({h.get("own")!r})')
+        open_entry(pg, 'x1'); o = haut(pg).get('own') or ''
+        s.check(o.startswith('2 exemplaires' if lang == 'fr' else '2 copies'), f'{where} : un exemplaire ×2 compte pour 2 ({o!r})')
+        open_entry(pg, 'raw'); o = haut(pg).get('own') or ''
+        s.check(o.startswith('1 exemplaire ·' if lang == 'fr' else '1 copy ·'), f'{where} : « 1 exemplaire » au singulier ({o!r})')
+        pg.evaluate('closeModal()'); pg.evaluate("openCard('fr','sv09-099')"); pg.wait_for_selector('#modalRoot .sh-hero', timeout=20000); pg.wait_for_timeout(200)
+        h = haut(pg); s.check(h.get('own') is None and not h.get('miss') and h['sameLine'], f'{where} : carte non possédée → pas de ligne d\'exemplaires ({h.get("own")!r})')
+        s.errors(pg, where); ctx.close()
+    # carte seulement dans la wishlist, Mode Safe (total caché, nombre gardé), nom très long jamais sous le ✕
+    ctx, pg = s.page(320, 640, settings={'hidePrices': True}, coll=with_img([WISH] + EXTREME + [entry(70, uid='long', cardId=f'zz99-{LONG}', name=LONG)]), fakes=FAKES)
+    open_entry(pg, 'w'); h = haut(pg); s.check(h.get('own') is None, f'haut : carte seulement dans la wishlist → pas de ligne d\'exemplaires ({h.get("own")!r})')
+    open_entry(pg, 'x1'); h = haut(pg)
+    s.check((h.get('own') or '').startswith('2 exemplaires') and '€' not in (h.get('own') or ''), f'haut Mode Safe : nombre gardé, total caché ({h.get("own")!r})')
+    open_entry(pg, 'long'); h = haut(pg)   # fausse source : nom « Carte <fin de l'identifiant> »
+    s.check('Dracaufeu-ex' in h.get('name', '') and not h.get('under') and h.get('nl', 99) < 40, f'haut : nom très long, il passe à la ligne sans aller sous le ✕ ({h})')
+    s.errors(pg, 'haut safe'); ctx.close()
+
 ROW = "uid=>{const e=document.querySelector(`#modalRoot .sh-copy[data-copy=\"${uid}\"]`);e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height]}"
 def rows(pg): return pg.evaluate("[...document.querySelectorAll('#modalRoot .sh-copy')].map(x=>x.dataset.copy)")
 def press_row(pg, uid, dy, hold=560):
@@ -290,7 +354,7 @@ def ecrans(s):
                 s.errors(pg, where); ctx.close()
 
 def body(s, only):
-    for name, f in (('vignette', vignette), ('meme', meme), ('roue', roue_t), ('ordre', ordre), ('couleurs', couleurs), ('extreme', extreme), ('ecrans', ecrans)):
+    for name, f in (('vignette', vignette), ('meme', meme), ('roue', roue_t), ('haut', haut_t), ('ordre', ordre), ('couleurs', couleurs), ('extreme', extreme), ('ecrans', ecrans)):
         if only in (None, name): f(s)
 
 SABOTAGES = {
@@ -331,6 +395,11 @@ SABOTAGES = {
     # trouvé le 7 déc. (données multi-jeux) : les nombres du sélecteur de jeu à 75 % d'opacité, contraste 3,5:1
     'compteur-jeux-pale': {'css': '.gv-b em{opacity:.75}', 'only': 'ecrans'},
     'safe-cache': {'css': 'html[data-priv] .slab-g{display:none}', 'only': 'ecrans'},
+    # brief fiche-onglets.md (étape 1) : maquettes A et B, bas du boîtier rogné ; nom sous le paquet (fiche v-177)
+    'carte-rognee': {'css': '.sh-imgw{overflow:hidden!important}', 'only': 'haut'},
+    'nom-sous-paquet': {'css': '.sh-top{order:5}.sh{display:flex!important;flex-direction:column}', 'only': 'haut'},
+    'nom-sous-croix': {'css': '.sh-name{margin-right:0!important}', 'only': 'haut'},
+    'compte-lignes': {'js': [("nOwn=cs.reduce((a,x)=>a+(x.qty||1),0)", "nOwn=cs.reduce((a,x)=>a+1,0)")], 'only': 'haut'},
     'fleche-sans-nom': {'js': [('data-roue="1" aria-label="${esc(t(\'next_copy\'))}" title="${esc(t(\'next_copy\'))}"', 'data-roue="1"')], 'only': 'roue'},
 }
 

@@ -276,13 +276,15 @@ async function openSheet(lang,id,opts={}){
     m.setAttribute('aria-labelledby','shName');   // the window is announced by the card name
     m.innerHTML=`<button class="iconbtn mclose" id="mclose" aria-label="${t('close')}">✕</button>
     <div class="sh ${compact?'compact':''}">
+      <div class="sh-head">
+        <h1 class="sh-name" id="shName">${esc(card.name)} <span class="sh-flag">${FLAGS[lang]}</span></h1>
+        <div class="sh-meta">${[esc(card.setName),esc(num),card.rarity?(plainRarity.test(card.rarity)?'':'★ ')+esc(card.rarity):''].filter(Boolean).join(' · ')}${
+          isReprintSet(card.setId)?` <span class="sh-chip r">♻ ${t('reprint_short')}</span>`:''}${any?.manualCard?` <span class="sh-chip man">✎ ${t('man_tag')}</span>`:''}</div>
+        ${nOwn?`<div class="sh-own">${t('own_n',{n:nOwn})}${tot?`<span class="money"> · ${t('own_tot',{v:fmtEur(tot)})}</span>`:''}</div>`:''}
+      </div>
       <div class="sh-hero">${hero(cs)}</div>
       <div class="sh-main">
-        <div class="sh-head"><div class="sh-hinfo">
-        <h1 class="sh-name" id="shName">${esc(card.name)} <span class="sh-flag">${FLAGS[lang]}</span></h1>
-        <div class="sh-chips"><span class="sh-chip">${esc(card.setName)}</span><span class="sh-chip">${esc(num)}</span>${card.rarity?`<span class="sh-chip ${plainRarity.test(card.rarity)?'':'r'}">${plainRarity.test(card.rarity)?'':'★ '}${esc(card.rarity)}</span>`:''}${isReprintSet(card.setId)?`<span class="sh-chip r">♻ ${t('reprint_short')}</span>`:''}${any?.manualCard?`<span class="sh-chip man">✎ ${t('man_tag')}</span>`:''}</div>
         ${card.illu?`<div class="sh-illu">${t('illustrator')} : ${esc(card.illu)}</div>`:''}
-        </div></div>
         ${gcTopBlock(cs)}
         ${priceHero()}
         ${w?`<div class="sh-wish"><span>${HEART}${t('in_wish')}</span><button type="button" class="linkbtn sh-prio ${w.prio?'on':''}" id="shPrio">${w.prio?'★':'☆'} ${t('prio')}</button><button type="button" class="linkbtn" id="shAlert">🔔 ${w.alert?(settings.hidePrices?t('al_active'):`${w.alert.dir==='below'?'≤':'≥'} ${fmtEur(w.alert.price)}`):t('al_short')}</button></div>`:''}

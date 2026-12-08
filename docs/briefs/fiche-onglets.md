@@ -12,8 +12,9 @@ Suite de `roue-pile-boucle.md` (paquet qui boucle v-176, carte ≈ 60 % de l'éc
 ## 2. Le paquet, entier (étape 1)
 - Juste sous le haut de fiche. Hauteur réservée pour qu'une carte gradée (boîtier) soit **entière, ombre comprise** : dans les maquettes A et B,
   le bas était rogné et l'utilisateur l'a remarqué. Les cartes de derrière (décalées vers le bas) comptent aussi.
-- Rangée ‹ points · bouton « PSA 10 · 1 / 4 ⊞ » › sous le paquet (le compteur devient un **bouton** qui ouvre la vue d'ensemble, étape 2),
-  puis la phrase « Maintiens le paquet pour tout voir et ranger » (remplace « Maintiens un exemplaire pour le déplacer »).
+- Rangée ‹ points · « PSA 10 · 1 / 4 » › sous le paquet (déjà là). À l'étape 2, le compteur devient un **bouton** « PSA 10 · 1 / 4 ⊞ » qui ouvre
+  la vue d'ensemble, et la phrase « Maintiens le paquet pour tout voir et ranger » remplace « Maintiens un exemplaire pour le déplacer »
+  (pas avant : un bouton sans effet tromperait, et la liste se range encore au maintien d'une ligne à l'étape 1).
 - Un seul exemplaire non gradé : image seule, sans rangée ni phrase (inchangé).
 
 ## 3. Vue d'ensemble (étape 2) — remplace la liste « Mes exemplaires »
@@ -56,3 +57,8 @@ Suite de `roue-pile-boucle.md` (paquet qui boucle v-176, carte ≈ 60 % de l'éc
 
 ## RETEX
 _Retours à noter ici._
+- Étape 1 (v-178) : tests `--only haut` écrits avant le code (en échec sur v-177 : nom sous le paquet). Le haut de fiche (`.sh-head`) passe avant
+  le paquet et couvre les 2 colonnes sur ordinateur ; l'illustrateur reste en tête de la colonne de droite jusqu'à l'étape 3.
+  - Piège de test : la fausse source TCGdex remplace le nom, la série et la rareté de l'exemplaire enregistré (« Carte 30 », « Rare ») ;
+    pour un nom très long, identifiant de carte inconnu (`zz99-<nom>`). Total comparé espaces fines normalisées (`fmtEur` → `\s`).
+  - Sur ordinateur, la fiche est centrée : positions du nom et du ✕ mesurées par rapport à la fenêtre, pas à l'écran.
