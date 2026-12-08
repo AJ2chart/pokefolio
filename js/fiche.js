@@ -310,7 +310,7 @@ async function openSheet(lang,id,opts={}){
   }
   function bindRest(){
     // « Vérifier pour la gradation », en haut de la fiche (6 déc.)
-    m.querySelectorAll('[data-gcgo]').forEach(b=>b.onclick=()=>gcGo(b.dataset.gcgo));
+    m.querySelectorAll('[data-gcgo]').forEach(b=>b.onclick=()=>gcOpen(b.dataset.gcgo));
     // copies: edit inline
     m.querySelectorAll('[data-edit]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();st.editing=st.editing===b.dataset.edit?null:b.dataset.edit;st.focus=null;draw();m.querySelector('.sh-editor')?.scrollIntoView({block:'nearest',behavior:'smooth'})});
     m.querySelectorAll('[data-copy]').forEach(r=>r.onclick=()=>r.querySelector('[data-edit]').click());

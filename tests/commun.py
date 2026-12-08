@@ -63,7 +63,7 @@ class Suite:
         return ok
 
     def page(self, vw=412, vh=915, settings=None, coll=None, seed=None, hash='collection', init='', fakes=None,
-             bypass_csp=False, wait=True, url=None, before=None, scan=True):
+             bypass_csp=False, wait=True, url=None, before=None):
         """A fresh browser context with the app open. seed: extra localStorage keys (written once, before the app starts).
         fakes: {url part: handler(route)}. before(pg): runs on a same-origin blank page before the app is opened (e.g. to fill IndexedDB)."""
         ctx = self.b.new_context(viewport={'width': vw, 'height': vh}, device_scale_factor=1, has_touch=vw < 800, is_mobile=vw < 800,
@@ -96,17 +96,14 @@ class Suite:
             pg.add_init_script('if(!sessionStorage.getItem("seeded")){sessionStorage.setItem("seeded",1);' + raw + '}')
         pg.add_init_script(CHART_STUB + init)
         pg.goto(url or (BASE + '#' + hash))
-        if wait: self.ready(pg, scan=scan)
+        if wait: self.ready(pg)
         css = self.patch.get('css')
         if css:
             pg.add_style_tag(content=css); pg.css = css
         return ctx, pg
 
-    def ready(self, pg, timeout=None, scan=True):
+    def ready(self, pg, timeout=None):
         pg.wait_for_function('!document.getElementById("splash")', timeout=timeout or (60000 if SLOW else 20000))
-        # scan et gradation sont chargés à la demande (8 déc. 2026) : chargés ici d'emblée, pour que les suites les appellent comme avant ;
-        # scan=False : vrai démarrage (decoupage_t vérifie le chargement à la demande lui-même)
-        if scan: pg.evaluate('typeof lazyScan==="function"?lazyScan():0')
         if self.patch.get('css'): pg.add_style_tag(content=self.patch['css'])
 
     def errors(self, pg, where, journal=True):

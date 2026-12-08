@@ -69,7 +69,7 @@ function parseMgFoot(texts){
   return{set,lng,num};
 }
 // Magic: set code + number in the bottom left corner, else the artwork, else the name at the top
-function scanMagic(src,lang,apply){return lazyScan().then(()=>scanStart(src,{inputId:'mScan',read:(img,ui,last,prev)=>scanReadMg(img,ui,last,prev,lang,apply)}),lazyFail)}
+function scanMagic(src,lang,apply){return scanStart(src,{inputId:'mScan',read:(img,ui,last,prev)=>scanReadMg(img,ui,last,prev,lang,apply)})}
 async function scanReadMg(img,ui,last,prev,lang,apply){
   const {m,st,outEl}=ui;
   const rec=recognize(img,'mg').catch(()=>null).then(r=>last?mergeRec(prev&&prev.r,r):r);   // one fingerprint per artwork (Scryfall « unique artwork »)

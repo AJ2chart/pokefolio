@@ -1,12 +1,11 @@
 # Service worker with a real browser: the app opens offline, with its code AND its styles, after a first install and after updates.
 #   python3 tests/sw_t.py [--selftest]
-# 1. first install of this version, then offline (scan and grading, loaded on demand, included)
+# 1. first install of this version, then offline
 # 4. this version installed → a next version published → « Update », then offline; files of the older version removed from the cache
 # 4b. « Update » stores the new page and all its files (styles.css included) BEFORE reloading (reload blocked in a copy)
 # 5. the new page served by a worker that does not know styles.css (an older worker the browser has not replaced yet, as after an
 #    update made by v-152): the page stores its own missing files once online, so it still opens offline with its styles
-# --selftest: styles.css or the files loaded on demand not kept by the worker, applyUpdate not storing styles.css or them,
-#             page not storing its missing files: each must be caught.
+# --selftest: styles.css not kept by the worker, applyUpdate not storing styles.css, page not storing its missing files: each must be caught.
 import functools, http.server, os, re, shutil, sys, tempfile, threading
 from playwright.sync_api import sync_playwright
 
@@ -64,7 +63,7 @@ def run(cur_patches=()):
     # a worker of the old model: keeps only scripts (no <link rel="stylesheet">, no .css), under the previous cache name
     # (read from sw.js: the cache number goes up with releases, the test must not break each time)
     cache_n = int(re.search(r"const CACHE = 'gleamvault-v(\d+)';", open(f'{CUR}/sw.js', encoding='utf-8').read()).group(1))
-    cur_oldsw = make_copy(CUR, version=cur_v, patches=[p for p in cur_patches if p[0].startswith('js/')] + [('sw.js', '<(?:script src|link rel="(?:stylesheet|prefetch)" href)="([^":]+)"', '<script src="([^":]+)"'),
+    cur_oldsw = make_copy(CUR, version=cur_v, patches=[p for p in cur_patches if p[0].startswith('js/')] + [('sw.js', '<(?:script src|link rel="stylesheet" href)="([^":]+)"', '<script src="([^":]+)"'),
                                         ('sw.js', '\\.(js|css)$', '\\.js$'),
                                         ('sw.js', f"const CACHE = 'gleamvault-v{cache_n}';", f"const CACHE = 'gleamvault-v{cache_n - 1}';")])
     V = {'cur': ver(cur), 'next': next_v}
@@ -104,13 +103,10 @@ def run(cur_patches=()):
                 check(look['v'] == want, f'{label}: opens offline at version {want} ({look["v"]})')
                 check(look['sheets'] == 1 and look['bg'] not in ('rgba(0, 0, 0, 0)', 'rgb(255, 255, 255)') and look['tabs'] == 5 and look['tabDisplay'] != 'none',
                       f'{label}: offline page has its styles and its tabs {look}')
-                # scan and grading are loaded on demand (8 Dec. 2026): offline too, from the cache
-                lz = pg.evaluate("lazyScan().then(()=>[typeof cgDetect,typeof scanLive,typeof gcOpen].join(),e=>'échec : '+e.message)")
-                check(lz == 'function,function,function', f'{label}: scan and grading load offline ({lz})')
             except Exception as ex: check(False, f'{label}: offline opening failed — {str(ex).splitlines()[0]}')
             ctx.set_offline(False)
         # every file of the app named by the page with ?v= (styles.css first, then boot.js, i18n.js, icons.js, js/*.js), by its name as cached
-        page_files = [os.path.basename(f) for f in re.findall(r'<(?:script src|link rel="(?:stylesheet|prefetch)" href)="([^":?]+)\?v=', open(f'{CUR}/index.html', encoding='utf-8').read())]
+        page_files = [os.path.basename(f) for f in re.findall(r'<(?:script src|link rel="stylesheet" href)="([^":?]+)\?v=', open(f'{CUR}/index.html', encoding='utf-8').read())]
         files = lambda v: [f'{n}?v={v}' for n in page_files]
 
         # 1. first install
@@ -156,10 +152,8 @@ def run(cur_patches=()):
     return fails
 
 if '--selftest' in ARGS:
-    cases = {'css not kept by the worker': [('sw.js', '|link rel="(?:stylesheet|prefetch)" href', '')],
-             'scan not kept by the worker': [('sw.js', 'link rel="(?:stylesheet|prefetch)" href', 'link rel="stylesheet" href')],
-             'applyUpdate without scan': [('js/demarrage.js', 'link rel="(?:stylesheet|prefetch)" href)="([^":]+)"/g', 'link rel="stylesheet" href)="([^":]+)"/g')],
-             'applyUpdate without styles': [('js/demarrage.js', '<(?:script src|link rel="(?:stylesheet|prefetch)" href)="([^":]+)"/g', '<script src="([^":]+)"/g')],
+    cases = {'css not kept by the worker': [('sw.js', '|link rel="stylesheet" href', '')],
+             'applyUpdate without styles': [('js/demarrage.js', '<(?:script src|link rel="stylesheet" href)="([^":]+)"/g', '<script src="([^":]+)"/g')],
              'page not repairing the cache': [('js/demarrage.js', "await c.match(u.href))continue;const r=await fetch(u.href);if(r.ok)await c.put(u.href,r)", "await c.match(u.href)||1)continue;")]}
     missed = 0
     for name, p in cases.items():

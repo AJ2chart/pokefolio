@@ -94,7 +94,6 @@ def run_game(game, nm):
         pg.add_init_script('window.Chart=class{destroy(){}update(){}};')
         pg.goto(origin + '/index.html#add')
         pg.wait_for_function('!document.getElementById("splash")', timeout=60000)
-        pg.evaluate('typeof lazyScan==="function"?lazyScan():0')   # scan chargé à la demande depuis le 8 déc. 2026
         # empreintes des cartes fabriquées : calculées par le code de l'app (tools/phash.mjs), sur l'image « officielle »
         fps.update(pg.evaluate("""async o=>{const mod=await import('./tools/phash.mjs'),out={};
           for(const[id,b64]of Object.entries(o.offi)){const img=new Image();img.src='data:image/png;base64,'+b64;await img.decode();

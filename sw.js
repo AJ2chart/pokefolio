@@ -5,13 +5,12 @@
 // The app's code and styles are in versioned files (js/*.js, boot.js, i18n.js, icons.js, styles.css ?v=…, named in the page by
 // <script src> and <link rel="stylesheet">): a cached page is only replaced once the files it names are cached, so an offline
 // launch never finds a page without its code or its styles.
-const CACHE = 'gleamvault-v18';
+const CACHE = 'gleamvault-v17';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const LIBS = /^https:\/\/(cdn\.jsdelivr\.net\/npm\/(@supabase\/supabase-js@2[\d.]*\/|tesseract\.js@5[\d.]*\/dist\/tesseract\.min\.js)|cdnjs\.cloudflare\.com\/ajax\/libs\/Chart\.js\/|fonts\.googleapis\.com\/css2|fonts\.gstatic\.com\/)/;
 
 // the app's own files only (relative address): the Google font, also a <link rel="stylesheet">, is left to the LIBS rule
-// (+ the files loaded on demand, named by <link rel="prefetch">: scan and grading, kept for offline use too)
-const scriptsOf = html => [...html.matchAll(/<(?:script src|link rel="(?:stylesheet|prefetch)" href)="([^":]+)"/g)].map(m => new URL(m[1], self.registration.scope).href);
+const scriptsOf = html => [...html.matchAll(/<(?:script src|link rel="stylesheet" href)="([^":]+)"/g)].map(m => new URL(m[1], self.registration.scope).href);
 async function cacheScripts(c, html) {
   for (const u of scriptsOf(html)) {
     if (await c.match(u)) continue;
