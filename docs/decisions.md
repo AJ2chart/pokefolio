@@ -67,6 +67,7 @@ Les notes détaillées restent dans le Projet claude.ai « Gleamvault » ; ce fi
 - 7 déc. 2026 — Boîtier des cartes gradées, choisi par l'utilisateur sur maquette (« juste milieu ») : cadre coloré de 5 px sur les côtés et en bas avec un liseré, bande en haut, la carte garde presque sa taille normale ; la vignette est un peu plus haute (≈ 20 px) qu'une vignette normale. Remplace le choix « même hauteur », qui rendait la carte trop petite.
 - 7 déc. 2026 — v-171 (boîtier « juste milieu » 5 px dans la Collection) **non publiée** sur décision de l'utilisateur : la vignette plus haute décale les noms et prix de la grille. Conservée dans l'historique de la branche `claude/serene-knuth-jhmao1` (commit `6385652`). Nouvelle idée de l'utilisateur : l'effet boîtier s'affiche dans la fiche de la carte (au clic), et la Collection garde des vignettes alignées.
 - 8 déc. 2026 — Cartes gradées, choisi par l'utilisateur sur captures : dans la Collection, vignettes normales et alignées avec une étoile dorée en bas à gauche, centrée sous le compteur, avec le nombre d'exemplaires gradés s'il y en a plus d'un (« 9+ » au-delà) ; dans la fiche, une roue des exemplaires (glisser, flèches, clavier) ouverte sur l'exemplaire touché, les gradés dans leur boîtier coloré (brief `fiche-roue-gradees.md`).
+- 8 déc. 2026 — v-172 publiée avec l'accord de l'utilisateur (étoile dorée dans la Collection, roue des exemplaires avec boîtier dans la fiche) ; la v-171 « juste milieu 5 px » reste sur la branche, non publiée.
 
 ## Idées gardées de côté
 - (aucune pour l'instant)
