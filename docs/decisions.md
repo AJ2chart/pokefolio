@@ -58,6 +58,7 @@ Les décisions qui ne servent plus au quotidien (de plus d'un mois, ou déjà re
 - 8 déc. 2026 — Chargement à la demande du scan et de la gradation essayé puis abandonné (conseillé par Claude, validé par l'utilisateur) : aucun gain de démarrage mesurable (± 1 %, sous la variation de la machine) pour deux fichiers et un mécanisme de chargement de plus à entretenir.
 - 8 déc. 2026 — v-174 publiée avec l'accord de l'utilisateur (total de Valeur qui tient sur un petit téléphone, contrôle complet sur GitHub, CLAUDE.md allégé), après le contrôle complet à 0 point sur GitHub et les suites ciblées au vert.
 - 8 déc. 2026 — Façon de travailler (décidé par l'utilisateur, bloc commun à ses projets) : temps estimé et commandes prévues expliquées une seule fois au début d'un chantier, puis seulement les commandes imprévues ou qui modifient / publient ; un chantier = un objectif, une heure au plus, sinon proposer des lots.
+- 8 déc. 2026 — Collection, choisi par l'utilisateur sur sa capture (2 Mew = 2 vignettes identiques « 2 ») : **une seule vignette par carte** (même carte, même langue), celle du 1er exemplaire selon le tri, étoile dorée dès qu'un exemplaire est gradé, prix de tous les exemplaires additionnés « · ×N » ; la toucher ouvre la roue des exemplaires. Remplace « une vignette par exemplaire » du brief `fiche-roue-gradees.md`.
 
 ## Idées gardées de côté
 - (aucune pour l'instant)

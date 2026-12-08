@@ -4,7 +4,7 @@ Tranché par l'utilisateur le 7 déc. 2026 (questions en session), à la suite d
 (v-170 : carte trop petite ; v-171 « juste milieu » 5 px : vignette plus haute qui décale la grille, non publiée, commit `6385652`) est déplacé dans la fiche.
 
 ## Collection
-- Une vignette par exemplaire, **toutes alignées** (même hauteur, carte en taille normale) : plus de boîtier dans la grille.
+- ~~Une vignette par exemplaire~~ → **une seule vignette par carte** depuis le 8 déc. (voir RETEX et `decisions.md`), **toutes alignées** (même hauteur, carte en taille normale) : plus de boîtier dans la grille.
 - Un exemplaire gradé porte une **petite étoile dorée en bas à gauche de l'image**, avec dedans le nombre d'exemplaires gradés
   de cette carte (même carte, même langue) **s'il y en a plus d'un**. Drapeau et compteur restent dans les coins du haut.
 - Wishlist inchangée.
@@ -28,3 +28,4 @@ _Retours à noter ici._
   - Piège de test : les images des exemplaires hors écran se chargent à l'approche (chargement différé) ; n'attendre que les images visibles.
   - Demande de l'utilisateur : étoile dans la même colonne que le compteur → position calculée depuis `--pill`, test d'alignement à 2 px.
 - v-173 : sur le téléphone de l'utilisateur, carte collée à gauche dans le boîtier (la règle `.sh.compact .sh-img{width:auto}` l'emportait) ; le test mesure maintenant la carte réellement dessinée (centrée, bords ≈ 5 px) avec une image aux proportions TCGdex, pas une image pile 63/88 qui masquait le défaut.
+- 8 déc. 2026 (après v-173) : sur la capture de l'utilisateur, 2 Mew (un gradé, un non) donnaient 2 vignettes identiques « 2 » → une seule vignette par carte (voir `decisions.md`), regroupée après filtres et tri ; test `meme` réécrit (en échec avant la correction) + 3 bugs du `--selftest`.

@@ -118,6 +118,8 @@ function viewCollection(m){
     let list=owned.filter(e=>(!q||norm(e.name+' '+e.setName+' '+e.localId).includes(q))&&(!cfilter.set||e.setId===cfilter.set)&&(!cfilter.lang||e.lang===cfilter.lang)&&(!cfilter.gc||gcFilterOk(e,cfilter.gc)));
     const s=settings.sort;
     list.sort((a,b)=>s==='name'?a.name.localeCompare(b.name):s==='added'?b.added-a.added:s==='set'?(a.setName.localeCompare(b.setName)||(parseInt(a.localId)||0)-(parseInt(b.localId)||0)):s==='gain'?gainOf(b)-gainOf(a):(entryValue(b)||0)*b.qty-(entryValue(a)||0)*a.qty);
+    // une seule vignette par carte (même carte, même langue) : le 1er exemplaire selon le tri, la roue de la fiche montre les autres (8 déc.)
+    const seenK=new Set();list=list.filter(e=>{const k=copyKey(e);return !seenK.has(k)&&seenK.add(k)});
     // big collections: tiles are added by pages as the end of the grid comes into view (3 000 tiles at once took seconds on a phone).
     // How far the user had scrolled is kept across re-renders of this view (editing a card re-renders the page).
     const grid=m.querySelector('#cgrid'),CPAGE=120;if(cgObs){cgObs.disconnect();cgObs=null}
@@ -148,6 +150,12 @@ function viewCollection(m){
 const copyKey=x=>x.cardId+'|'+x.lang+'|'+(x.status==='wish'?1:0);
 const copyCounts=taskCache(()=>{const m=new Map();for(const x of collection){const k=copyKey(x);m.set(k,(m.get(k)||0)+(x.qty||1))}return m});
 const copiesOf=e=>copyCounts().get(copyKey(e))||0;
+const copyGroups=taskCache(()=>{const m=new Map();for(const x of collection){const k=copyKey(x);m.has(k)?m.get(k).push(x):m.set(k,[x])}return m});
+// vignette de la Collection : valeur et plus-value de tous les exemplaires de la carte ({v:null} si aucun prix connu)
+function groupValue(e){
+  let v=null,vb=0,b=0;for(const x of copyGroups().get(copyKey(e))||[e]){const p=entryValue(x),q=x.qty||1;if(p==null)continue;v=(v||0)+p*q;if(x.buy>0){vb+=p*q;b+=x.buy*q}}
+  return {v,ch:b>0?(vb-b)/b*100:null};
+}
 // exemplaires gradés de la même carte (étoile des vignettes, brief fiche-roue-gradees.md)
 const gradedCounts=taskCache(()=>{const m=new Map();for(const x of collection)if(x.grade?.co&&x.status!=='wish'){const k=copyKey(x);m.set(k,(m.get(k)||0)+(x.qty||1))}return m});
 const gainOf=e=>e.buy>0&&entryValue(e)!=null?(entryValue(e)-e.buy)*e.qty:-Infinity;
@@ -165,14 +173,14 @@ function wishDeal(e){
   return hit||pct<=-(settings.dealPct||5)?{hit,pct}:null;
 }
 function entryTile(e,opts={}){
+  const nCopies=opts.wish?1:copiesOf(e),gv=opts.wish?null:groupValue(e);
   const v=entryValue(e);
   // wishlist: change since the card was added (a drop is good news for a buyer → green); collection: gain vs purchase price
   const h0=e.hist?.find(x=>x.v>0)?.v;
-  const ch=opts.wish?(h0&&v!=null&&e.hist.length>1?(v-h0)/h0*100:null):(e.buy>0&&v!=null?(v-e.buy)/e.buy*100:null);
+  const ch=opts.wish?(h0&&v!=null&&e.hist.length>1?(v-h0)/h0*100:null):gv.ch;
   const good=opts.wish?ch<=0:ch>=0;
-  const nCopies=opts.wish?1:copiesOf(e);
   // exemplaire gradé (Collection) : cadre façon boîtier, drapeau / note / compteur dans une bande au-dessus de l'image (brief du 7 déc.)
-  const nG=!opts.wish&&e.grade?.co?gradedCounts().get(copyKey(e))||1:0;   // exemplaire gradé : étoile dorée (le boîtier est dans la fiche)
+  const nG=opts.wish?0:gradedCounts().get(copyKey(e))||0;   // un exemplaire de la carte est gradé : étoile dorée (le boîtier est dans la fiche)
   return `<div class="tile ${opts.remove?'has-x':''} ${nCopies>1?'has-count':''}" data-uid="${e.uid}">
     ${nCopies>1?`<span class="badge" title="${esc(t('copies',{n:nCopies}))}">${nCopies}</span>`:''}<span class="lbadge">${FLAGS[e.lang]}</span>${
         multiGame()&&!gvActive()?`<span class="tgame">${gdot(gameOf(e))}</span>`:''}${opts.bell?`<button class="wbtn bbtn ${e.alert?'on':''} ${
@@ -186,8 +194,8 @@ function entryTile(e,opts={}){
     <div class="meta">${e.manualCard?`<span class="man-tag">${t('man_tag')}</span> `:''}${esc(e.setName||'')}${e.setName?' · ':''}${esc(numLabel(e.localId,e.official))}${e.variant&&e.variant!=='normal'?' · '+t('v_'+e.variant):''}</div>
     <div class="row"><span class="price">${
         (()=>{const ck=!(e.manual>0)&&!(e.myPrice?.v>0)&&priceCheck(e);return ck&&!ck.alt?`<span class="pchk" title="${esc(t('chk_tip'))}">⚠ ${
-        t('chk_short')}</span>`:v!=null?fmtEur(!opts.wish&&(e.qty||1)>1?v*e.qty:v)+(!opts.wish&&(e.qty||1)>1&&!settings.hidePrices?` <span class="muted small">· ×${
-        e.qty}</span>`:'')+(ck||(gameOf(e)!=='op'&&!(e.manual>0)&&!(e.myPrice?.v>0)&&tcpOnly(e))?` <span class="pchk-src" title="${
+        t('chk_short')}</span>`:(opts.wish?v:gv.v)!=null?fmtEur(opts.wish?v:gv.v)+(nCopies>1&&!settings.hidePrices?` <span class="muted small">· ×${
+        nCopies}</span>`:'')+(ck||(gameOf(e)!=='op'&&!(e.manual>0)&&!(e.myPrice?.v>0)&&tcpOnly(e))?` <span class="pchk-src" title="${
         esc(t(ck?'chk_tcp_tip':'tcp_only_tip'))}">TCGP</span>`:''):'<span class="muted small">'+t('price_unavailable')+'</span>'})()}${
         opts.wish&&(e.qty||1)>1?` <span class="muted small">×${e.qty}</span>`:''}</span><span class="small ${good?'pos':'neg'}" ${
         opts.wish&&ch!=null?`title="${esc(t('since_added'))}"`:''}>${ch!=null&&Math.abs(ch)>=0.05?fmtPct(ch):''}</span></div>

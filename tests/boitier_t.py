@@ -3,7 +3,8 @@
 #   python3 tests/boitier_t.py [--slow] [--selftest] [--only vignette|meme|roue|couleurs|extreme|ecrans]
 # vignette : exemplaire gradé = vignette normale, alignée (même hauteur), drapeau et compteur dans les coins, étoile dorée en bas
 #            à gauche de l'image (sans nombre pour un seul gradé), plus de boîtier ni de note sur l'image ; wishlist inchangée
-# meme     : même carte PSA 10 + CGC 9,5 + non gradée → étoile « 2 » sur les deux gradées, rien sur l'autre, compteur 3 partout
+# meme     : même carte PSA 10 + CGC 9,5 + non gradée → UNE vignette (la 1re selon le tri) : étoile « 2 », compteur 3, prix des 3
+#            additionnés « ×3 », roue des 3 exemplaires ; une autre langue garde sa vignette
 # roue     : fiche ouverte sur l'exemplaire touché (compteur « 2 / 3 »), boîtier pour les gradés et image seule sinon, carte entière
 #            dans le boîtier (images aux proportions d'une carte), flèches, clavier, glisser, exemplaire mis en avant dans la liste,
 #            un seul exemplaire non gradé → fiche inchangée, un seul gradé → boîtier sans flèches, agrandir l'image
@@ -103,12 +104,21 @@ def vignette(s):
     s.errors(pg, 'vignette'); ctx.close()
 
 def meme(s):
-    ctx, pg = s.page(coll=SAME)
-    for uid in ('s1', 's2'):
-        g = tile(pg, uid); s.check(g.get('txt') == '2', f'même carte {uid} : étoile « 2 » (2 exemplaires gradés) ({g.get("txt")!r})')
-    s.check(not tile(pg, 's3')['star'], 'même carte : l\'exemplaire non gradé n\'a pas d\'étoile')
-    b = [tile(pg, u)['badge'] for u in ('s1', 's2', 's3')]; s.check(b == ['3'] * 3, f'même carte : compteur 3 sur les trois vignettes ({b})')
-    d = align(pg, 's1'); s.check(d is not None and abs(d) <= 2, f'même carte : étoile centrée sous le compteur, même colonne (écart {d} px)')
+    # capture du 8 déc. : 2 Mew (un gradé, un non) = 2 vignettes identiques « 2 » ; choix de l'utilisateur : une seule vignette par carte
+    ctx, pg = s.page(coll=SAME + [entry(33, uid='s4', cardId='sv05-030', lang='en')])
+    seen = [u for u in ('s1', 's2', 's3') if not tile(pg, u).get('miss')]
+    s.check(seen == ['s3'], f'même carte : une seule vignette pour les 3 exemplaires, celle du 1er selon le tri ({seen})')
+    g = tile(pg, 's3')
+    if not g.get('miss'):
+        s.check(g.get('txt') == '2', f'même carte : étoile « 2 » même si l\'exemplaire affiché n\'est pas gradé ({g.get("txt")!r})')
+        s.check(g['badge'] == '3', f'même carte : compteur 3 ({g["badge"]})')
+        p = pg.evaluate("document.querySelector('.tile[data-uid=\"s3\"] .price').textContent")
+        want = pg.evaluate("fmtEur(['s1','s2','s3'].reduce((a,u)=>a+entryValue(collection.find(e=>e.uid===u)),0))")
+        s.check(want in p and '×3' in p, f'même carte : prix des 3 exemplaires additionnés, « ×3 » ({p!r}, attendu {want!r})')
+        d = align(pg, 's3'); s.check(d is not None and abs(d) <= 2, f'même carte : étoile centrée sous le compteur, même colonne (écart {d} px)')
+    s.check(not tile(pg, 's4').get('miss'), 'même carte : un exemplaire dans une autre langue garde sa vignette')
+    pg.click('.tile[data-uid="s3"]'); pg.wait_for_selector('#modalRoot .sh-hero', timeout=20000); wait_cnt(pg, '3 / 3'); r = roue(pg)
+    s.check(r.get('n') == 3 and r.get('cur') == 's3', f'même carte : la vignette ouvre la roue des 3 exemplaires ({r})')
     s.errors(pg, 'meme'); ctx.close()
 
 def roue_t(s):
@@ -165,7 +175,7 @@ def couleurs(s):
 def extreme(s):
     for lang in ('fr', 'en'):
         ctx, pg = s.page(320, 640, settings={'lang': lang}, coll=with_img(EXTREME), fakes=FAKES)
-        g = tile(pg, 'm0'); s.check(g.get('txt') == '9+' and g.get('fit'), f'extrême 320 {lang} : 12 exemplaires gradés → « 9+ » qui tient dans l\'étoile ({g.get("txt")!r})')
+        g = tile(pg, 'm11'); s.check(g.get('txt') == '9+' and g.get('fit'), f'extrême 320 {lang} : 12 exemplaires gradés → « 9+ » qui tient dans l\'étoile ({g.get("txt")!r})')
         x = tile(pg, 'x1'); s.check(x.get('txt') == '2' and x.get('fit'), f'extrême 320 {lang} : un exemplaire ×2 compte pour 2 ({x.get("txt")!r})')
         s.check(pg.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'extrême 320 {lang} : pas de défilement horizontal')
         open_entry(pg, 'x1'); g = slab(pg); slab_ok(s, g, f'extrême 320 {lang} Collect Aura')
@@ -181,9 +191,9 @@ def ecrans(s):
             for lang, safe in (('fr', False), ('en', True)):
                 where = f'{vw} {th} {lang}' + (' Safe' if safe else '')
                 ctx, pg = s.page(vw, vh, settings={'lang': lang, 'theme': th, 'hidePrices': safe}, coll=data, fakes=FAKES)
-                h = {tile(pg, u)['h'] for u in ('g0', 'raw', 's1', 's3')}
+                h = {tile(pg, u)['h'] for u in ('g0', 'raw', 's3')}
                 if max(h) - min(h) >= 1: s.check(False, f'{where} : vignettes gradées et normales alignées ({sorted(h)})')
-                d = align(pg, 's1')
+                d = align(pg, 's3')
                 if d is None or abs(d) > 2: s.check(False, f'{where} : étoile centrée sous le compteur (écart {d} px)')
                 out = set()
                 for y in range(0, pg.evaluate('document.documentElement.scrollHeight'), vh // 2):   # étoiles visibles en faisant défiler la grille
@@ -209,6 +219,9 @@ SABOTAGES = {
     'nombre-pour-un': {'js': [("nG>9?'9+':nG>1?nG:''", "nG>9?'9+':nG")], 'only': 'vignette'},
     'boitier-grille': {'css': '.tile:has(.gstar) .img{margin-top:24px}', 'only': 'vignette'},   # vignette gradée plus haute (v-171)
     'etoile-decalee': {'css': '.gstar{left:9px!important}', 'only': 'meme'},
+    'vignettes-doublees': {'js': [('return !seenK.has(k)&&seenK.add(k)', 'return true')], 'only': 'meme'},   # capture du 8 déc. : 2 vignettes Mew
+    'etoile-si-grade': {'js': [('opts.wish?0:gradedCounts().get(copyKey(e))||0', "opts.wish||!e.grade?.co?0:gradedCounts().get(copyKey(e))||0")], 'only': 'meme'},
+    'prix-un-seul': {'js': [('fmtEur(opts.wish?v:gv.v)', 'fmtEur(v)')], 'only': 'meme'},
     'compte-non-grades': {'js': [('if(x.grade?.co&&x.status!==\'wish\')', "if(x.status!=='wish')")], 'only': 'meme'},
     'roue-au-debut': {'js': [("sl.findIndex(x=>x.dataset.slide===(st.slide||st.focus))", "sl.findIndex(x=>x.dataset.slide===st.slide)")], 'only': 'roue'},
     'sans-boitier': {'js': [('c.grade?.co?`<div class="slab-f"', '0?`<div class="slab-f"')], 'only': 'roue'},
