@@ -1,6 +1,6 @@
 # Cartes gradées : étoile dans la Collection, roue des exemplaires avec boîtier dans la fiche
 # (briefs boitier-gradees.md puis fiche-roue-gradees.md, 7 déc. 2026).
-#   python3 tests/boitier_t.py [--slow] [--selftest] [--only vignette|meme|roue|haut|ensemble|couleurs|extreme|ecrans]
+#   python3 tests/boitier_t.py [--slow] [--selftest] [--only vignette|meme|roue|haut|ensemble|onglets|couleurs|extreme|ecrans]
 # vignette : exemplaire gradé = vignette normale, alignée (même hauteur), drapeau et compteur dans les coins, étoile dorée en bas
 #            à gauche de l'image (sans nombre pour un seul gradé), plus de boîtier ni de note sur l'image ; wishlist inchangée
 # meme     : même carte PSA 10 + CGC 9,5 + non gradée rangée dessus → UNE vignette (le dessus du paquet, non gradé) : étoile « 2 », compteur 3, prix des 3
@@ -17,6 +17,9 @@
 #            et appui long sur le paquet (appui court / glissé = rien), grille de 3 colonnes au-dessus du paquet, exemplaire affiché
 #            entouré de jaune, toucher = afficher, OK / Échap (fiche gardée), glisser = ranger, Alt + flèches, ordre enregistré et gardé
 #            après rechargement, vignette = dessus du paquet, champ ord piégé nettoyé ; 12 exemplaires à 320 px
+# onglets  : « Cet exemplaire » (exemplaire du dessus : état ou note, acheté le, valeur / payé / gain, vérification pour la gradation, Modifier)
+#            et « Marché » (prix, eBay, « Plus de détails » avec l'illustrateur, wishlist) : vrais onglets (clavier ← → Fin), visibles sans
+#            défiler à 412 × 780, chacun tient sur un écran, onglet gardé, carte non possédée ou seulement souhaitée → marché sans onglets
 # couleurs : 6 sociétés + société inconnue : une teinte par société, la même dans le boîtier et la note de la liste (dans sa ligne)
 # extreme  : « Collect Aura 10 » à 320 px, nom très long, 12 exemplaires gradés → « 9+ » dans l'étoile, sans débordement
 # ecrans   : 320 / 412 / 1366 × sombre / clair × FR / EN (+ Mode Safe) : étoiles, roue et boîtier + audit de a11y_t
@@ -352,6 +355,62 @@ def ensemble(s):
         s.check(pg.evaluate("(g=>g.scrollHeight<=g.clientHeight+1||getComputedStyle(g).overflowY!=='visible')(document.querySelector('#modalRoot .sh-ens-grid'))"), f'ensemble 320 {lang} : la grille défile si elle ne tient pas')
         s.errors(pg, f'ensemble {lang}'); ctx.close()
 
+# onglets « Cet exemplaire » / « Marché » (brief fiche-onglets.md, étape 3)
+TABS = r"""()=>{const q=s=>document.querySelector('#modalRoot '+s),R=x=>x.getBoundingClientRect(),vis=x=>!!x&&!x.closest('[hidden]')&&R(x).height>0;
+ const tabs=[...document.querySelectorAll('#modalRoot [role=tab]')],pc=q('#shPanC'),pm=q('#shPanM'),tl=q('[role=tablist]'),cta=q('.sheet-cta');
+ const low=cta?Math.min(innerHeight,R(cta).top):innerHeight,ex=q('#shPanC .sh-copy');
+ return {tabs:tabs.map(x=>x.textContent.trim()),sel:tabs.filter(x=>x.getAttribute('aria-selected')==='true').map(x=>x.dataset.tab),
+  ti:tabs.map(x=>x.tabIndex),ctl:tabs.map(x=>{const p=document.getElementById(x.getAttribute('aria-controls')||'');return !!p&&p.getAttribute('role')==='tabpanel'&&p.getAttribute('aria-labelledby')===x.id}),
+  copyVis:vis(pc),mktVis:vis(pm),focus:document.activeElement?.dataset?.tab||'',
+  tlBot:tl?Math.round(R(tl).bottom):null,low:Math.round(low),pcH:pc?Math.round(R(pc).height):0,pmH:pm?Math.round(R(pm).height):0,
+  copy:ex?.dataset.copy||'',copyTxt:pc?pc.innerText.replace(/\s+/g,' ').trim():'',edit:(q('#shPanC [data-edit]')?.innerText||'').trim(),
+  gcIn:!!q('#shPanC [data-gcgo]'),gcU:[...document.querySelectorAll('#modalRoot #shPanC [data-gcgo]')].map(x=>x.dataset.gcgo),gcOut:[...document.querySelectorAll('#modalRoot [data-gcgo]')].filter(x=>!x.closest('#shPanC')).length,
+  price:vis(q('.sh-price')),sold:vis(q('.sh-sold')),wish:vis(q('.sh-wish')),wishInMkt:!!q('#shPanM .sh-wish'),
+  det:(q('.sh-pdet summary span')?.textContent||'').trim(),illuIn:!!q('.sh-pdet .sh-illu'),illuOut:[...document.querySelectorAll('#modalRoot .sh-illu')].filter(x=>!x.closest('.sh-pdet')).length,
+  add:!!q('#shAdd')}}"""
+def tabs(pg): return pg.evaluate(f'({TABS})()')
+
+def onglets(s):
+    same = [dict(e) for e in SAME] + [entry(34, uid='s4', cardId='sv05-030')]; same[2].update(buy=20, date='2026-11-02')   # 2 non gradés : la vérification ne montre que le sien
+    ctx, pg = s.page(412, 780, coll=with_img(same + [WISH, entry(80, uid='solo', cardId='sv07-080', buy=5)]), fakes=FAKES)
+    open_entry(pg, 's1'); o = tabs(pg)
+    s.check(o['tabs'] == ['Cet exemplaire', 'Marché'] and o['sel'] == ['copy'], f'onglets : « Cet exemplaire » et « Marché », le premier ouvert ({o["tabs"]}, {o["sel"]})')
+    s.check(all(o['ctl']) and o['ti'] == [0, -1], f'onglets : vrais onglets pour les lecteurs d\'écran (tab ↔ tabpanel, un seul atteignable par Tab) ({o["ctl"]}, {o["ti"]})')
+    s.check(o['copyVis'] and not o['mktVis'], f'onglets : seul le contenu de l\'onglet ouvert est affiché ({o["copyVis"]}, {o["mktVis"]})')
+    s.check(o['tlBot'] is not None and o['tlBot'] <= o['low'], f'onglets : visibles sans défiler à 412 × 780 (bas des onglets {o["tlBot"]}, écran utile {o["low"]})')
+    s.check(o['copy'] == 's1' and 'PSA 10' in o['copyTxt'] and 'Valeur' in o['copyTxt'], f'onglets : « Cet exemplaire » = l\'exemplaire du dessus, note et valeur ({o["copy"]}, {o["copyTxt"][:120]!r})')
+    s.check(o['edit'] == 'Modifier', f'onglets : bouton « Modifier » dans l\'onglet ({o["edit"]!r})')
+    s.check(not o['gcIn'] and not o['gcOut'], 'onglets : exemplaire gradé → pas de « Vérifier pour la gradation »')
+    s.check(o['pcH'] <= o['low'] - 60, f'onglets : « Cet exemplaire » tient sur un écran ({o["pcH"]} px)')
+    pg.click('#modalRoot .sh-next'); pg.wait_for_timeout(400); pg.click('#modalRoot .sh-next'); wait_cnt(pg, '3 / 4'); o = tabs(pg)
+    s.check(o['copy'] == 's3' and o['gcU'] == ['s3'] and not o['gcOut'], f'onglets : le paquet tourne → l\'onglet montre le nouvel exemplaire, avec sa vérification pour la gradation ({o["copy"]}, {o["gcIn"]})')
+    t3 = o['copyTxt']; s.check('NM' in t3 and 'Payé' in t3 and 'Gain' in t3 and 'Acheté le' in t3 and '2 nov. 2026' in t3, f'onglets : état, acheté le, valeur / payé / gain ({t3[:200]!r})')
+    pg.click('#modalRoot [role=tab][data-tab=mkt]'); pg.wait_for_timeout(200); o = tabs(pg)
+    s.check(o['sel'] == ['mkt'] and o['mktVis'] and not o['copyVis'] and o['ti'] == [-1, 0], f'onglets : toucher « Marché » l\'ouvre ({o["sel"]})')
+    s.check(o['price'] and o['sold'] and o['det'] == 'Plus de détails', f'onglets : Marché = prix, ventes eBay, « Plus de détails » ({o["price"]}, {o["sold"]}, {o["det"]!r})')
+    s.check(o['pmH'] <= o['low'] - 60, f'onglets : « Marché » tient sur un écran ({o["pmH"]} px)')
+    s.check(o['illuIn'] and not o['illuOut'], 'onglets : l\'illustrateur est dans « Plus de détails »')
+    pg.focus('#modalRoot [role=tab][data-tab=mkt]'); pg.keyboard.press('ArrowLeft'); pg.wait_for_timeout(150); o = tabs(pg)
+    s.check(o['sel'] == ['copy'] and o['focus'] == 'copy' and o['copyVis'], f'onglets : flèche ← du clavier → onglet précédent, avec le focus ({o["sel"]}, {o["focus"]!r})')
+    pg.keyboard.press('End'); pg.wait_for_timeout(150); s.check(tabs(pg)['sel'] == ['mkt'], 'onglets : touche Fin → dernier onglet')
+    pg.click('#modalRoot .sh-ensbtn'); pg.wait_for_timeout(300); pg.click('#modalRoot .sh-ens-ok'); pg.wait_for_timeout(300)
+    s.check(tabs(pg)['sel'] == ['mkt'], 'onglets : l\'onglet choisi reste ouvert après la vue d\'ensemble')
+    pg.click('#modalRoot [role=tab][data-tab=copy]'); pg.click('#modalRoot #shPanC [data-edit]'); pg.wait_for_timeout(300)
+    s.check(pg.locator('#modalRoot #shPanC .sh-editor[data-ed="s3"]').count() == 1, 'onglets : « Modifier » ouvre la modification dans l\'onglet')
+    pg.evaluate("document.querySelector('#modalRoot .sh-editor [name=notes]').value='Échangée'"); pg.click('#modalRoot .sh-editor [type=submit]'); pg.wait_for_timeout(400)
+    o = tabs(pg); s.check('Échangée' in o['copyTxt'] and o['sel'] == ['copy'] and o['copy'] == 's3', f'onglets : modification enregistrée, l\'onglet reste sur l\'exemplaire ({o["copy"]}, {o["copyTxt"][-60:]!r})')
+    open_entry(pg, 'solo'); o = tabs(pg)
+    s.check(o['tabs'] == ['Cet exemplaire', 'Marché'] and o['copy'] == 'solo' and o['gcIn'], f'onglets : un seul exemplaire → mêmes onglets ({o["tabs"]})')
+    pg.evaluate('closeModal()'); pg.evaluate("openCard('fr','sv09-099')"); pg.wait_for_selector('#modalRoot .sh-hero', timeout=20000); pg.wait_for_timeout(200); o = tabs(pg)
+    s.check(not o['tabs'] and o['price'] and o['sold'] and o['add'], f'onglets : carte non possédée → pas d\'onglets, le marché directement ({o["tabs"]}, prix {o["price"]})')
+    open_entry(pg, 'w'); o = tabs(pg)
+    s.check(not o['tabs'] and o['wish'] and o['price'], f'onglets : carte seulement dans la wishlist → marché et wishlist, sans onglets ({o["tabs"]}, {o["wish"]})')
+    s.errors(pg, 'onglets'); ctx.close()
+    ctx, pg = s.page(412, 780, coll=with_img(SAME + [dict(WISH, cardId='sv05-030', uid='ws')]), fakes=FAKES)
+    open_entry(pg, 's1'); pg.click('#modalRoot [role=tab][data-tab=mkt]'); pg.wait_for_timeout(200); o = tabs(pg)
+    s.check(o['wish'] and o['wishInMkt'], 'onglets : possédée et dans la wishlist → la wishlist est dans « Marché »')
+    s.errors(pg, 'onglets wishlist'); ctx.close()
+
 # teinte attendue (degrés HSL) du texte de chaque société ; None = gris (saturation faible)
 HUES = {'PSA': (345, 15), 'CGC': (200, 240), 'BGS': None, 'CCC': (160, 190), 'PCA': (255, 290), 'Collect Aura': (25, 50), 'Maison X': None}
 
@@ -407,11 +466,13 @@ def ecrans(s):
                     if g.get('miss') or g['overlap'] or not g['fit'] or g['bad'] or not g['inside'] or abs(g['side'][0] - g['side'][1]) > 1.5 or max(g['side']) > 12: s.check(False, f'{where} {uid} : boîtier correct dans la fiche ({g})')
                     elif safe: s.check(any(c.isdigit() for c in g['txt']), f'{where} {uid} : la note reste visible en Mode Safe')
                     out |= {f'[{c}] {m}' for c, m in pg.evaluate(AUDIT)}
+                    if pg.locator('#modalRoot [data-tab=mkt]').count():   # onglet Marché aussi (étape 3)
+                        pg.click('#modalRoot [data-tab=mkt]'); pg.wait_for_timeout(120); out |= {f'[{c}] {m} (Marché)' for c, m in pg.evaluate(AUDIT)}
                 s.check(not out, f'{where} : audit des étoiles, de la roue et du boîtier' + ('' if not out else ' — ' + ' | '.join(sorted(out))[:700]))
                 s.errors(pg, where); ctx.close()
 
 def body(s, only):
-    for name, f in (('vignette', vignette), ('meme', meme), ('roue', roue_t), ('haut', haut_t), ('ensemble', ensemble), ('couleurs', couleurs), ('extreme', extreme), ('ecrans', ecrans)):
+    for name, f in (('vignette', vignette), ('meme', meme), ('roue', roue_t), ('haut', haut_t), ('ensemble', ensemble), ('onglets', onglets), ('couleurs', couleurs), ('extreme', extreme), ('ecrans', ecrans)):
         if only in (None, name): f(s)
 
 SABOTAGES = {
@@ -464,6 +525,11 @@ SABOTAGES = {
     'nom-sous-paquet': {'css': '.sh-top{order:5}.sh{display:flex!important;flex-direction:column}', 'only': 'haut'},
     'nom-sous-croix': {'css': '.sh-name{margin-right:0!important}', 'only': 'haut'},
     'compte-lignes': {'js': [("nOwn=cs.reduce((a,x)=>a+(x.qty||1),0)", "nOwn=cs.reduce((a,x)=>a+1,0)")], 'only': 'haut'},
+    'onglets-tous-visibles': {'js': [("${st.tab==='mkt'?'':' hidden'}", "")], 'only': 'onglets'},
+    'onglets-non-possedee': {'js': [("const tabbed=cs.length>0", "const tabbed=true")], 'only': 'onglets'},
+    'onglets-sans-clavier': {'js': [("if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key==='Home'||e.key==='End')", "if(0)")], 'only': 'onglets'},
+    'onglet-oublie': {'js': [("st.tab=b.dataset.tab;", "")], 'only': 'onglets'},
+    'gradation-partout': {'js': [("gcTopBlock([c])", "gcTopBlock(copies())")], 'only': 'onglets'},
     'fleche-sans-nom': {'js': [('data-roue="1" aria-label="${esc(t(\'next_copy\'))}" title="${esc(t(\'next_copy\'))}"', 'data-roue="1"')], 'only': 'roue'},
 }
 

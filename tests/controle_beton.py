@@ -180,11 +180,12 @@ def run(selftest_patch=None, combos=(), datasets=('normal',), timing=True, varia
             if data == 'empty': return
             pg.evaluate("location.hash='#collection'"); pg.wait_for_timeout(400)
             modal('card sheet', "openEntry('u100')")
+            modal('card sheet · Marché tab', "openEntry('u100')", lambda: (pg.evaluate("document.querySelector('#modalRoot [data-tab=mkt]')?.click()"), pg.wait_for_timeout(200)))
             def hist():
                 if safe:   # Mode Safe: the price block, and so the history button, is not shown at all
                     if pg.locator('#shHist').count(): add(where, 'safe', 'history button shown in Mode Safe')
                     return
-                pg.click('#shHist'); pg.wait_for_function("document.querySelector('.sh-hbody')&&!document.querySelector('.sh-hload')", timeout=8000)
+                pg.evaluate("document.querySelector('#modalRoot [data-tab=mkt]')?.click()"); pg.click('#shHist'); pg.wait_for_function("document.querySelector('.sh-hbody')&&!document.querySelector('.sh-hload')", timeout=8000)
             if data == 'normal':
                 modal('card sheet + history (v-149)', "openEntry('u5')", hist)
                 modal('card sheet (no price)', "openEntry('u101')")
@@ -222,7 +223,7 @@ def run(selftest_patch=None, combos=(), datasets=('normal',), timing=True, varia
                                     pg.evaluate("location.hash='#data'"); pg.wait_for_timeout(500); check(pg, where + ' | settings (signed in)', safe)
                                     pg.evaluate('openAccount()'); pg.wait_for_timeout(500); check(pg, where + ' | account', safe)
                                     pg.evaluate("closeModal();location.hash='#collection'"); pg.wait_for_timeout(300)
-                                    pg.evaluate("openEntry('u5')"); pg.wait_for_timeout(500); pg.click('#shHist')
+                                    pg.evaluate("openEntry('u5')"); pg.wait_for_timeout(500); pg.evaluate("document.querySelector('#modalRoot [data-tab=mkt]')?.click()"); pg.click('#shHist')
                                     pg.wait_for_function("document.querySelector('.sh-hbody')&&!document.querySelector('.sh-hload')", timeout=8000)
                                     check(pg, where + ' | history with server readings', safe)
                                 except Exception as ex: add(where, 'run', 'signed-in test could not finish: ' + str(ex).split('\n')[0])

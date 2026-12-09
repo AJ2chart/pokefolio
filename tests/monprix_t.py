@@ -49,11 +49,14 @@ def valeur(s):
     s.check(norm(good) in norm(txt) and norm(bad) not in norm(txt), f'valeur : vignette de Collection à {good}, jamais {bad}')
     s.errors(pg, 'valeur'); ctx.close()
 
+def mkt(pg):   # fiche en onglets (brief fiche-onglets.md) : le prix est dans « Marché » (carte possédée)
+    pg.wait_for_selector('#modalRoot .sh-hero', timeout=20000); pg.evaluate("document.querySelector('#modalRoot [data-tab=mkt]')?.click()")
+
 def fiche(s):
     ctx, pg = s.page(coll=COLL, fakes={'api.tcgdex.net': tcgdex})
     cal = pg.evaluate("t('my_cal',{g:'§'}).split('§')[0]")
     for uid, want, calee in (('raikou', 160, False), ('calee', 15.63, True)):
-        pg.evaluate(f"openEntry({json.dumps(uid)})"); pg.wait_for_selector('.sh-price .sh-pval', timeout=20000)
+        pg.evaluate(f"openEntry({json.dumps(uid)})"); mkt(pg); pg.wait_for_selector('.sh-price .sh-pval', timeout=20000)
         box = pg.inner_text('.sh-price'); exp = pg.evaluate(f'fmtEur({want})')
         s.check(exp in box, f'fiche {uid} : montant {exp} (lu : {box[:120]!r})')
         s.check((cal in box) == calee, f'fiche {uid} : « {cal.strip()} » ' + ('affiché' if calee else 'absent (écart démesuré)'))
@@ -65,16 +68,16 @@ def saisie(s):
     def type_my(v):
         pg.click('#myEdit'); pg.fill('#myForm input[name=v]', str(v)); pg.click('#myForm button[type=submit]'); pg.wait_for_timeout(400)
     my = lambda u: pg.evaluate(f"(e=>e&&e.myPrice)(collection.find(x=>x.uid==={json.dumps(u)}))")
-    pg.evaluate("openEntry('suspecte')"); pg.wait_for_selector('#myEdit', timeout=20000); type_my(160)
+    pg.evaluate("openEntry('suspecte')"); mkt(pg); pg.wait_for_selector('#myEdit', timeout=20000); type_my(160)
     m = my('suspecte'); s.check(bool(m) and not (m.get('est') or 0) > 0, f'saisie : prix Cardmarket suspect (0,43 €) jamais gardé comme référence ({m})')
     v = pg.evaluate("entryValue(collection.find(x=>x.uid==='suspecte'))"); s.check(v == 160, f'saisie : valeur = prix saisi, 160 € (lu : {v})')
     pg.evaluate('closeModal()'); pg.wait_for_timeout(300)
-    pg.evaluate("openEntry('credible')"); pg.wait_for_selector('#myEdit', timeout=20000); type_my(15)
+    pg.evaluate("openEntry('credible')"); mkt(pg); pg.wait_for_selector('#myEdit', timeout=20000); type_my(15)
     m = my('credible'); s.check(bool(m) and (m.get('est') or 0) > 0, f'saisie : prix crédible gardé comme référence ({m})')
     pg.evaluate('closeModal()'); pg.wait_for_timeout(300)
     # « mon prix » typed before the card is added: the reference must follow the new copy
     n0 = pg.evaluate('collection.length')
-    pg.evaluate("openCard('fr','sv03-077')"); pg.wait_for_selector('#myEdit', timeout=20000); type_my(15)
+    pg.evaluate("openCard('fr','sv03-077')"); mkt(pg); pg.wait_for_selector('#myEdit', timeout=20000); type_my(15)
     pg.click('#shCta'); pg.wait_for_timeout(500)
     e = pg.evaluate("collection.find(x=>x.cardId==='sv03-077')")
     s.check(pg.evaluate('collection.length') == n0 + 1 and bool(e), 'saisie avant ajout : la carte est ajoutée')

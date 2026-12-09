@@ -37,7 +37,8 @@ Suite de `roue-pile-boucle.md` (paquet qui boucle v-176, carte ≈ 60 % de l'éc
 ### Choix de Claude, à valider par l'utilisateur
 - Le bloc wishlist (♥ dans la wishlist, prioritaire, alerte de prix) va dans l'onglet « Marché ».
 - L'illustrateur passe dans « Plus de détails » du Marché.
-- Le formulaire « Ajouter un exemplaire » s'ouvre sous les onglets (comme aujourd'hui sous la liste), onglets masqués pendant la saisie.
+- Le formulaire « Ajouter un exemplaire » s'ouvre sous les onglets (comme aujourd'hui sous la liste). Étape 3 : les onglets restent affichés pendant
+  la saisie (le formulaire n'a pas de bouton Annuler : masquer les onglets laissait sans retour possible).
 - Petit écran (320 px ou très bas) : la carte se réduit pour que les onglets restent visibles ; jamais rognée.
 - Une ligne d'exemplaire ×3 (quantité) compte pour 3 dans « 4 exemplaires » mais reste **une** carte du paquet et de la grille (badge ×3).
 
@@ -69,3 +70,11 @@ _Retours à noter ici._
     Au doigt, si la grille défile (beaucoup d'exemplaires), 0,25 s de maintien avant de soulever, pour garder le défilement.
   - Échap : l'écouteur de la vue arrête la propagation, sinon le Échap global (`interface.js`) fermait toute la fiche.
   - Non testable ici : appui long et vibration au doigt sur un vrai téléphone (la souris de test simule le geste).
+- Étape 3 (v-180) : tests `--only onglets` écrits avant le code ; l'audit `ecrans` passe aussi sur l'onglet Marché. Onglets = vrais `role=tab` / `tabpanel`
+  (← → Début Fin, un seul onglet atteignable par Tab), bascule sans redessiner (attribut `hidden`), onglet gardé dans `st.tab` à chaque redessin.
+  - « Cet exemplaire » (`copyRow`) : état ou note, version, ×N, « Acheté le », cases Valeur / Payé / Gain (`.money` sur la case entière pour le Mode Safe),
+    vérification pour la gradation de **cet** exemplaire (`gcTopBlock([c])`), Modifier avec son libellé. Le bloc de gradation pour tous en haut de fiche disparaît.
+  - Illustrateur dans « Plus de détails » (ex-« Détail des prix »), aussi en Mode Safe et sans prix.
+  - Piège : `gradation_t` sabotait la ligne `${gcTopBlock(cs)}` du haut de fiche → sabotage déplacé sur l'appel de l'onglet.
+  - Fiche plus courte sur ordinateur : l'ombre d'une carte seule passait sous la barre du bas (vu par `--only haut` à 1366 × 800) → place réservée sous le paquet.
+  - `monprix_t` et `controle_beton.py` cherchaient le prix dans la fiche ouverte : ils ouvrent d'abord l'onglet « Marché » ; le contrôle vérifie aussi la fiche onglet Marché ouvert.

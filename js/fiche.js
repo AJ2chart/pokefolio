@@ -150,7 +150,9 @@ async function openSheet(lang,id,opts={}){
   }
   function clearMy(){myTargets().forEach(x=>{if(x.myPrice){delete x.myPrice;x.upd=Date.now()}});st.pendingMy=null;saveCollection();render()}
   function priceHero(){
-    if(settings.hidePrices)return `<div class="sh-price safe">🛡 ${t('safe_prices')}</div>`;
+    const illu=card.illu?`<div class="sh-illu">${t('illustrator')} : ${esc(card.illu)}</div>`:'';   // « Plus de détails » (brief fiche-onglets.md)
+    const illuDet=illu?`<details class="sh-pdet"><summary><span>${t('price_detail')}</span></summary><div class="sh-pdet-in">${illu}</div></details>`:'';
+    if(settings.hidePrices)return `<div class="sh-price safe">🛡 ${t('safe_prices')}${illuDet}</div>`;
     const p=priceFor(st.variant),my=myOf();
     const pnum=printedNum(card.setId,card.localId,card.off,lang);
     const buying=!!wishE()&&!copies().length;
@@ -168,7 +170,7 @@ async function openSheet(lang,id,opts={}){
         card.setId,num].join(' '):['pokemon',card.name,pnum].join(' '))}">${t('sold_alt')} ↗</a></div>`;
     const links=`<div class="sh-links"><a target="_blank" rel="noopener" href="${esc(ebayUrl((lang==='en'&&card.nameEn)||card.name,pnum,card.setName,'',lang,card.setId,true,gameOf(id),id))}">eBay ↗</a><a target="_blank" rel="noopener" href="${esc(cmUrl(card.nameEn||card.name,card.setName,gameOf(id),d?.mgcm))}">Cardmarket ↗</a></div>`;
     const own=copies().find(x=>x.variant===st.variant)||wishE();
-    const det=`<details class="sh-pdet"${st.detOpen?' open':''}><summary><span>${t('price_detail')}</span>${links}</summary><div class="sh-pdet-in">${d?pricesBlock(d,st.variant):''}</div></details>`;
+    const det=`<details class="sh-pdet"${st.detOpen?' open':''}><summary><span>${t('price_detail')}</span>${links}</summary><div class="sh-pdet-in">${illu}${d?pricesBlock(d,st.variant):''}</div></details>`;
     if(st.myEdit){
       const cur=my?myValue(my,p?.value):(p?.value||'');
       return `<div class="sh-price"><div class="sh-plab">${p?`${t('est_price')} · ${t('v_'+st.variant)}`:t('est_price')}</div>${p?`<div class="sh-pval">${fmtEur(p.value)}</div>`:`<div class="muted" style="margin:6px 0 2px">${t('no_price')}</div>`}
@@ -204,7 +206,7 @@ async function openSheet(lang,id,opts={}){
       ${sold}
       <div class="sh-myrow"><span class="muted small">${t('my_q')}</span><button type="button" class="linkbtn acc" id="myEdit">${t('my_cta')}</button></div>
       ${det}</div>`;
-    if(!p)return `<div class="sh-price"><div class="sh-plab">${t('est_price')}</div><div class="muted" style="margin:6px 0 2px">${t('no_price')}</div>${sold}<div class="sh-myrow"><span class="muted small">${t('my_q')}</span><button type="button" class="linkbtn acc" id="myEdit">${t('my_cta')}</button></div></div>`;
+    if(!p)return `<div class="sh-price"><div class="sh-plab">${t('est_price')}</div><div class="muted" style="margin:6px 0 2px">${t('no_price')}</div>${sold}<div class="sh-myrow"><span class="muted small">${t('my_q')}</span><button type="button" class="linkbtn acc" id="myEdit">${t('my_cta')}</button></div>${illuDet}</div>`;
     const hist=own?.hist?.length>=3?own.hist.map(h=>h.v):null;
     const series=hist||[p.avg30,p.avg7,p.avg1,p.trend];
     const sv=series.filter(v=>v>0);const chg=sv.length>=2?(sv[sv.length-1]-sv[0])/sv[0]*100:null;
@@ -219,16 +221,22 @@ async function openSheet(lang,id,opts={}){
       ${det}
     </div>`;
   }
+  // onglet « Cet exemplaire » (brief fiche-onglets.md) : l'exemplaire du dessus du paquet
   function copyRow(c){
-    const v=entryValue(c),ch=c.buy>0&&v!=null?(v-c.buy)/c.buy*100:null;
-    const sub=[c.buy?`<span class="money">${t('bought')} ${fmtEur(c.buy)}</span>`:'',c.date&&c.buy?t('on_date',{d:fmtDate(c.date)}):'',c.manual>0?`<span class="money">${t('manual_short')}</span>`:c.myPrice?.v>0?`<span class="money my-tag">${t('my_price_l')}</span>`:'',c.grade?.cert?`cert. ${esc(c.grade.cert)}`:'',c.alert?`🔔 <span class="money">${c.alert.dir==='below'?'≤':'≥'} ${fmtEur(c.alert.price)}</span>`:'',c.notes?esc(c.notes):''].filter(Boolean).join(' · ');
-    return `<div class="sh-copy ${st.focus===c.uid?'focus':''} ${st.editing===c.uid?'open':''}" data-copy="${c.uid}">
-      <div class="q">×${c.qty||1}</div>
-      <div class="t"><div>${t('v_'+c.variant)} · ${esc(c.cond||'NM')}${c.grade?.co?` <span class="gbadge" data-co="${esc(c.grade.co)}">${esc(gradeStr(c))}</span>`:gcSt(c)?' '+gcBadge(c.gc,true):''}</div>${sub?`<div>${sub}</div>`:''}</div>
-      <div class="v money">${v!=null?fmtEur(v*(c.qty||1)):'—'}${ch!=null?`<small class="${ch>=0?'pos':'neg'}">${fmtPct(ch)}</small>`:c.manual>0?`<small>${t('manual_tag')}</small>`:''}</div>
-      <button type="button" class="sh-edit" data-edit="${c.uid}" aria-label="${esc(t('edit'))}" title="${esc(t('edit'))}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></button>
-      <button type="button" class="sh-edit sh-del" data-qdel="${c.uid}" aria-label="${esc(t((c.qty||1)>1?'del_one':'delete'))}" title="${esc(t((c.qty||1)>1?'del_one':'delete'))}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
-    </div>${st.editing===c.uid?editor(c):''}`;
+    const q=c.qty||1,v=entryValue(c),gain=c.buy>0&&v!=null?(v-c.buy)*q:null;
+    const fact=(k,val,cls='')=>`<div class="sh-fact money"><dt>${k}</dt><dd class="${cls}">${val}</dd></div>`;
+    const sub=[c.manual>0?`<span class="money">${t('manual_short')}</span>`:c.myPrice?.v>0?`<span class="money my-tag">${t('my_price_l')}</span>`:'',c.grade?.cert?`cert. ${esc(c.grade.cert)}`:'',
+      c.alert?`🔔 <span class="money">${c.alert.dir==='below'?'≤':'≥'} ${fmtEur(c.alert.price)}</span>`:'',c.notes?esc(c.notes):''].filter(Boolean).join(' · ');
+    return `<div class="sh-copy" data-copy="${c.uid}">
+      <div class="sh-ex-top"><div class="sh-ex-what">${c.grade?.co?`<span class="gbadge" data-co="${esc(c.grade.co)}">${esc(gradeStr(c))}</span>`:`<span class="sh-ex-cond">${esc(c.cond||'NM')}</span>`}${
+        ''}<span>${t('v_'+c.variant)}${q>1?` · ×${q}`:''}</span></div>
+      <button type="button" class="btn btn-sm sh-ex-edit" data-edit="${c.uid}" aria-expanded="${st.editing===c.uid}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg> ${t('edit')}</button>
+      <button type="button" class="sh-edit sh-del" data-qdel="${c.uid}" aria-label="${esc(t((c.qty||1)>1?'del_one':'delete'))}" title="${esc(t((c.qty||1)>1?'del_one':'delete'))}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div>
+      ${c.date?`<div class="sh-ex-date">${t('bought_on',{d:fmtDate(c.date)})}</div>`:''}
+      <dl class="sh-facts">${fact(t('ex_value'),v!=null?fmtEur(v*q):'—')}${c.buy>0?fact(t('ex_paid'),fmtEur(c.buy*q)):''}${
+        gain!=null?fact(t('ex_gain'),`${gain>=0?'+':'−'}${fmtEur(Math.abs(gain))} <small>${fmtPct(gain/(c.buy*q)*100)}</small>`,gain>=0?'pos':'neg'):''}</dl>
+      ${sub?`<div class="sh-ex-sub">${sub}</div>`:''}
+    </div>${c.grade?.co?'':gcTopBlock([c])}${st.editing===c.uid?editor(c):''}`;
   }
   function editor(c){
     const vs=[...new Set([...variants,c.variant])];
@@ -293,6 +301,9 @@ async function openSheet(lang,id,opts={}){
     const cs=copies(),w=wishE(),nOwn=cs.reduce((a,x)=>a+(x.qty||1),0);
     const tot=cs.reduce((a,x)=>{const v=entryValue(x);return v!=null?a+v*(x.qty||1):a},0);
     const scroller=document.getElementById('ov'),keep=scroller?scroller.scrollTop:0;
+    const tabbed=cs.length>0;st.tab=st.tab||'copy';   // carte non possédée : pas d'onglet « Cet exemplaire », le marché directement
+    const mkt=`${priceHero()}
+        ${w?`<div class="sh-wish"><span>${HEART}${t('in_wish')}</span><button type="button" class="linkbtn sh-prio ${w.prio?'on':''}" id="shPrio">${w.prio?'★':'☆'} ${t('prio')}</button><button type="button" class="linkbtn" id="shAlert">🔔 ${w.alert?(settings.hidePrices?t('al_active'):`${w.alert.dir==='below'?'≤':'≥'} ${fmtEur(w.alert.price)}`):t('al_short')}</button></div>`:''}`;
     m.setAttribute('aria-labelledby','shName');   // the window is announced by the card name
     m.innerHTML=`<button class="iconbtn mclose" id="mclose" aria-label="${t('close')}">✕</button>
     <div class="sh ${compact?'compact':''}">
@@ -304,11 +315,10 @@ async function openSheet(lang,id,opts={}){
       </div>
       <div class="sh-hero">${hero(cs)}</div>
       <div class="sh-main">
-        ${card.illu?`<div class="sh-illu">${t('illustrator')} : ${esc(card.illu)}</div>`:''}
-        ${gcTopBlock(cs)}
-        ${priceHero()}
-        ${w?`<div class="sh-wish"><span>${HEART}${t('in_wish')}</span><button type="button" class="linkbtn sh-prio ${w.prio?'on':''}" id="shPrio">${w.prio?'★':'☆'} ${t('prio')}</button><button type="button" class="linkbtn" id="shAlert">🔔 ${w.alert?(settings.hidePrices?t('al_active'):`${w.alert.dir==='below'?'≤':'≥'} ${fmtEur(w.alert.price)}`):t('al_short')}</button></div>`:''}
-        ${cs.length?`<div class="sh-cur">${copyRow(curCopy(cs))}</div>`:''}
+        ${tabbed?`<div class="sh-tabs" role="tablist" aria-label="${esc(t('sh_tabs'))}">${[['copy','tab_copy','shPanC'],['mkt','tab_mkt','shPanM']].map(([k,l,pn])=>
+          `<button type="button" role="tab" class="sh-tab" id="shTab_${k}" data-tab="${k}" aria-controls="${pn}" aria-selected="${st.tab===k}" tabindex="${st.tab===k?0:-1}">${t(l)}</button>`).join('')}</div>
+        <div class="sh-tabp sh-cur" role="tabpanel" id="shPanC" aria-labelledby="shTab_copy"${st.tab==='mkt'?' hidden':''}>${copyRow(curCopy(cs))}</div>
+        <div class="sh-tabp" role="tabpanel" id="shPanM" aria-labelledby="shTab_mkt"${st.tab==='mkt'?'':' hidden'}>${mkt}</div>`:mkt}
         ${st.addOpen?`<div class="sh-sec" id="shAddSec">${cs.length?t('add_copy'):t('add_btn')}</div>${addForm()}`:''}
       </div>
     </div>
@@ -327,6 +337,12 @@ async function openSheet(lang,id,opts={}){
     const roue=m.querySelector('.sh-roue');
     if(roue)bindPile(roue);
     bindEns();
+    const tl=m.querySelector('.sh-tabs');
+    if(tl){const tb=[...tl.querySelectorAll('[role=tab]')];
+      const sel=b=>{st.tab=b.dataset.tab;tb.forEach(x=>{const on=x===b;x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1;document.getElementById(x.getAttribute('aria-controls')).hidden=!on})};
+      tb.forEach(b=>b.onclick=()=>sel(b));
+      tl.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key==='Home'||e.key==='End'){e.preventDefault();
+        const n=tb.length,i=tb.indexOf(document.activeElement),j=e.key==='Home'?0:e.key==='End'?n-1:(i+(e.key==='ArrowRight'?1:-1)+n)%n;sel(tb[j]);tb[j].focus()}})}
     bindPrice();
     const al=m.querySelector('#shAlert');if(al)al.onclick=()=>openAlertSheet(wishE().uid);
     const pr=m.querySelector('#shPrio');if(pr)pr.onclick=()=>{const w=wishE();w.prio=!w.prio;w.upd=Date.now();saveCollection();render();draw()};
@@ -442,7 +458,7 @@ async function openSheet(lang,id,opts={}){
   function bindRow(){
     m.querySelectorAll('.sh-cur [data-edit]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();st.editing=st.editing===b.dataset.edit?null:b.dataset.edit;st.slide=b.dataset.edit;draw();
       m.querySelector('.sh-editor')?.scrollIntoView({block:'nearest',behavior:'smooth'})});
-    m.querySelectorAll('.sh-cur [data-copy]').forEach(r=>r.onclick=()=>r.querySelector('[data-edit]').click());
+    m.querySelectorAll('.sh-cur [data-gcgo]').forEach(b=>b.onclick=()=>gcOpen(b.dataset.gcgo));
     m.querySelectorAll('.sh-cur [data-qdel]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();delCopy(b.dataset.qdel,true)});
   }
   function bindRest(){

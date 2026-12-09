@@ -752,7 +752,7 @@ SABOTAGES = {
     'filtre inopérant':  {'js': [('&&(!cfilter.gc||gcFilterOk(e,cfilter.gc)));', ');')], 'only': 'parcours'},
     'filtre caché':      {'js': [("    ${gcFilterRow(owned)}\n", '')], 'only': 'parcours'},
     'pas vérifiées':     {'js': [("k==='none'?!e.gc&&!e.grade?.co:", "k==='none'?!e.gc:")], 'only': 'parcours'},
-    'bouton replié':     {'js': [('        ${gcTopBlock(cs)}\n', '')], 'only': 'parcours'},
+    'bouton replié':     {'js': [('${c.grade?.co?\'\':gcTopBlock([c])}', '')], 'only': 'parcours'},
     'résumé absent':     {'js': [("${gcBadge(g,true)} <b>${esc(gcSummary(g))}</b>", "")], 'only': 'parcours'},
     'pas un pixel':      {'js': [("set(GC.sel,F.L[GC.sel]+(+b.dataset.gcstep))", "set(GC.sel,F.L[GC.sel]+5*(+b.dataset.gcstep))")], 'only': 'parcours'},
     'direct différent':  {'js': [("if(F.show)live.innerHTML=gcLiveHtml(gcRatio(F.L),f);", "if(F.show)live.innerHTML=gcLiveHtml(gcRatio({...F.L,il:F.L.il+6}),f);")], 'only': 'parcours'},
