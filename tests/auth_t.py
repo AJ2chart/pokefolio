@@ -41,6 +41,9 @@ def body(s, only):
     if only in (None, 'recovery'): recovery(s)
     if only in (None, 'layout'): layout(s)
 
+def settle(pg):   # the app's own history.back() after closing a window is over (see the reloads of recovery)
+    pg.wait_for_function('!backPending&&!backInFlight&&!ignorePop', timeout=10000); pg.wait_for_timeout(200)
+
 def flows(s):
     ctx, pg = s.page(1280, 800, coll=[entry(1), entry(2)])
     pg.evaluate(FAKE_SB)
@@ -203,7 +206,9 @@ def recovery(s):
             pg.click('#rBack'); pg.wait_for_timeout(150)
             s.check(pg.evaluate(shown), f'recovery: « choose a new one » brings the form back ({how})')
     # still there after a reload of the page (the flag lives in sessionStorage)
-    pg.reload(); s.ready(pg); pg.wait_for_function('typeof window.__cb==="function"', timeout=10000)
+    # the app's own history moves (back / forward after closing a window) must be over first: on a 6× slower
+    # processor they were still running and aborted the reload (net::ERR_ABORTED, Contrôle béton du 9 déc.)
+    settle(pg); pg.reload(); s.ready(pg); pg.wait_for_function('typeof window.__cb==="function"', timeout=10000)
     pg.evaluate(f"__cb('INITIAL_SESSION',{SESSION})"); pg.wait_for_timeout(400)
     s.check(pg.evaluate(shown), 'recovery: after a reload, the « new password » window comes back')
     # keep the old password: closed for good, other windows work again
@@ -211,7 +216,7 @@ def recovery(s):
     s.check(not pg.evaluate("!!document.getElementById('ov')"), 'recovery: « keep the old password » closes it')
     pg.evaluate("openModal('<div class=\"mpad\"><h2 id=\"other\">X</h2></div>','sm')")
     s.check(pg.evaluate("!!document.getElementById('other')"), 'recovery: other windows open normally afterwards')
-    pg.evaluate("closeModal()"); pg.reload(); s.ready(pg); pg.wait_for_function('typeof window.__cb==="function"', timeout=10000)
+    pg.evaluate("closeModal()"); settle(pg); pg.reload(); s.ready(pg); pg.wait_for_function('typeof window.__cb==="function"', timeout=10000)
     pg.evaluate(f"__cb('INITIAL_SESSION',{SESSION})"); pg.wait_for_timeout(400)
     s.check(not pg.evaluate(shown), 'recovery: after « keep the old password », a reload does not bring it back')
     # saving a new password ends it too
