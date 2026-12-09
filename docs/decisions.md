@@ -74,5 +74,7 @@ Les décisions qui ne servent plus au quotidien (de plus d'un mois, ou déjà re
 - 9 déc. 2026 — Fil unique des chantiers : `docs/a-faire.md` remplace la vue d'ensemble du brief du 8 déc. et les « Prochaines étapes » des notes ; une idée rejoint un lot seulement si elle touche le même code et ne change pas son critère de fin, sinon « Plus tard » (choix de l'utilisateur).
 - 9 déc. 2026 — Contrôle béton (v-162 à v-181) validé par l'utilisateur, avec deux nouvelles règles : un élément caché se vérifie par ce qui est réellement affiché, et quand une fonction change de place dans la page, toutes les suites qui la touchent sont relancées (l'onglet « Marché » avait laissé un test en retard) ; détail dans `docs/tests.md`.
 
+- 9 déc. 2026 — Lot 1, règles d'historique validées par l'utilisateur : ne pas enregistrer de prix suspect ; une série par version ; un point par jour et par carte, sur 1 an ; variation calculée sur la valeur affichée ; hausse au-delà de × 5 en 7 jours signalée « à vérifier ».
+
 ## Idées gardées de côté
 - (aucune pour l'instant)

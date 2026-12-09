@@ -12,7 +12,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 
 - **Objectif** : les variations (liste « Hausses », graphique, plus-values) sont justes.
 - **Cas de test** : Groudon ×2 (111/103), Raikou-ex (136/103), Élekable (108/103), Méga-Sarmuraï-ex (118/103), cartes de Règne Delta. Les valeurs affichées sont des « mon prix » ; les hausses démesurées viennent de prix Cardmarket faux enregistrés tels quels dans l'historique.
-- **Règles proposées** (à valider au démarrage du lot) :
+- **Règles validées par l'utilisateur le 9 déc.** :
   - ne jamais enregistrer dans l'historique un prix jugé suspect (`priceCheck`) ;
   - une série d'historique par version (normale, reverse, holo) : un changement de version repart à zéro ;
   - au plus un point par jour et par carte, sur 1 an ;
@@ -26,7 +26,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 
 - **Objectif** : suivre les scellés dans l'app.
 - **Brief** : `docs/briefs/scelle-pokemon-fr.md`. S'il n'est pas encore dans le dépôt, le demander à l'utilisateur avant de commencer.
-- **Étape 0** (action de l'utilisateur d'abord) : télécharger les fichiers Cardmarket ; compter le scellé Pokémon et voir si le FR est séparé. Compte rendu dans le RETEX du brief.
+- **Étape 0** (fait par Claude, sans action de l'utilisateur) : un script dans `tools/` récupère les fichiers publics de Cardmarket (sans compte), compte le scellé Pokémon et voit si le FR est séparé. Compte rendu dans le RETEX du brief, puis arrêt : l'utilisateur décide avant l'étape 1. Seul cas où l'utilisateur intervient : si la source n'est pas accessible depuis l'environnement de Claude Code.
 - **Critère de fin** : compte rendu de l'étape 0 écrit, puis décision de l'utilisateur avant l'étape 1.
 
 ## 3. Formulaire « Ajouter un exemplaire » et « Modifier »
@@ -48,7 +48,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 ## 5. Test sur iPhone réel
 
 - **Objectif** : mesurer le problème de caméra signalé par le rapport d'analyse, avant toute décision sur Capacitor.
-- **Qui** : l'utilisateur fait le test. Claude ne code rien avant son retour.
+- **Qui** : l'utilisateur fait le test. Claude ne code rien avant son retour. **Bloqué pour l'instant** : pas d'iPhone disponible, en recherche d'un testeur. Le fil peut passer aux lots 3 et 4 avant.
 - **Critère de fin** : retour noté dans le RETEX du brief du scan.
 
 ## 6. Contrôle béton des v-162 à v-167
