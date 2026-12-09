@@ -12,6 +12,7 @@ import os, re, subprocess, time
 from commun import ROOT, Suite, main, entry
 
 REF = 'fdd451d'          # v-155 : dernier commit avec app.js en un seul fichier
+SPLIT = 'bb769a3'        # commit du découpage en js/*.js
 STRICT = "'use strict';"
 SCRIPTS = r'<script src="(js/[\w-]+\.js)\?v=[^"]*"></script>'
 
@@ -19,9 +20,12 @@ def git(*a): return subprocess.run(['git', '-C', ROOT, *a], capture_output=True,
 
 def split_files():
     """(where, [(name, text)]) : les fichiers js/ dans l'ordre de la page, au commit du découpage (ou dans le dossier s'il n'est pas encore enregistré)."""
-    added = git('log', '--diff-filter=A', '--format=%H', '--', 'js/etat.js').split()
-    if added:
-        c = added[-1]; names = re.findall(SCRIPTS, git('show', f'{c}:index.html'))
+    # commit du découpage fixé : dans une copie courte du dépôt (historique tronqué), « le 1er commit qui ajoute js/etat.js »
+    # désignait un commit bien plus récent et la comparaison échouait à tort (Contrôle béton du 9 déc.)
+    try: git('cat-file', '-e', f'{SPLIT}^{{commit}}')
+    except subprocess.CalledProcessError: raise SystemExit(f'commit du découpage {SPLIT} absent : copie courte du dépôt, lancer git fetch --unshallow')
+    if git('log', '--format=%H', '-1', '--', 'js/etat.js'):
+        c = SPLIT; names = re.findall(SCRIPTS, git('show', f'{c}:index.html'))
         return c[:7], [(n, git('show', f'{c}:{n}')) for n in names]
     names = re.findall(SCRIPTS, open(f'{ROOT}/index.html', encoding='utf-8').read())
     return 'dossier', [(n, open(f'{ROOT}/{n}', encoding='utf-8').read()) for n in names]
