@@ -200,6 +200,8 @@ def graph(s):
             ctx, pg = s.page(412, 915, settings={'lang': lang, 'hidePrices': safe, 'pricesAt': 9e12}, coll=[entry(1, hist=hist)])
             T = lambda k, **p: pg.evaluate('([k,p])=>t(k,p)', [k, p])
             pg.evaluate("openEntry('u1')")
+            # fiche en onglets (brief fiche-onglets.md) : prix et historique sont dans l'onglet « Marché » d'une carte possédée
+            pg.wait_for_selector('#modalRoot .sh-hero', timeout=20000); pg.click('#modalRoot [data-tab=mkt]')
             if safe:   # Mode Safe: the whole price block (History included) is replaced by « 🛡 prix masqués »
                 pg.wait_for_selector('.sh-price.safe')
                 s.check(pg.evaluate("!document.querySelector('#shHist,.sh-hist')") and
