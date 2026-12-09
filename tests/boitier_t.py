@@ -372,7 +372,7 @@ def tabs(pg): return pg.evaluate(f'({TABS})()')
 
 def onglets(s):
     same = [dict(e) for e in SAME] + [entry(34, uid='s4', cardId='sv05-030')]; same[2].update(buy=20, date='2026-11-02')   # 2 non gradés : la vérification ne montre que le sien
-    ctx, pg = s.page(412, 780, coll=with_img(same + [WISH, entry(80, uid='solo', cardId='sv07-080', buy=5)]), fakes=FAKES)
+    ctx, pg = s.page(412, 780, coll=with_img(same + [WISH, entry(80, uid='solo', cardId='sv07-080', buy=5, date='2026-11-03')]), fakes=FAKES)
     open_entry(pg, 's1'); o = tabs(pg)
     s.check(o['tabs'] == ['Cet exemplaire', 'Marché'] and o['sel'] == ['copy'], f'onglets : « Cet exemplaire » et « Marché », le premier ouvert ({o["tabs"]}, {o["sel"]})')
     s.check(all(o['ctl']) and o['ti'] == [0, -1], f'onglets : vrais onglets pour les lecteurs d\'écran (tab ↔ tabpanel, un seul atteignable par Tab) ({o["ctl"]}, {o["ti"]})')
@@ -389,6 +389,8 @@ def onglets(s):
     for k in range(4):
         seen.append(pg.evaluate("(()=>{const R=s=>Math.round(document.querySelector('#modalRoot '+s).getBoundingClientRect().top);return [R('.sh-hero'),R('.sh-tabs'),Math.round(document.querySelector('#modalRoot #shPanC').getBoundingClientRect().height)]})()"))
         pg.click('#modalRoot .sh-next'); pg.wait_for_timeout(450)
+    pg.click('#modalRoot [data-tab=mkt]'); pg.wait_for_timeout(150); pm = tabs(pg)['pmH']; pg.click('#modalRoot [data-tab=copy]'); pg.wait_for_timeout(150)
+    s.check(seen[0][2] <= pm, f'onglets : paquet mélangé, « Cet exemplaire » pas plus haut que « Marché » ({seen[0][2]} ≤ {pm} px)')
     s.check(len({tuple(x) for x in seen}) == 1, f'onglets : faire tourner le paquet avec « Cet exemplaire » ouvert ne décale rien (paquet, onglets, hauteur) ({seen})')
     pg.evaluate("document.getElementById('ov').scrollTop=0"); pg.wait_for_timeout(100)
     pg.click('#modalRoot .sh-next'); pg.wait_for_timeout(400); pg.click('#modalRoot .sh-next'); wait_cnt(pg, '3 / 4'); o = tabs(pg)
@@ -409,6 +411,10 @@ def onglets(s):
     pg.evaluate("document.querySelector('#modalRoot .sh-editor [name=notes]').value='Échangée'"); pg.click('#modalRoot .sh-editor [type=submit]'); pg.wait_for_timeout(400)
     o = tabs(pg); s.check('Échangée' in o['copyTxt'] and o['sel'] == ['copy'] and o['copy'] == 's3', f'onglets : modification enregistrée, l\'onglet reste sur l\'exemplaire ({o["copy"]}, {o["copyTxt"][-60:]!r})')
     open_entry(pg, 'solo'); o = tabs(pg)
+    # retour de l'utilisateur (9 déc., v-180) : avec « Cet exemplaire », la page bougeait un peu de haut en bas sous le doigt, pas avec « Marché »
+    # (bloc de gradation avec 3 lignes d'explication) → l'onglet n'est jamais plus haut que « Marché », même non gradé avec date et prix d'achat
+    pg.click('#modalRoot [data-tab=mkt]'); pg.wait_for_timeout(150); pm = tabs(pg)['pmH']; pg.click('#modalRoot [data-tab=copy]'); pg.wait_for_timeout(150)
+    s.check(0 < tabs(pg)['pcH'] <= pm, f'onglets : « Cet exemplaire » (non gradé, acheté, à vérifier) pas plus haut que « Marché » ({tabs(pg)["pcH"]} ≤ {pm} px)')
     s.check(o['tabs'] == ['Cet exemplaire', 'Marché'] and o['copy'] == 'solo' and o['gcIn'], f'onglets : un seul exemplaire → mêmes onglets ({o["tabs"]})')
     pg.evaluate('closeModal()'); pg.evaluate("openCard('fr','sv09-099')"); pg.wait_for_selector('#modalRoot .sh-hero', timeout=20000); pg.wait_for_timeout(200); o = tabs(pg)
     s.check(not o['tabs'] and o['price'] and o['sold'] and o['add'], f'onglets : carte non possédée → pas d\'onglets, le marché directement ({o["tabs"]}, prix {o["price"]})')
@@ -419,6 +425,11 @@ def onglets(s):
     open_entry(pg, 's1'); pg.click('#modalRoot [role=tab][data-tab=mkt]'); pg.wait_for_timeout(200); o = tabs(pg)
     s.check(o['wish'] and o['wishInMkt'], 'onglets : possédée et dans la wishlist → la wishlist est dans « Marché »')
     s.errors(pg, 'onglets wishlist'); ctx.close()
+    for vw, lang in ((360, 'en'), (360, 'fr'), (320, 'fr')):   # petits écrans : l'explication de la gradation ne rallonge pas l'onglet
+        ctx, pg = s.page(vw, 780, settings={'lang': lang}, coll=with_img([entry(80, uid='solo', cardId='sv07-080', buy=5, date='2026-11-03')]), fakes=FAKES)
+        open_entry(pg, 'solo'); pc = tabs(pg)['pcH']; pg.click('#modalRoot [data-tab=mkt]'); pg.wait_for_timeout(150); pm = tabs(pg)['pmH']
+        s.check(0 < pc <= pm, f'onglets {vw} {lang} : « Cet exemplaire » pas plus haut que « Marché » ({pc} ≤ {pm} px)')
+        s.errors(pg, f'onglets {vw} {lang}'); ctx.close()
 
 # teinte attendue (degrés HSL) du texte de chaque société ; None = gris (saturation faible)
 HUES = {'PSA': (345, 15), 'CGC': (200, 240), 'BGS': None, 'CCC': (160, 190), 'PCA': (255, 290), 'Collect Aura': (25, 50), 'Maison X': None}
@@ -539,6 +550,7 @@ SABOTAGES = {
     'onglets-sans-clavier': {'js': [("if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key==='Home'||e.key==='End')", "if(0)")], 'only': 'onglets'},
     'onglet-oublie': {'js': [("st.tab=b.dataset.tab;", "")], 'only': 'onglets'},
     'onglet-cache-visible': {'css': '.sh-tabp[hidden]{display:block!important}', 'only': 'onglets'},
+    'explication-longue': {'css': '.sh-cur .gc-intro::after{content:" Mesure le centrage du recto et du verso, et regarde les bords et les coins avant d’envoyer la carte."}', 'only': 'onglets'},
     'onglet-hauteur-variable': {'js': [("pc.style.minHeight=h+'px'", "0")], 'only': 'onglets'},
     'gradation-partout': {'js': [("gcTopBlock([c])", "gcTopBlock(copies())")], 'only': 'onglets'},
     'fleche-sans-nom': {'js': [('data-roue="1" aria-label="${esc(t(\'next_copy\'))}" title="${esc(t(\'next_copy\'))}"', 'data-roue="1"')], 'only': 'roue'},

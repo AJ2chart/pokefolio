@@ -786,17 +786,19 @@ html[data-pill=l]{--pill:25px;--pillfs:13.5px;--pillic:17px;--pillx:13px}
 .sh-tabs{display:flex;gap:4px;margin:2px 0 12px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 .sh-tab{flex:1;min-height:40px;border:0;border-radius:9px;background:none;color:var(--muted);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .sh-tab[aria-selected=true]{background:var(--accent);color:#14161c}
-.sh-cur .sh-copy{display:block;cursor:default;margin-bottom:10px}
+.sh-cur .sh-copy{display:block;cursor:default;margin-bottom:8px;padding:10px 12px}
 .sh-cur{position:relative;display:flow-root}   /* marges contenues, comme dans la mesure */
 .sh-tabp[hidden]{display:none}
+.sh-cur .gc-top{margin:0;padding:8px 10px;gap:6px}   /* onglet « Cet exemplaire » pas plus haut que « Marché » (retour du 9 déc.) */
+.sh-cur .gc-intro{text-align:center}
 .sh-measure{position:absolute;top:0;left:0;right:0;visibility:hidden;pointer-events:none}
 .sh-ex-top{display:flex;align-items:center;gap:8px}
 .sh-ex-what{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-weight:600;font-size:14.5px}
 .sh-ex-cond{padding:2px 8px;border-radius:999px;background:var(--card2);font-size:13px}
 .sh-ex-edit{flex:none;display:inline-flex;align-items:center;gap:6px}
-.sh-ex-date{margin-top:8px;font-size:13px;color:var(--muted)}
-.sh-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 0}
-.sh-fact{min-width:0;padding:8px 10px;border-radius:10px;background:var(--card2)}
+.sh-ex-date{margin-top:4px;font-size:13px;color:var(--muted)}
+.sh-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 0}
+.sh-fact{min-width:0;padding:6px 10px;border-radius:10px;background:var(--card2)}
 .sh-fact dt{font-size:12px;color:var(--muted)}
 .sh-fact dd{margin:2px 0 0;font-weight:700;font-size:14.5px;overflow-wrap:anywhere}
 .sh-fact dd small{display:block;font-size:12px;font-weight:600}

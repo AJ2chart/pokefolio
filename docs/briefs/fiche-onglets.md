@@ -83,3 +83,7 @@ _Retours à noter ici._
   - Piège : `display:flow-root` sur le panneau l'emportait sur l'attribut `hidden` (onglet caché de nouveau visible) → `.sh-tabp[hidden]{display:none}` ;
     le test lisait l'attribut, il regarde maintenant l'affichage réel (`checkVisibility`). Règle utile au Contrôle béton : un élément caché par `hidden`
     se vérifie par son affichage, jamais par l'attribut seul.
+  - Précision de l'utilisateur : c'est la **page** qui bougeait un peu de haut en bas sous le doigt avec « Cet exemplaire », sur toutes les cartes,
+    pas avec « Marché » : l'onglet était plus haut (262 à 301 px contre 245, bloc de gradation avec 3 lignes d'explication), donc la fiche dépassait
+    juste l'écran. Explication raccourcie à une ligne (« Centrage, bords et coins avant l'envoi. »), bloc et cases resserrés : test « pas plus haut
+    que Marché » à 412 / 360 (FR, EN) / 320 px. Règle : quand deux onglets se partagent l'écran, le plus court ne doit pas être celui qui rallonge la page.
