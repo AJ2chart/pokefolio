@@ -15,7 +15,7 @@ run() {   # run <name> <command…>
 for f in js/*.js boot.js i18n.js icons.js sw.js tools/bump.mjs; do run "syntaxe $f" node --check "$f"; done
 run push_t node tests/push_t.mjs
 for s in version_t decoupage_t i18n_t css_t sw_t v150_t auth_t scanfail_t coll_t pentest_t a11y_t gains_t gradation_t scan_document_t monprix_t recherche_t liens_t tirer_t boitier_t; do run "$s" python3 "tests/$s.py"; done
-if [ $SLOW = 1 ]; then for s in v150_t decoupage_t auth_t scanfail_t coll_t gains_t gradation_t scan_document_t tirer_t; do run "$s --slow" python3 "tests/$s.py" --slow; done; fi
+if [ $SLOW = 1 ]; then for s in v150_t decoupage_t auth_t scanfail_t coll_t gains_t gradation_t scan_document_t tirer_t boitier_t; do run "$s --slow" python3 "tests/$s.py" --slow; done; fi
 [ -n "$REF" ] && run rendu_t python3 tests/rendu_t.py --ref "$REF"
 run controle_beton python3 tests/controle_beton.py
 if [ $ST = 1 ]; then
