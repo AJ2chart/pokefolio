@@ -69,6 +69,7 @@ Les décisions qui ne servent plus au quotidien (de plus d'un mois, ou déjà re
 - 8 déc. 2026 — v-178 publiée avec l'accord de l'utilisateur (fiche, étape 1 : haut de fiche nom + ✕, série · numéro · rareté, exemplaires et total, carte entière), après le contrôle complet à 0 point ; le bouton compteur ⊞ et la nouvelle phrase d'aide passent à l'étape 2.
 - 9 déc. 2026 — v-179 publiée avec l'accord de l'utilisateur (fiche, étape 2 : vue d'ensemble des exemplaires en grille de 3 colonnes, appui long ou bouton compteur, glisser pour ranger ; liste « Mes exemplaires » remplacée par l'exemplaire affiché seul jusqu'aux onglets), après le contrôle complet à 0 point.
 - 9 déc. 2026 — v-180 publiée avec l'accord de l'utilisateur (fiche, étape 3 : onglets « Cet exemplaire » et « Marché », carte non possédée → marché directement) : la fiche « variante C » est complète ; onglets gardés pendant l'ajout d'un exemplaire (le formulaire n'a pas d'Annuler).
+- 9 déc. 2026 — v-181 publiée avec l'accord de l'utilisateur, après son retour (la page bougeait un peu de haut en bas sous le doigt avec l'onglet « Cet exemplaire », pas avec « Marché ») : cet onglet n'est jamais plus haut que « Marché » (explication de la gradation raccourcie à « Centrage, bords et coins avant l'envoi. », cases resserrées) et garde la hauteur du plus grand exemplaire quand le paquet tourne.
 
 ## Idées gardées de côté
 - (aucune pour l'instant)
