@@ -72,6 +72,7 @@ Les décisions qui ne servent plus au quotidien (de plus d'un mois, ou déjà re
 - 9 déc. 2026 — v-181 publiée avec l'accord de l'utilisateur, après son retour (la page bougeait un peu de haut en bas sous le doigt avec l'onglet « Cet exemplaire », pas avec « Marché ») : cet onglet n'est jamais plus haut que « Marché » (explication de la gradation raccourcie à « Centrage, bords et coins avant l'envoi. », cases resserrées) et garde la hauteur du plus grand exemplaire quand le paquet tourne.
 
 - 9 déc. 2026 — Fil unique des chantiers : `docs/a-faire.md` remplace la vue d'ensemble du brief du 8 déc. et les « Prochaines étapes » des notes ; une idée rejoint un lot seulement si elle touche le même code et ne change pas son critère de fin, sinon « Plus tard » (choix de l'utilisateur).
+- 9 déc. 2026 — Contrôle béton (v-162 à v-181) validé par l'utilisateur, avec deux nouvelles règles : un élément caché se vérifie par ce qui est réellement affiché, et quand une fonction change de place dans la page, toutes les suites qui la touchent sont relancées (l'onglet « Marché » avait laissé un test en retard) ; détail dans `docs/tests.md`.
 
 ## Idées gardées de côté
 - (aucune pour l'instant)
