@@ -339,8 +339,8 @@ async function openSheet(lang,id,opts={}){
     bindEns();
     const tl=m.querySelector('.sh-tabs');
     if(tl){const tb=[...tl.querySelectorAll('[role=tab]')];
-      const sel=b=>{st.tab=b.dataset.tab;tb.forEach(x=>{const on=x===b;x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1;document.getElementById(x.getAttribute('aria-controls')).hidden=!on})};
-      tb.forEach(b=>b.onclick=()=>sel(b));
+      const sel=b=>{st.tab=b.dataset.tab;tb.forEach(x=>{const on=x===b;x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1;document.getElementById(x.getAttribute('aria-controls')).hidden=!on});fixCopyH()};
+      tb.forEach(b=>b.onclick=()=>sel(b));fixCopyH();
       tl.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key==='Home'||e.key==='End'){e.preventDefault();
         const n=tb.length,i=tb.indexOf(document.activeElement),j=e.key==='Home'?0:e.key==='End'?n-1:(i+(e.key==='ArrowRight'?1:-1)+n)%n;sel(tb[j]);tb[j].focus()}})}
     bindPrice();
@@ -453,6 +453,13 @@ async function openSheet(lang,id,opts={}){
     if(det)det.addEventListener('toggle',()=>{st.detOpen=det.open});
     const hb=m.querySelector('#shHist');if(hb)hb.onclick=()=>{st.histOpen=!st.histOpen;re()};
     const hp=m.querySelector('.sh-hist');if(hp)bindHistPanel(hp,copies().find(x=>x.variant===st.variant)||wishE(),st.variant);
+  }
+  // « Cet exemplaire » garde la hauteur du plus grand exemplaire : la fiche ne bouge pas quand le paquet tourne (retour du 9 déc., v-180)
+  function fixCopyH(){
+    const pc=m.querySelector('#shPanC'),cs=copies();if(!pc||pc.hidden||cs.length<2)return;
+    const ms=document.createElement('div'),ed=st.editing;ms.className='sh-measure';ms.setAttribute('aria-hidden','true');pc.appendChild(ms);st.editing=null;
+    let h=0;cs.forEach(c=>{ms.innerHTML=copyRow(c);h=Math.max(h,ms.offsetHeight)});st.editing=ed;ms.remove();
+    pc.style.minHeight=h+'px';
   }
   // l'exemplaire affiché sous le paquet : modifier, retirer 1 (redessiné quand le paquet tourne)
   function bindRow(){

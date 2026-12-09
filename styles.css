@@ -787,6 +787,9 @@ html[data-pill=l]{--pill:25px;--pillfs:13.5px;--pillic:17px;--pillx:13px}
 .sh-tab{flex:1;min-height:40px;border:0;border-radius:9px;background:none;color:var(--muted);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .sh-tab[aria-selected=true]{background:var(--accent);color:#14161c}
 .sh-cur .sh-copy{display:block;cursor:default;margin-bottom:10px}
+.sh-cur{position:relative;display:flow-root}   /* marges contenues, comme dans la mesure */
+.sh-tabp[hidden]{display:none}
+.sh-measure{position:absolute;top:0;left:0;right:0;visibility:hidden;pointer-events:none}
 .sh-ex-top{display:flex;align-items:center;gap:8px}
 .sh-ex-what{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-weight:600;font-size:14.5px}
 .sh-ex-cond{padding:2px 8px;border-radius:999px;background:var(--card2);font-size:13px}

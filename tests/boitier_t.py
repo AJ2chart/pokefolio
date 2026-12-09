@@ -356,7 +356,7 @@ def ensemble(s):
         s.errors(pg, f'ensemble {lang}'); ctx.close()
 
 # onglets « Cet exemplaire » / « Marché » (brief fiche-onglets.md, étape 3)
-TABS = r"""()=>{const q=s=>document.querySelector('#modalRoot '+s),R=x=>x.getBoundingClientRect(),vis=x=>!!x&&!x.closest('[hidden]')&&R(x).height>0;
+TABS = r"""()=>{const q=s=>document.querySelector('#modalRoot '+s),R=x=>x.getBoundingClientRect(),vis=x=>!!x&&x.checkVisibility()&&R(x).height>0;   // affichage réel : un display du CSS l'emporte sur l'attribut hidden
  const tabs=[...document.querySelectorAll('#modalRoot [role=tab]')],pc=q('#shPanC'),pm=q('#shPanM'),tl=q('[role=tablist]'),cta=q('.sheet-cta');
  const low=cta?Math.min(innerHeight,R(cta).top):innerHeight,ex=q('#shPanC .sh-copy');
  return {tabs:tabs.map(x=>x.textContent.trim()),sel:tabs.filter(x=>x.getAttribute('aria-selected')==='true').map(x=>x.dataset.tab),
@@ -382,6 +382,15 @@ def onglets(s):
     s.check(o['edit'] == 'Modifier', f'onglets : bouton « Modifier » dans l\'onglet ({o["edit"]!r})')
     s.check(not o['gcIn'] and not o['gcOut'], 'onglets : exemplaire gradé → pas de « Vérifier pour la gradation »')
     s.check(o['pcH'] <= o['low'] - 60, f'onglets : « Cet exemplaire » tient sur un écran ({o["pcH"]} px)')
+    # retour de l'utilisateur (9 déc., v-180) : léger décalage quand le paquet tourne avec « Cet exemplaire » ouvert (gradé sans bloc de
+    # gradation, non gradé avec) → l'onglet garde la hauteur du plus grand exemplaire, la fiche ne bouge pas, même descendue en bas
+    pg.evaluate("document.getElementById('ov').scrollTop=9999"); pg.wait_for_timeout(150)
+    seen = []
+    for k in range(4):
+        seen.append(pg.evaluate("(()=>{const R=s=>Math.round(document.querySelector('#modalRoot '+s).getBoundingClientRect().top);return [R('.sh-hero'),R('.sh-tabs'),Math.round(document.querySelector('#modalRoot #shPanC').getBoundingClientRect().height)]})()"))
+        pg.click('#modalRoot .sh-next'); pg.wait_for_timeout(450)
+    s.check(len({tuple(x) for x in seen}) == 1, f'onglets : faire tourner le paquet avec « Cet exemplaire » ouvert ne décale rien (paquet, onglets, hauteur) ({seen})')
+    pg.evaluate("document.getElementById('ov').scrollTop=0"); pg.wait_for_timeout(100)
     pg.click('#modalRoot .sh-next'); pg.wait_for_timeout(400); pg.click('#modalRoot .sh-next'); wait_cnt(pg, '3 / 4'); o = tabs(pg)
     s.check(o['copy'] == 's3' and o['gcU'] == ['s3'] and not o['gcOut'], f'onglets : le paquet tourne → l\'onglet montre le nouvel exemplaire, avec sa vérification pour la gradation ({o["copy"]}, {o["gcIn"]})')
     t3 = o['copyTxt']; s.check('NM' in t3 and 'Payé' in t3 and 'Gain' in t3 and 'Acheté le' in t3 and '2 nov. 2026' in t3, f'onglets : état, acheté le, valeur / payé / gain ({t3[:200]!r})')
@@ -529,6 +538,8 @@ SABOTAGES = {
     'onglets-non-possedee': {'js': [("const tabbed=cs.length>0", "const tabbed=true")], 'only': 'onglets'},
     'onglets-sans-clavier': {'js': [("if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key==='Home'||e.key==='End')", "if(0)")], 'only': 'onglets'},
     'onglet-oublie': {'js': [("st.tab=b.dataset.tab;", "")], 'only': 'onglets'},
+    'onglet-cache-visible': {'css': '.sh-tabp[hidden]{display:block!important}', 'only': 'onglets'},
+    'onglet-hauteur-variable': {'js': [("pc.style.minHeight=h+'px'", "0")], 'only': 'onglets'},
     'gradation-partout': {'js': [("gcTopBlock([c])", "gcTopBlock(copies())")], 'only': 'onglets'},
     'fleche-sans-nom': {'js': [('data-roue="1" aria-label="${esc(t(\'next_copy\'))}" title="${esc(t(\'next_copy\'))}"', 'data-roue="1"')], 'only': 'roue'},
 }

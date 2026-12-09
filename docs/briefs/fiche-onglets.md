@@ -78,3 +78,8 @@ _Retours à noter ici._
   - Piège : `gradation_t` sabotait la ligne `${gcTopBlock(cs)}` du haut de fiche → sabotage déplacé sur l'appel de l'onglet.
   - Fiche plus courte sur ordinateur : l'ombre d'une carte seule passait sous la barre du bas (vu par `--only haut` à 1366 × 800) → place réservée sous le paquet.
   - `monprix_t` et `controle_beton.py` cherchaient le prix dans la fiche ouverte : ils ouvrent d'abord l'onglet « Marché » ; le contrôle vérifie aussi la fiche onglet Marché ouvert.
+- v-181 (retour de l'utilisateur, 9 déc.) : léger décalage quand le paquet tourne avec « Cet exemplaire » ouvert (gradé : pas de bloc de gradation,
+  124 px ; non gradé : 289 px), rien avec « Marché ». L'onglet prend la hauteur du plus grand exemplaire (`fixCopyH`, mesure cachée de chaque `copyRow`).
+  - Piège : `display:flow-root` sur le panneau l'emportait sur l'attribut `hidden` (onglet caché de nouveau visible) → `.sh-tabp[hidden]{display:none}` ;
+    le test lisait l'attribut, il regarde maintenant l'affichage réel (`checkVisibility`). Règle utile au Contrôle béton : un élément caché par `hidden`
+    se vérifie par son affichage, jamais par l'attribut seul.
