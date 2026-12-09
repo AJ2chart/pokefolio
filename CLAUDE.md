@@ -2,6 +2,7 @@
 
 Gleamvault (ex-Pokéfolio) : app web installable (PWA) pour suivre sa collection de cartes à collectionner (Pokémon, Magic, One Piece) — recherche, prix, scan, wishlist, comptes synchronisés. En ligne sur https://aj2chart.github.io/pokefolio/ (GitHub Pages, branche `main`).
 
+- **Lots à faire : `docs/a-faire.md`** (fil unique ; un numéro de lot = un chantier, à faire seul, sans toucher aux autres lots).
 - Décisions : `docs/decisions.md` (à lire avant un chantier ; anciennes : `docs/decisions-archive.md`). Briefs : `docs/briefs/` (un par chantier, à lire en entier avant de commencer ; retours d'expérience dans sa section RETEX).
 - Notes détaillées et schéma : Projet claude.ai « Gleamvault » et page de notes https://claude.ai/artifact/GTX48nTMYfvcTdkUkd9y5a, inaccessibles d'ici (l'utile pour développer est ici ou dans `docs/`). **Elles font foi** ; relues seulement pour un chantier d'architecture. README et page de notes : mis à jour **seulement au Contrôle béton**.
 - `docs/carte-du-code.md` : quel fichier fait quoi — **à lire seulement si le chantier touche ces fichiers**.

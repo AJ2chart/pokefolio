@@ -1,0 +1,69 @@
+# À faire — fil unique des chantiers
+
+Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fais ce lot seulement, respecte son critère de fin, et ne touche à aucun autre lot. Si un lot n'a pas de brief dans `docs/briefs/` ou si un point n'est pas clair, demande avant de coder.
+
+**Idées qui arrivent en cours de route** : une idée rejoint un lot seulement si elle touche le même écran ou le même code **et** ne change pas le critère de fin du lot. Sinon elle va dans « 7. Plus tard ». Vérifie les deux conditions à chaque ajout.
+
+**Statut au 9 déc. 2026** : v-181 en ligne. Fiche carte (étapes 1 à 3) terminée.
+
+---
+
+## 1. Fiabilité des prix
+
+- **Objectif** : les variations (liste « Hausses », graphique, plus-values) sont justes.
+- **Cas de test** : Groudon ×2 (111/103), Raikou-ex (136/103), Élekable (108/103), Méga-Sarmuraï-ex (118/103), cartes de Règne Delta. Les valeurs affichées sont des « mon prix » ; les hausses démesurées viennent de prix Cardmarket faux enregistrés tels quels dans l'historique.
+- **Règles proposées** (à valider au démarrage du lot) :
+  - ne jamais enregistrer dans l'historique un prix jugé suspect (`priceCheck`) ;
+  - une série d'historique par version (normale, reverse, holo) : un changement de version repart à zéro ;
+  - au plus un point par jour et par carte, sur 1 an ;
+  - variation et écart calculés sur la valeur affichée (même prix) ;
+  - une hausse au-delà de × 5 en 7 jours est signalée « à vérifier », pas classée en tête ;
+  - seuil d'écart minimal en euros pour le classement (valeur à choisir, puis notée dans `docs/decisions.md`).
+- **Fichiers probables** : `js/prix.js` (`change7`, `pushHistory`), `js/vues.js` (`viewEvo`).
+- **Critère de fin** : les 4 cartes donnent une variation cohérente avec la valeur affichée ; un test permanent par cause ; contrôle complet à 0 point.
+
+## 2. Produits scellés
+
+- **Objectif** : suivre les scellés dans l'app.
+- **Brief** : `docs/briefs/scelle-pokemon-fr.md`. S'il n'est pas encore dans le dépôt, le demander à l'utilisateur avant de commencer.
+- **Étape 0** (action de l'utilisateur d'abord) : télécharger les fichiers Cardmarket ; compter le scellé Pokémon et voir si le FR est séparé. Compte rendu dans le RETEX du brief.
+- **Critère de fin** : compte rendu de l'étape 0 écrit, puis décision de l'utilisateur avant l'étape 1.
+
+## 3. Formulaire « Ajouter un exemplaire » et « Modifier »
+
+- **Objectif** : un formulaire sans listes déroulantes natives, cohérent avec la fiche (onglets « Cet exemplaire » / « Marché »).
+- **Maquette validée le 9 déc.** : https://claude.ai/artifact/HozisELmttFNkLSwengWzd
+- **Contenu** : Brute / Gradée en tête ; société et note en pastilles ; aperçu dans son boîtier ; achat sur une ligne ; valeur manuelle seulement pour une carte gradée ; alerte de prix déplacée dans « Marché » ; quantité en − / +.
+- **Fichiers** : `addForm` (`js/fiche.js`), `extraFields` (`js/prix.js`).
+- **Contraintes** : aucune donnée existante ne change de forme (import, synchro, export inchangés) ; Mode Safe ; textes FR et EN ; tests permanents.
+- **Critère de fin** : maquette reproduite ; Brute ↔ Gradée testé ; 320 et 412 px ; Mode Safe ; accord de l'utilisateur.
+
+## 4. Correctifs eBay et logos (lot 1)
+
+- **1a. Langue des ventes eBay** : une carte FR ramène des ventes EN. Filtre « Langue » dans l'adresse ; eBay.fr pour une carte FR, eBay.com pour une carte EN, quelle que soit la langue de l'interface ; 130point filtré aussi. Fichiers : `ebayUrl` (`js/interface.js`), `sold_alt` (`js/fiche.js`). Validation : 3 liens de cartes FR (dont une au nom identique en EN) ne montrent que des ventes FR, à confirmer par l'utilisateur.
+- **1b. Tuiles d'Ajouter qui se décalent** : le logo est supprimé après un échec de chargement (`data-err="rmp"`). Garder la case du logo, avec un visuel d'attente. Fichier : `renderAddHome` (`js/scan.js`). Même correction pour Magic et One Piece si le défaut y est aussi.
+- **1c. Annonces en cours sur une carte possédée** : lien secondaire « Annonces en cours ↗ » sous « Ventes conclues » (ligne `.sh-sold-alt`), textes FR et EN.
+- **Critère de fin** : un test permanent par point ; aucune tuile ne bouge entre le premier affichage et la fin des chargements.
+
+## 5. Test sur iPhone réel
+
+- **Objectif** : mesurer le problème de caméra signalé par le rapport d'analyse, avant toute décision sur Capacitor.
+- **Qui** : l'utilisateur fait le test. Claude ne code rien avant son retour.
+- **Critère de fin** : retour noté dans le RETEX du brief du scan.
+
+## 6. Contrôle béton des v-162 à v-167
+
+- **Objectif** : valider la gradation en deux temps.
+- **Quand** : sur demande de l'utilisateur, avant de publier la gradation dans sa version finale.
+- **Critère de fin** : rapport du contrôle béton à 0 alerte.
+
+## 7. Plus tard (à cadrer un par un)
+
+- **Détection de la carte sur une photo importée** dans la gradation. Piste : aligner `gcFind` (`js/gradation.js`) sur la détection de l'import du scan.
+- **Sécurité des données** : vérifier que les scellés passent par la synchro sans casser les anciennes versions (`MIN_VERSION`), et que sauvegarde et restauration couvrent les nouveaux types.
+- **Statistiques de portefeuille** : point de départ, l'onglet Valeur.
+- **Import multi-formats**.
+- **Frais et plateforme** dans l'historique d'achats et de ventes.
+- **Capacitor** : à reprendre à la publication, après le test iOS.
+
+**Idées** : (aucune pour l'instant)
