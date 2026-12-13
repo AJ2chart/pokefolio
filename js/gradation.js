@@ -197,14 +197,25 @@ function gcSkew(C){
   const side=Math.max(L(0)/Math.max(1e-9,L(2)),L(2)/Math.max(1e-9,L(0)),L(1)/Math.max(1e-9,L(3)),L(3)/Math.max(1e-9,L(1)));
   return{ang,side,bad:ang>GC_ANG||side>GC_SIDE};
 }
+// inclinaison du téléphone par rapport à la carte, en degrés, d'après ses 4 coins sur une photo w × h : points de fuite des deux
+// paires de côtés → normale au plan de la carte (caméra supposée de champ GC_FOV degrés sur le grand côté, centre optique au milieu)
+const GC_FOV=66;
+function gcTilt(C,w,h){
+  const P=C.map(([x,y])=>[x,y,1]),X=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const f=Math.max(w,h)/2/Math.tan(GC_FOV*Math.PI/360),d=v=>[v[0]-w/2*v[2],v[1]-h/2*v[2],f*v[2]];
+  const n=X(d(X(X(P[0],P[1]),X(P[3],P[2]))),d(X(X(P[1],P[2]),X(P[0],P[3])))),m=Math.hypot(...n);
+  return m?Math.acos(Math.min(1,Math.abs(n[2])/m))*180/Math.PI:0;
+}
 // guidage de la prise (13 déc. 2026, brief gradation-deux-modes, étape 1) : contour C trouvé sur l'aperçu w × h → premier conseil
 // non satisfait, dans l'ordre centrer, incliner moins, reculer / approcher (carte à ≈ 70 % de la photo) ; '' = bien placée.
-// L'inclinaison reprend pour l'instant le seuil de l'alerte de biais (gcSkew) ; l'étape 2 le rendra plus strict.
-const GC_GUIDE={ctr:0.08,fill:[0.5,0.85]};
+// Zone verte de l'inclinaison (étape 2) : GC_GUIDE.tilt degrés, réglé sur le banc le 13 déc. : la mesure se dégrade au-delà de 10°
+// (entrée de gamme, distorsion) et l'estimation varie de ± 20 % selon le champ du téléphone (55 à 78°) : 8° lus ≈ 10° au pire.
+// L'alerte de biais (gcSkew, GC_ANG) reste inchangée et s'applique aussi.
+const GC_GUIDE={ctr:0.08,fill:[0.5,0.85],tilt:8};
 function gcGuide(C,w,h){
   const cx=C.reduce((a,p)=>a+p[0],0)/4,cy=C.reduce((a,p)=>a+p[1],0)/4;
   if(Math.abs(cx/w-0.5)>GC_GUIDE.ctr||Math.abs(cy/h-0.5)>GC_GUIDE.ctr)return 'gc_guide_center';
-  if(gcSkew(C).bad)return 'gc_guide_tilt';
+  if(gcTilt(C,w,h)>GC_GUIDE.tilt||gcSkew(C).bad)return 'gc_guide_tilt';
   const L=i=>Math.hypot(C[(i+1)%4][0]-C[i][0],C[(i+1)%4][1]-C[i][1]),a=(L(0)+L(2))/2,b=(L(1)+L(3))/2;
   const fill=Math.max(Math.min(a,b)/Math.min(w,h),Math.max(a,b)/Math.max(w,h));
   return fill>GC_GUIDE.fill[1]?'gc_guide_back':fill<GC_GUIDE.fill[0]?'gc_guide_closer':'';

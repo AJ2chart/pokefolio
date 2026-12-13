@@ -1,5 +1,5 @@
 # « Vérifier pour la gradation » (js/gradation.js, 1er déc. 2026) : centrage recto ET verso, bords et coins, pastille et filtre.
-#   python3 tests/gradation_t.py [--selftest] [--slow] [--only mesure|biais|vide|grand|bois|etuis|faces|bareme|blanchiment|photo|sansbordure|galerie|camera|parcours|donnees|ecrans|precision]
+#   python3 tests/gradation_t.py [--selftest] [--slow] [--only mesure|biais|vide|grand|bois|etuis|faces|bareme|blanchiment|photo|sansbordure|galerie|camera|parcours|donnees|ecrans|precision|zoneverte]
 # Les photos sont fabriquées ici (Pillow + numpy) : carte au centrage connu (bordure, illustration, coins arrondis), posée sur un fond,
 # tournée, en vraie perspective, avec du grain et un léger flou. Rien n'est mis en dur : seuils et textes sont lus dans le code.
 # mesure      : recto et verso des 3 jeux (Pokémon jaune / verso bleu, Magic bordure noire / verso brun, One Piece) à 50/50, 55/45,
@@ -35,6 +35,8 @@
 # precision   : 13 déc. (brief gradation-deux-modes.md, étape 0) : banc de précision. Photos nettes, appareil incliné de 3 / 6 / 10°,
 #               distorsion en barillet, 3 profils de téléphone (définition, flou, grain, JPEG), photos « de vendeur » : erreur
 #               moyenne et maximale par groupe, jamais au-dessus de la référence PREC_REF ; objectif du brief affiché (INFO).
+# zoneverte   : 13 déc. (étape 2) : inclinaison estimée en degrés sur l'aperçu de la caméra (gcTilt) à ± 1° de 0 à 16° ; zone verte
+#               GC_GUIDE.tilt plus stricte que l'alerte de biais (12°, inchangée) ; 3° en dessous → bien placée, 3° au-dessus → « incline moins ».
 import base64, io, json, math, random, re
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -227,6 +229,34 @@ def precision(s, pg):
                 f'precision {grp} : erreur moyenne {a} (référence {avg}), maximale {m} (référence {mx}), impossibles {n} (référence {ko})')
     s.check(bool(PREC_REF), 'precision : référence notée dans PREC_REF')
 
+# aperçu de la caméra guidée (SCAN_PREVIEW px, contour cgDetect comme en direct) → inclinaison estimée et conseil du guidage
+PREVIEW = """async b64=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  const url=URL.createObjectURL(new Blob([u])),img=new Image();await new Promise((a,b)=>{img.onload=a;img.onerror=b;img.src=url});URL.revokeObjectURL(url);
+  const k=Math.min(1,SCAN_PREVIEW/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);
+  const x=cv.getContext('2d');x.drawImage(img,0,0,cv.width,cv.height);const o={d:x.getImageData(0,0,cv.width,cv.height).data,w:cv.width,h:cv.height};
+  const f=cgDetect(o,{max:SCAN_PREVIEW,lines:16});if(!f.corners||f.why)return{err:f.why||'none'};
+  return{tilt:Math.round(gcTilt(f.corners,o.w,o.h)*10)/10,guide:gcGuide(f.corners,o.w,o.h)}}"""
+def preview(pg, png): return pg.evaluate(PREVIEW, base64.b64encode(png).decode())
+
+def zoneverte(s, pg):
+    """Étape 2 du brief gradation-deux-modes : inclinaison estimée en degrés sur l'aperçu, zone verte GC_GUIDE.tilt."""
+    G = pg.evaluate('({tilt:GC_GUIDE.tilt,ang:GC_ANG,side:GC_SIDE,fov:GC_FOV})')
+    s.check(G['tilt'] < G['ang'] and G['ang'] == 12 and G['side'] == 1.15,
+            f'zoneverte: zone verte ({G["tilt"]}°) plus stricte que l\'alerte de biais, qui reste à 12° / côtés × 1,15 ({G})')
+    faces = [(g, face, bc, bg) for g, (fb, fbg, bb, bbg) in GAMES.items() for face, bc, bg in (('recto', fb, fbg), ('verso', bb, bbg))]
+    phone = {k: v for k, v in PHONES['milieu de gamme'].items() if k not in ('W', 'H')}
+    for i, (g, face, bc, bg) in enumerate(faces):
+        im = card_img(*PCENTERS[i], border=bc, seed=700 + i)[0]
+        for j, t in enumerate((0, 4, 8, 12, 16)):   # l'estimation suit l'inclinaison vraie (téléphone simulé : champ de 66°, comme le banc)
+            ax = 'xy'[(i + j) % 2]; t2 = t if (i + j) % 2 else -t
+            r = preview(pg, photo(im, bg=bg, W=1200, H=1600, pts=pose3d(1200, 1600, 0.7, t2, ax, rot=[2, -3][j % 2], fov=66), seed=700 + i, **phone))
+            s.check(r.get('tilt') is not None and abs(r['tilt'] - t) <= 1,
+                    f'zoneverte: {g} {face} incliné de {t}° (axe {ax}) → estimé {r.get("tilt")}° sur l\'aperçu, à ± 1° {r.get("err") or ""}')
+        for t, want in ((G['tilt'] - 3, ''), (G['tilt'] + 3, 'gc_guide_tilt')):   # de part et d'autre de la zone verte, carte centrée à 70 %
+            ax = 'xy'[i % 2]
+            r = preview(pg, photo(im, bg=bg, W=1200, H=1600, pts=pose3d(1200, 1600, 0.7, t, ax, fov=66), seed=710 + i, **phone))
+            s.check(r.get('guide') == want, f'zoneverte: {g} {face} incliné de {t}° → guidage « {want or "bien placée"} » ({r})')
+
 def body(s, only):
     P = s.patch
     def part(n): return only in (None, n)
@@ -253,6 +283,7 @@ def body(s, only):
                     s.check(ok, f'biais {g} {face} angle {lab} {pose}: après redressement G/D {r.get("lr")} (vrai {tl}), H/B {r.get("tb")} (vrai {tt}) {r.get("err") or ""}')
                     s.check(r.get('bad') == bad, f'biais {g} {face} angle {lab}: alerte « de biais » {"attendue" if bad else "non attendue"} (angle {r.get("ang")}°, côtés ×{r.get("side")})')
     if part('precision'): precision(s, pg)
+    if part('zoneverte'): zoneverte(s, pg)
     if part('vide'):
         for bg in ((38, 40, 46), (12, 12, 14), (225, 225, 220)):
             r = skew_measure(pg, empty_photo(bg=bg))
@@ -892,6 +923,9 @@ SABOTAGES = {
     'guidage muet':      {'js': [('anyGlare:true,guide:gcGuide,', 'anyGlare:true,')], 'only': 'camera'},
     'guidage désordre':  {'js': [("  const cx=C.reduce(", "  if(gcSkew(C).bad)return 'gc_guide_tilt';\n  const cx=C.reduce(")], 'only': 'camera'},
     'guidage au scan':   {'js': [('const g=opt.guide&&opt.guide(f.corners,o.w,o.h);', 'const g=gcGuide(f.corners,o.w,o.h);')], 'only': 'camera'},
+    'zone verte laxiste': {'js': [('fill:[0.5,0.85],tilt:8}', 'fill:[0.5,0.85],tilt:20}')], 'only': 'zoneverte'},
+    'inclinaison fausse': {'js': [('const GC_FOV=66;', 'const GC_FOV=40;')], 'only': 'zoneverte'},
+    'zone verte ignorée': {'js': [('if(gcTilt(C,w,h)>GC_GUIDE.tilt||gcSkew(C).bad)', 'if(gcSkew(C).bad)')], 'only': 'zoneverte'},
     'texte coupé':       {'css': '.gc-fh span{white-space:nowrap;overflow:hidden;max-width:40px;display:inline-block}', 'only': 'ecrans'},
 }
 

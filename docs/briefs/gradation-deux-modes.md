@@ -148,3 +148,23 @@ _Référence v-164 et v-167 du banc, puis retours à noter ici (date, ce qui a m
 - Branché sur la caméra guidée commune par une option `guide` de `scanLive` : seule la gradation la passe, le scan simple n'est pas guidé (vérifié sur la caméra factice). Tant qu'un conseil s'affiche, pas de photo automatique ; le déclencheur reste utilisable (jamais bloquer). Le conseil est noté dans le journal du scan (`guide_center`, `guide_tilt`…), sans image.
 - Tests permanents (`--only camera`, caméra factice) : décentrée et inclinée → « centre » d'abord ; inclinée ; trop près ; trop loin ; bonne pose → photo automatique mesurée à ± 1 ; scan simple décentré → photo sans conseil. Sabotages : guidage absent, ordre inversé, guidage appliqué au scan : attrapés.
 - Pas encore fait (hors étape 1) : conseils de pose une fois par session (§ 3.1) et palier de qualité du téléphone (§ 3.3).
+
+**13 déc. 2026 — Étape 2, seuil de la zone verte (non publié)**
+- `gcTilt` (`js/gradation.js`) : inclinaison du téléphone en degrés d'après les 4 coins (points de fuite des côtés → normale à la carte), caméra supposée de champ `GC_FOV` = 66° sur le grand côté. Sur l'aperçu de 360 px du direct, l'estimation tient à ± 0,1° quand le téléphone a bien ce champ.
+- Balayage du banc de 0 à 22°, 12 photos par angle (3 jeux, recto et verso, carte à 60 et 75 %) :
+
+| Inclinaison vraie | Haut de gamme : erreur moy. / max | Entrée de gamme + barillet 3 % : moy. / max | Lu par un téléphone de 55° | Lu par un téléphone de 78° | Alerte de biais (12 photos) |
+|---|---|---|---|---|---|
+| 0° | 0,26 / 0,6 | 0,30 / 0,9 | 0° | 0° | 0 |
+| 4° | 0,24 / 0,5 | 0,36 / 0,9 | 3,2° | 4,9° | 0 |
+| 8° | 0,27 / 0,8 | 0,37 / 0,9 | 6,4° | 10,0° | 0 |
+| 10° | 0,30 / 0,7 | 0,33 / 0,7 | 8,1° | 12,4° | 3 |
+| 12° | 0,27 / 0,7 | 0,39 / 1,1 | 9,7° | 14,8° | 9 |
+| 15° | 0,30 / 0,8 | 0,40 / 1,0 | 12,1° | 18,5° | 12 |
+| 18° | 0,30 / 0,7 | 0,36 / 1,3 | 14,6° | 22,1° | 12 |
+| 22° | 0,38 / 1,1 | 0,41 / 1,0 | 18,0° | 26,7° | 12 |
+
+- Lecture : sur photo de bonne qualité, le redressement compense l'inclinaison jusqu'à ≈ 18° ; sur un entrée de gamme avec distorsion, l'erreur monte au-delà de 10°. L'estimation dépend du champ du téléphone (± 20 % entre 55 et 78°). L'alerte de biais actuelle (« 12° ») se déclenche en réalité entre 10 et 15° d'inclinaison du téléphone.
+- **Choix : zone verte à 8° lus** (`GC_GUIDE.tilt`) : au pire (téléphone de 55°), 8° lus ≈ 10° vrais, encore sans perte ; plus strict que l'alerte de biais, qui reste inchangée et s'ajoute. Choix de Claude, à valider (point ouvert 4).
+- Limite connue, pour l'étape 6 : avec le zoom ×2 (conseil « Recule un peu et zoome ×2 »), le champ est environ deux fois plus étroit, et `gcTilt` lirait environ la moitié de l'inclinaison vraie. À traiter à l'étape 6 (champ lu sur la caméra si le navigateur le donne, sinon seuil adapté).
+- Tests permanents (`--only zoneverte`) : estimation à ± 1° de 0 à 16° sur 6 faces (téléphone milieu de gamme) ; 5° → bien placée, 11° → « incline moins » ; alerte de biais toujours à 12° / × 1,15. Sabotages (zone verte laxiste, champ faux, zone verte ignorée) : attrapés. Un premier test lisait le champ dans le code et ne voyait donc pas un champ faux : corrigé (téléphone simulé à 66°, indépendant du code).
