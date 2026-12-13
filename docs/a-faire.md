@@ -68,7 +68,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 - **Étape 3a** (13 déc.) : marge d'incertitude par face (`gcUncert`) et règle « toute la fourchette passe le seuil », enregistrée avec la mesure ; non publié.
 - **Étape 3b** (13 déc.) : fourchette « ± 0,8 » affichée sur chaque face du résultat et dans les ratios en direct, explication FR / EN ; non publié.
 - **Étape 4** (13 déc.) : photo lue jusqu'à 4000 px (`GC_MAXPX`) ; redressement à 24 px/mm essayé puis écarté (choix validé) ; non publié.
-- **Étape 5** (13 déc.) : bord extérieur mesuré essayé : gain seulement avec distorsion, perte ailleurs ; non gardé (RETEX), décision de l'utilisateur attendue.
+- **Étape 5** (13 déc.) : bord extérieur mesuré essayé : gain seulement avec distorsion, perte ailleurs ; non gardé tel quel (validé), repris dans l'étape 6 pour les seules photos aux bords courbés.
 - **Contraintes** : aucune photo gardée ni vidéo, rien d'envoyé ; CSP inchangée, aucun `on…=` ; textes FR et EN ; barèmes `GRADE_CENTER` changés seulement avec une source officielle datée.
 - **Critère de fin** : celui du § 8 du brief (`--only precision` : ≤ 0,5 point sur photos nettes, ≤ 1 avec distorsion ; jamais « Candidate » quand la fourchette touche le seuil ; CCC sans pastille), contrôle béton complet, puis accord de l'utilisateur avant `git push` sur `main`.
 

@@ -77,9 +77,9 @@ Chaque étape doit baisser l'erreur sur le banc sans en faire monter une autre.
 
 **Étape 4 : redressement à 24 px/mm**, seulement si la photo source a assez de pixels sur la carte. Gardé si le gain est réel sur le banc, retiré sinon. → **13 déc. : 24 px/mm écarté, photo lue jusqu'à 4000 px à la place** (RETEX).
 
-**Étape 5 : bord extérieur mesuré** sur la carte redressée, comme le cadre intérieur.
+**Étape 5 : bord extérieur mesuré** sur la carte redressée, comme le cadre intérieur. → **13 déc. : non gardé tel quel (validé), repris dans l'étape 6** (RETEX).
 
-**Étape 6 : distorsion de l'objectif** : comparaison du haut, du milieu et du bas. Si l'écart dépasse l'incertitude : fourchette élargie et conseil « Recule un peu et zoome ×2 ».
+**Étape 6 : distorsion de l'objectif** : comparaison du haut, du milieu et du bas. Si l'écart dépasse l'incertitude : fourchette élargie et conseil « Recule un peu et zoome ×2 ». Dans ce cas seulement, essayer le bord extérieur mesuré de l'étape 5 (gardé seulement s'il baisse l'erreur du groupe « distorsion » sans en faire monter une autre). Le zoom ×2 rétrécit le champ : `gcTilt` lirait environ la moitié de l'inclinaison (voir étape 2).
 
 **Étape 7 : deuxième photo à 180°**, seulement en « Limite ». Moyenne des deux mesures.
 
