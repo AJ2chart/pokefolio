@@ -37,7 +37,8 @@
 #               moyenne et maximale par groupe, jamais au-dessus de la référence PREC_REF ; objectif du brief affiché (INFO).
 #               Étape 3 : l'erreur vraie est dans la fourchette ± marge partout ; marge plus large sur photo moins bonne ; près du seuil
 #               PSA 10 (53 à 57), jamais « compatible » à tort. Étape 4 : groupe « haute définition » (3000 × 4000), photo importée
-#               lue sans réduction (GC_MAXPX).
+#               lue sans réduction (GC_MAXPX). Étape 6 : groupe « barillet fort » (6 et 10 %, carte décalée) : bords courbés signalés
+#               (jamais sans distorsion), fourchette élargie, bord extérieur mesuré ; conseil « recule un peu et zoome ×2 » affiché.
 # zoneverte   : 13 déc. (étape 2) : inclinaison estimée en degrés sur l'aperçu de la caméra (gcTilt) à ± 1° de 0 à 16° ; zone verte
 #               GC_GUIDE.tilt plus stricte que l'alerte de biais (12°, inchangée) ; 3° en dessous → bien placée, 3° au-dessus → « incline moins ».
 import base64, io, json, math, random, re
@@ -127,7 +128,7 @@ def upload(data, name='photo.png'): return {'name': name, 'mimeType': 'image/png
 MEASURE = """async b64=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
   const url=URL.createObjectURL(new Blob([u],{type:'image/png'})),img=new Image();await new Promise((a,b)=>{img.onload=a;img.onerror=b;img.src=url});
   const r=gcAnalyze(cgPixels(img,GC_MAXPX));URL.revokeObjectURL(url);if(r.err)return{err:r.err};const m=gcRatio(r.auto.L);
-  return{nb:r.auto.nb,lr:m?m.lr/10:null,tb:m?m.tb/10:null,u:r.u,white:r.auto.nb?[]:gcWhitening(r.w,r.auto)}}"""
+  return{nb:r.auto.nb,lr:m?m.lr/10:null,tb:m?m.tb/10:null,u:r.u,dist:r.dist,white:r.auto.nb?[]:gcWhitening(r.w,r.auto)}}"""
 def measure(pg, png): return pg.evaluate(MEASURE, base64.b64encode(png).decode())
 # temps 1 puis 2, comme dans l'app : coins trouvés, biais, redressement par ces coins, lignes automatiques
 SKEWM = """async b64=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
@@ -174,9 +175,10 @@ PHONES = {'haut de gamme': dict(W=1500, H=2000, blur=0.5, noise=3, jpeg=92), 'mi
 PCENTERS = [(50, 50), (53, 48), (55, 45), (57, 52), (60, 44), (45, 62), (65, 50), (70, 35)]
 # Référence (erreurs en points de centrage, sur G/D et H/B) relevée le 13 déc. 2026 avec le code de mesure de la v-167 (identique en v-181).
 # Une étape du chantier ne doit faire monter aucune de ces valeurs (tolérance : PREC_TOL), ni le nombre de mesures impossibles.
-PREC_REF = {'net': (0.26, 0.7, 0), 'inclinaison': (0.27, 0.8, 0), 'distorsion': (0.35, 1.0, 0), 'téléphone haut': (0.27, 0.6, 0),
-            'téléphone milieu': (0.36, 1.0, 0), 'téléphone entrée': (0.37, 1.0, 0), 'vendeur': (0.47, 1.0, 6),
-            'haute définition': (0.18, 0.5, 0), 'tout': (0.3, 1.0, 6)}   # haute définition et « tout » : 13 déc., photo lue jusqu'à 4000 px
+PREC_REF = {'net': (0.26, 0.7, 0), 'inclinaison': (0.27, 0.8, 0), 'distorsion': (0.31, 0.8, 0), 'téléphone haut': (0.27, 0.6, 0),
+            'téléphone milieu': (0.36, 1.0, 0), 'téléphone entrée': (0.37, 1.0, 0), 'vendeur': (0.48, 1.0, 6),
+            'haute définition': (0.18, 0.5, 0), 'barillet fort': (0.57, 1.3, 0), 'tout': (0.33, 1.3, 6)}
+# 13 déc. : haute définition (étape 4, photo lue jusqu'à 4000 px) ; distorsion, vendeur, barillet fort et « tout » (étape 6, bords courbés)
 PREC_TOL = (0.15, 0.3)   # (erreur moyenne, erreur maximale)
 PREC_GOAL = {'net': 0.5, 'distorsion': 1.0}   # objectif de fin du chantier (erreur maximale), affiché pour information
 
@@ -206,6 +208,10 @@ def precision_set():
         for j in range(2):
             add('vendeur', f'{g} {face} vendeur', i + 5 * j, bc, bg, W=750, H=1000, size=[0.86, 0.62][j], tilt=[5, 8][j], axis='xy'[j],
                 rot=[4, -7][j], shift=[(0.02, 0.01), (-0.08, 0.06)][j], blur=0.7, noise=6, jpeg=60, lens=0.015 * j)
+    for i, (g, face, bc, bg) in enumerate(faces):   # étape 6 : barillet de 6 et 10 %, carte décalée dans la photo (centrage faussé)
+        for j, kk in enumerate((0.06, 0.1)):
+            add('barillet fort', f'{g} {face} barillet {kk:.0%} décalé', i + 3 * j + 1, bc, bg, lens=kk, size=0.62,
+                shift=([0.12, -0.12][i % 2], [0.1, -0.08][(i + j) % 2]), **PHONES['haut de gamme'])
     global K   # haute définition (13 déc., étape 4) : photo 3000 × 4000 lue sans réduction, carte dessinée plus fine (32 px/mm)
     K0, K = K, 32
     try:
@@ -221,7 +227,7 @@ def precision(s, pg):
     for grp, lab, png, tl, tt in precision_set():
         r = measure(pg, png); d = st.setdefault(grp, {'e': [], 'ko': []})
         if r.get('err') or r.get('nb') or r.get('lr') is None: d['ko'].append(f'{lab} ({r.get("err") or "sans bordure"})'); continue
-        d['e'] += [abs(r['lr'] - tl), abs(r['tb'] - tt)]; d.setdefault('u', []).append(r['u'])
+        d['e'] += [abs(r['lr'] - tl), abs(r['tb'] - tt)]; d.setdefault('u', []).append(r['u']); d['dist'] = d.get('dist', 0) + bool(r['dist'])
         if max(abs(r['lr'] - tl), abs(r['tb'] - tt)) > r['u']: d.setdefault('out', []).append(f'{lab} (erreur {max(abs(r["lr"] - tl), abs(r["tb"] - tt)):.1f} > ± {r["u"]})')
         if max(abs(r['lr'] - tl), abs(r['tb'] - tt)) > 1: print(f'INFO precision : {lab} → G/D {r["lr"]} (vrai {tl}), H/B {r["tb"]} (vrai {tt})', flush=True)
     allE = [e for d in st.values() for e in d['e']]
@@ -238,6 +244,11 @@ def precision(s, pg):
     print('INFO precision marge moyenne par groupe : ' + json.dumps(U, ensure_ascii=False), flush=True)
     s.check(not st['tout']['out'], f'precision : erreur vraie dans la fourchette ± marge sur toutes les photos ({st["tout"]["out"][:4]})')
     s.check(U['net'] < U['téléphone entrée'] < U['vendeur'] and U['net'] <= 1, f'precision : marge plus large quand la photo est moins bonne, ≤ ± 1 sur photo nette ({U})')
+    # étape 6 : bords courbés signalés sur le barillet fort, jamais sur les photos sans distorsion
+    D = {g: st[g].get('dist', 0) for g in st if g != 'tout'}
+    print('INFO precision bords courbés signalés par groupe : ' + json.dumps(D, ensure_ascii=False), flush=True)
+    s.check(D.get('barillet fort') == len(st['barillet fort']['e']) // 2 and not any(D[g] for g in ('net', 'inclinaison', 'téléphone haut', 'téléphone milieu',
+            'téléphone entrée', 'haute définition')), f'precision : bords courbés signalés sur toutes les photos au barillet fort, sur aucune sans distorsion ({D})')
     for grp, goal in PREC_GOAL.items():
         m = res.get(grp, (None, None))[1]
         print(f'INFO precision objectif {grp} : erreur maximale ≤ {goal} point → {m} ({"atteint" if m is not None and m <= goal else "pas encore"})', flush=True)
@@ -256,6 +267,14 @@ def precision(s, pg):
     pg.wait_for_selector('#gcCorners .cg-cv', timeout=120000 if SLOW else 60000)
     wh = pg.evaluate('[GC.p.f.o.w,GC.p.f.o.h]'); pg.evaluate('closeModal()')
     s.check(wh == [3000, 4000], f'precision : photo importée de 3000 × 4000 lue en pleine définition ({wh[0]} × {wh[1]})')
+    # étape 6 : photo aux bords courbés → conseil « recule un peu et zoome ×2 » aux lignes et au résultat ; photo droite → rien
+    T = lambda k: pg.evaluate('k=>t(k)', k)
+    for lab, png, want in (('bords courbés', photo(card_img(55, 50, seed=871)[0], W=1500, H=2000, size=0.62, shift=(0.12, 0.1), lens=0.1, seed=871), True),
+                           ('bords droits', photo(card_img(55, 50, seed=872)[0], W=1500, H=2000, size=0.7, seed=872), False)):
+        open_check(s, pg, 'u1'); send(pg, png); pg.wait_for_selector('#gcCv')
+        a = T('gc_dist') in pg.inner_text('#gcBox'); pg.click('[data-gcnext]'); pg.wait_for_selector('[data-gcphoto]'); pg.click('[data-gcskip]')
+        pg.wait_for_selector('.gc-grades'); b = T('gc_dist') in pg.inner_text('.gc-face >> nth=0'); pg.evaluate('closeModal()')
+        s.check(a == want and b == want, f'precision : photo aux {lab} → conseil « {T("gc_dist")[:40]}… » {"affiché" if want else "absent"} (lignes {a}, résultat {b})')
     # cartes réelles juste autour du seuil PSA 10 (55/45) : « compatible » (toute la fourchette sous le seuil) seulement si c'est vrai
     P = pg.evaluate('GRADE_CENTER.psa.grades[0].f'); faces = [(g, f, bc, bg) for g, (fb, fbg, bb, bbg) in GAMES.items() for f, bc, bg in (('recto', fb, fbg), ('verso', bb, bbg))]
     bad, n, lim = [], 0, 0
@@ -838,7 +857,7 @@ def donnees(s):
     s.errors(pg, 'donnees'); ctx.close()
 
 # textes conditionnels de la vérification : chacun doit apparaître au moins une fois dans les écrans ci-dessous
-COND = ['scan_nocard', 'gc_skew_q', 'gc_sk_mark', 'gc_sk_short', 'gc_sum', 'gc_sum_need_b', 'gc_live_leg', 'gc_nb_f', 'gc_nb_b', 'gc_need_b', 'gc_by_f', 'gc_by_b', 'gc_by_fb', 'gc_lim', 'gc_below', 'gc_fna', 'gc_bgs_sub', 'gc_white_ok', 'gc_white_ko',
+COND = ['scan_nocard', 'gc_skew_q', 'gc_sk_mark', 'gc_dist', 'gc_sk_short', 'gc_sum', 'gc_sum_need_b', 'gc_live_leg', 'gc_nb_f', 'gc_nb_b', 'gc_need_b', 'gc_by_f', 'gc_by_b', 'gc_by_fb', 'gc_lim', 'gc_below', 'gc_fna', 'gc_bgs_sub', 'gc_white_ok', 'gc_white_ko',
         'gc_white_na', 'gc_yes', 'gc_miss', 'gc_na', 'gc_unk', 'gc_remind_b', 'gc_noback_q', 'gc_err_blur', 'gc_err_glare', 'gc_err_cut', 'gc_err_small',
         'gc_err_read', 'gc_err_heic', 'gc_err_etui', 'gc_err_recule', 'gc_checked_on', 'gc_badge_cand', 'gc_badge_check', 'gc_not_measured', 'gc_nb_short', 'gc_intro', 'gc_redo']
 OVER = """()=>{const m=document.querySelector('.modal')||document.body,R=m.getBoundingClientRect(),bad=[];
@@ -903,6 +922,8 @@ def ecrans(s):
             # verso sans bordure reconnue → lignes à la main
             pg.evaluate("GC.b.nb=true;GC.b.manual=true;gcDraw()"); look('verso sans bordure')
             pg.evaluate("GC.b.nb=false;GC.step='r';gcDraw()"); pg.click('.gc-elite summary'); look('résultat recto sans bordure, verso blanchi')
+            pg.evaluate("GC.b.dist=true;GC.step='ba';gcDraw()"); look('verso aux bords courbés (lignes)')
+            pg.evaluate("GC.step='r';gcDraw()"); look('résultat, verso aux bords courbés'); pg.evaluate("GC.b.dist=false;gcDraw()")
             pg.evaluate("GC.step='f';GC.err=null;gcDraw()"); send(pg, fpng); pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades')
             for lab, fl, bl in (('recto 58/42 en limite', 0.58, 0.5), ('verso 80/20', 0.5, 0.8), ('recto 70/30 et verso 95/5', 0.7, 0.97), ('tout 50/50', 0.5, 0.5)):
                 pg.evaluate("""([a,b])=>{for(const[k,r]of[['f',a],['b',b]]){const L=GC[k].L,s=L.il-L.ol+L.or-L.ir;L.il=L.ol+s*r;L.ir=L.or-s*(1-r);GC[k].show=true}
@@ -945,6 +966,9 @@ SABOTAGES = {
     'verso ignoré':      {'js': [('const sf=fv==null?\'na\':gcFaceState(fv,gr.f),sb=gcFaceState(bv,gr.b);', "const sf=fv==null?'na':gcFaceState(fv,gr.f),sb='ok';")], 'only': 'faces'},
     'pas de limite':     {'js': [("return v+u<=a?'ok':v-u>Math.max(a,b)?'ko':'lim';", "return v<=b?'ok':'ko';")], 'only': 'faces'},
     'fourchette ignorée': {'js': [("return v+u<=a?'ok':v-u>Math.max(a,b)?'ko':'lim';", "return v<=a?'ok':v-u>Math.max(a,b)?'ko':'lim';")], 'only': 'precision'},
+    'courbure ignorée':  {'js': [('const GC_DIST={curve:1.0,', 'const GC_DIST={curve:99,')], 'only': 'precision'},
+    'bord non mesuré':   {'js': [('k:0.5,outer:true}', 'k:0.5,outer:false}')], 'only': 'precision'},
+    'conseil muet':      {'js': [("${m&&GC[k]?.dist?`<p class=\"small gc-warn\">⚠ ${t('gc_dist')}</p>`:''}", '')], 'only': 'precision'},
     'photo réduite':     {'js': [('const GC_MAXPX=4000;', 'const GC_MAXPX=2000;')], 'only': 'precision'},
     'marge fixe':        {'js': [('return Math.round(10*Math.max(F.min,', 'return 0.5;return Math.round(10*Math.max(F.min,')], 'only': 'precision'},
     'marge oubliée':     {'js': [('...Number.isInteger(x.u)&&x.u>=1&&x.u<=50?{u:x.u}:{}', '...{}')], 'only': 'donnees'},

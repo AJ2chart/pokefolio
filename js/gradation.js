@@ -110,7 +110,7 @@ const GC_SHARP=0.11,GC_GLARE=0.012;   // réglés sur les images de tests/gradat
 function gcFrameSide(w,side){
   const horiz=side==='l'||side==='r',len=horiz?w.w:w.h,span=horiz?w.h:w.w,far=side==='r'||side==='b',px=[0,0,0];
   const at=(i,j)=>{const a=far?len-i:i;return horiz?cgAt(w,a,j,px):cgAt(w,j,a,px)};
-  const b0=0.5*GC_K,b1=1.0*GC_K,max=Math.round(18*GC_K),pos=[],band=[[],[],[]];
+  const b0=0.5*GC_K,b1=1.0*GC_K,max=Math.round(18*GC_K),pos=[],band=[[],[],[]],ln=new Array(41).fill(NaN);
   for(let k=0;k<41;k++){
     const j=span*(0.2+0.6*k/40),bc=[0,0,0];let nb=0;
     for(let i=b0;i<=b1;i+=0.5){const c=at(i,j);bc[0]+=c[0];bc[1]+=c[1];bc[2]+=c[2];nb++}
@@ -119,13 +119,49 @@ function gcFrameSide(w,side){
     const sm=d.map((v,i)=>i&&i<max-1?(d[i-1]+2*v+d[i+1])/4:v);
     let nz=0,nn=0;for(let i=Math.floor(b0);i<=b1;i++){nz+=sm[i];nn++}
     const tau=Math.min(70,Math.max(35,3*nz/nn+25));   // seuil : au-dessus du grain de la bordure elle-même
-    for(let i=Math.ceil(b1);i<max-1;i++)if(sm[i]>=tau&&sm[i+1]>=tau){const f=(tau-sm[i-1])/Math.max(1e-6,sm[i]-sm[i-1]);pos.push(i-1+Math.max(0,Math.min(1,f))+0.5);break}
+    for(let i=Math.ceil(b1);i<max-1;i++)if(sm[i]>=tau&&sm[i+1]>=tau){const f=(tau-sm[i-1])/Math.max(1e-6,sm[i]-sm[i-1]);ln[k]=i-1+Math.max(0,Math.min(1,f))+0.5;pos.push(ln[k]);break}
   }
   const sd=band.map(a=>{const m=a.reduce((x,y)=>x+y,0)/a.length;return Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/a.length)});
   if(pos.length<25||Math.max(...sd)>22)return null;
   pos.sort((a,b)=>a-b);const med=pos[pos.length>>1],iqr=pos[Math.floor(pos.length*0.75)]-pos[Math.floor(pos.length*0.25)];
   if(med<0.8*GC_K||iqr>1.2*GC_K)return null;
-  return{p:med,bc:band.map(cgMedian),iqr};
+  return{p:med,bc:band.map(cgMedian),iqr,ln};
+}
+// courbure des bords (13 déc., étape 6 du brief gradation-deux-modes) : pour chaque côté, position du cadre intérieur au milieu
+// comparée à celle du haut et du bas (ou de la gauche et de la droite), en px de la carte redressée ; la plus forte des 4.
+// Sur le banc : ≤ 0,8 px sans distorsion d'objectif, ≈ 1,1 px avec un barillet de 3 %, ≈ 3 px à 10 %.
+function gcCurve(s){
+  const med=a=>{a=a.filter(x=>x>0).sort((p,q)=>p-q);return a.length?a[a.length>>1]:NaN};
+  const c=['l','r','t','b'].map(k=>{const L=s[k].ln;return Math.abs(med(L.slice(16,25))-(med(L.slice(0,6))+med(L.slice(35,41)))/2)});
+  return c.every(x=>isFinite(x))?Math.max(...c):0;
+}
+// bord extérieur mesuré (repris de l'essai de l'étape 5, utilisé seulement quand les bords sont courbés) : sur les 41 lignes du cadre
+// intérieur, passage bordure → fond à mi-contraste jusqu'à GC_OUT mm hors du contour des coins, sur la photo d'origine ; rend la
+// médiane des distances bord ↔ cadre ligne par ligne (la courbure s'annule), ou null si moins de 25 lignes lisibles.
+const GC_OUT=1.5;
+function gcOuterSide(o,Hm,side,S){
+  const horiz=side==='l'||side==='r',span=horiz?GC_H:GC_W,len=horiz?GC_W:GC_H,far=side==='r'||side==='b',px=[0,0,0],st=0.25;
+  const b0=0.5*GC_K,b1=1.0*GC_K,P=GC_OUT*GC_K,dist=[];
+  for(let k=0;k<41;k++){
+    if(!(S.ln[k]>0))continue;
+    const j=span*(0.2+0.6*k/40),d=[],I=[];
+    for(let i=b1;i>=-P;i-=st){const a=far?len-i:i,[x,y]=horiz?Hm(a,j):Hm(j,a);d.push(cgDist(cgAt(o,x,y,px),S.bc));I.push(i)}
+    let dIn=0,nIn=0;for(let n=0;I[n]>=b0;n++){dIn+=d[n];nIn++}dIn/=Math.max(1,nIn);
+    const out=d.slice(-Math.round(0.5*GC_K/st)).sort((a,b)=>a-b),dOut=out[out.length>>1];
+    if(dOut-dIn<40)continue;
+    const tau=(dIn+dOut)/2;
+    for(let n=1;n<d.length-4;n++)if(d[n]>=tau&&d[n+4]>=tau){const q=I[n-1]-st*(tau-d[n-1])/Math.max(1e-6,d[n]-d[n-1]);dist.push(S.ln[k]-q);break}
+  }
+  if(dist.length<25)return null;
+  dist.sort((a,b)=>a-b);return dist[dist.length>>1];
+}
+const GC_DIST={curve:1.0,k:0.5,outer:true};   // seuil de courbure (px), élargissement de la marge par px au-delà, bord mesuré
+function gcDistort(o,C,auto){
+  const curve=gcCurve(auto.bc);if(curve<=GC_DIST.curve)return{curve,dist:false};
+  if(GC_DIST.outer){const Hm=cgHomography(C,GC_W,GC_H),L=auto.L,s=auto.bc,out={};
+    for(const k of ['l','r','t','b'])out[k]=gcOuterSide(o,Hm,k,s[k]);
+    if(out.l!=null)L.ol=L.il-out.l;if(out.r!=null)L.or=L.ir+out.r;if(out.t!=null)L.ot=L.it-out.t;if(out.b!=null)L.ob=L.ib+out.b}
+  return{curve,dist:true};
 }
 // lignes automatiques d'une face : bords extérieurs (0 et la taille) et cadre intérieur ; nb = pas de bordure unie (≥ 1 côté illisible)
 function gcAutoLines(w){
@@ -187,8 +223,9 @@ function gcMeasure(o,C){
   const q=cgQuality(w,GC_K);
   if(q.glare>GC_GLARE)return{err:'glare',q};
   if(q.sharp<GC_SHARP)return{err:'blur',q};
-  const auto=gcAutoLines(w);
-  return{w,q,auto,corners:C,u:gcUncert(auto,q,gcTilt(C,o.w,o.h))};
+  const auto=gcAutoLines(w),D=auto.nb?{curve:0,dist:false}:gcDistort(o,C,auto);
+  const u0=gcUncert(auto,q,gcTilt(C,o.w,o.h)),u=D.dist?Math.round(10*(u0+GC_DIST.k*(D.curve-GC_DIST.curve)))/10:u0;
+  return{w,q,auto,corners:C,u,dist:D.dist,curve:D.curve};
 }
 // marge d'incertitude d'une face, en points (13 déc., étape 3) : dispersion des lignes du cadre intérieur (écart interquartile, px),
 // manque de netteté, inclinaison au-delà de la zone verte. Réglée sur le banc (tests/gradation_t.py --only precision) : la plus
@@ -339,7 +376,7 @@ function gcAdjustStep(f){
   const back=`<button type="button" class="btn" data-gccorners>${t('gc_back_corners')}</button>`;
   if(f==='f'&&F.nb&&!F.manual)return `${nbMsg}<div class="gc-btns"><button type="button" class="btn primary" data-gcnbskip>${t('gc_nb_skip')}</button>${''
     }<button type="button" class="btn" data-gcmanual>${t('gc_manual')}</button>${back}</div>`;
-  return `${nbMsg}${F.sk?`<p class="small gc-warn">⚠ ${t('gc_sk_mark')}</p>`:''}<p class="small"><b>${t('gc_adjust')}</b> — ${t('gc_adjust_d')}</p>
+  return `${nbMsg}${F.sk?`<p class="small gc-warn">⚠ ${t('gc_sk_mark')}</p>`:''}${F.dist?`<p class="small gc-warn">⚠ ${t('gc_dist')}</p>`:''}<p class="small"><b>${t('gc_adjust')}</b> — ${t('gc_adjust_d')}</p>
     <div class="gc-ed"><canvas class="gc-cv" id="gcCv" tabindex="0" role="img" aria-label="${esc(t('gc_canvas'))}"></canvas><canvas class="gc-loupe" id="gcLoupe" hidden></canvas></div>
     <div class="cg-bar"><div class="gc-lines" role="group" aria-label="${esc(t('gc_lines'))}">${GC_LINES.map(k=>`<button type="button" class="chip ${
       GC.sel===k?'on':''}" data-gcline="${k}" aria-pressed="${GC.sel===k}">${t('gc_ln_'+k)}</button>`).join('')}</div>
@@ -365,7 +402,7 @@ function gcResult(){
   const g=gcCurrent(),fv=gcWorst(g.f),bv=gcWorst(g.b),P=GRADE_CENTER.psa.grades[0];
   const face=(k,m,v,extra)=>{const st=v==null?'na':gcFaceState(v,k==='f'?P.f:P.b,gcU(m));
     return `<div class="gc-face"><div class="gc-fh"><b>${t('gc_face_'+k)}</b><span>${m?`${t('gc_lr')} ${gcPct(m.lr)} · ${t('gc_tb')} ${gcPct(m.tb)} <span class="gc-pm">${gcPm(gcU(m))}</span>`:extra}</span></div>${
-      m?.sk?`<p class="small gc-warn">⚠ ${t('gc_sk_mark')}</p>`:''}${
+      m?.sk?`<p class="small gc-warn">⚠ ${t('gc_sk_mark')}</p>`:''}${m&&GC[k]?.dist?`<p class="small gc-warn">⚠ ${t('gc_dist')}</p>`:''}${
       v!=null?`<div class="gc-bar ${st}" role="img" aria-label="${esc(t('gc_face_'+k)+' '+gcPct(v*10))}"><i style="width:${Math.max(4,Math.min(100,(v-50)*2))}%"></i><b class="gc-mark" style="left:${
       ((k==='f'?P.f[0]:P.b)-50)*2}%" title="PSA 10"></b></div>`:''}</div>`};
   const grades=gcGrades(g).map(r=>{const S=GRADE_CENTER[r.co];
@@ -445,7 +482,7 @@ function gcCornersOk(f,C){
 function gcMeasureStep(f,sk){
   const P=GC.p[f],r=gcMeasure(P.o,P.C);
   if(r.err){delete GC.p[f];GC.err=r.err;GC.step=f;gcDraw();return}   // floue, reflet : « Reprendre une photo » avec la raison
-  const F={w:r.w,auto:r.auto.L,L:{...r.auto.L},nb:r.auto.nb,manual:false,show:!r.auto.nb,sk,u:r.u};
+  const F={w:r.w,auto:r.auto.L,L:{...r.auto.L},nb:r.auto.nb,manual:false,show:!r.auto.nb,sk,u:r.u,dist:!!r.dist};
   if(f==='b'){F.white=r.auto.nb?[]:gcWhitening(r.w,r.auto);if(F.nb){F.manual=true;F.show=true}}
   GC[f]=F;GC.step=f+'a';gcDraw();
 }

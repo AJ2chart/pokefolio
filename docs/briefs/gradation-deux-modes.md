@@ -218,3 +218,22 @@ _Référence v-164 et v-167 du banc, puis retours à noter ici (date, ce qui a m
 
 - Lecture : sur le banc, le contour des coins est déjà très juste (les coins sont affinés sur les bords, `cgRefine`) ; mesurer le bord n'aide que quand les bords se courbent (distorsion d'objectif) et ajoute du bruit ailleurs, surtout sur les photos floues ou très compressées. Avec la variante à mi-contraste, une photo sort même de sa fourchette. Règle du § 7 (« sans en faire monter une autre ») : **non gardé**.
 - Piste pour l'étape 6 (distorsion) : n'utiliser le bord mesuré que lorsque la comparaison haut / milieu / bas montre des bords courbés. Limite du banc : ses cartes ont des bords parfaitement droits et nets ; sur de vraies cartes (coupe irrégulière, coins usés), le contour des coins peut être moins juste ; à revoir avec les vraies notes (étape 9).
+
+**13 déc. 2026 — Étape 6, distorsion de l'objectif (non publié)**
+- Indicateurs comparés sur le banc (114 photos, dont 18 au barillet de 3, 6 et 10 % avec la carte décalée dans la photo) :
+  - écart de centrage entre tranches haut / milieu / bas (lecture littérale du brief) : 0,25 point en moyenne sur photo nette, 0,5 à 0,9 avec barillet ; ne dépasse presque jamais la marge : **mauvais détecteur** ;
+  - **courbure des bords** (`gcCurve`) : position du cadre intérieur au milieu de chaque côté comparée au haut et au bas (même comparaison haut / milieu / bas, faite sur la forme des bords) : ≤ 0,8 px sans distorsion (vendeur : jusqu'à 1,4, ses photos ont un léger barillet), 1,1 px à 3 %, 1,8 px à 6 %, 3 px à 10 % : **retenu**, seuil 1 px (`GC_DIST.curve`).
+- Problème corrigé : avec un barillet de 6 à 10 % et la carte décalée, l'erreur atteignait 1,7 à 2 points, hors de la fourchette (± 1,1 à 1,3).
+- Quand les bords sont courbés (`gcDistort`) : fourchette élargie de 0,5 point par px de courbure au-delà de 1 px ; **bord extérieur mesuré** (code de l'essai de l'étape 5, `gcOuterSide`, dans ce cas seulement) ; conseil « Bords courbés par l'objectif : fourchette élargie. Pour une mesure plus sûre, recule un peu et zoome ×2. » aux lignes et au résultat (FR / EN).
+
+| Groupe | Fourchette élargie seule | Élargie + bord mesuré (retenu) |
+|---|---|---|
+| Distorsion (banc, 2 et 4 %) | 0,49 / 1,0 | 0,42 / 0,8 |
+| Barillet 6 % décalé | 0,77 / 1,7 (1 photo hors fourchette) | 0,50 / 1,3 |
+| Barillet 10 % décalé | 1,33 / 2,0 | 0,85 / 1,3 |
+| Nettes, inclinaison, téléphones, haute définition | inchangé (jamais signalées) | inchangé |
+
+- Règle du § 7 : seul écart, le groupe vendeur passe de 0,47 à 0,48 en moyenne (une photo, qui a elle-même un barillet, est signalée), sans hausse du maximum ; dans la tolérance du banc. Objectif du § 8 « ≤ 1 point avec distorsion » : **atteint** (0,8).
+- Références du banc mises à jour : distorsion 0,31 / 0,8 ; nouveau groupe « barillet fort » (6 et 10 %, carte décalée) 0,57 / 1,3 ; vendeur 0,48 / 1,0 ; tout 0,33 / 1,3 (hausse due au nouveau groupe, plus difficile).
+- Limite connue, toujours ouverte : avec le zoom ×2 conseillé, le champ de la caméra rétrécit et `gcTilt` (étape 2) lit environ la moitié de l'inclinaison vraie ; la photo zoomée a en revanche moins de distorsion. À vérifier sur un vrai téléphone (le navigateur donne parfois le zoom de la caméra).
+- Tests permanents : bords courbés signalés sur toutes les photos au barillet fort, sur aucune sans distorsion ; conseil affiché aux lignes et au résultat, absent sur une photo droite ; texte conditionnel affiché dans `ecrans`. Sabotages : courbure ignorée, bord non mesuré, conseil muet.
