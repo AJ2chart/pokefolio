@@ -62,7 +62,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 - **Objectif** : une mesure du centrage recto et verso au plus près de la note réelle, en deux entrées : « Vérifier pour la gradation » de la Collection (carte en main, guidage) et nouvelle section de la Wishlist (photos du vendeur, résultat « indicatif »). Le scan simple n'est pas touché.
 - **Brief** : `docs/briefs/gradation-deux-modes.md` (à lire en entier, avec `gradation-centrage.md`). Il reprend et réordonne les étapes de `gradation-precision.md`.
 - **Étapes** : dans l'ordre du § 7 du brief, une à la fois ; chaque étape doit baisser l'erreur du banc sans en faire monter une autre.
-- **Étape 0** (13 déc.) : banc `python3 tests/gradation_t.py --only precision` fait, référence v-164 / v-167 notée dans le RETEX du brief. Reste : seuils PSA / CGC / BGS sur les pages officielles, libellés CCC 8,5 à 1 (site CCC non joignable d'ici).
+- **Étape 0** (13 déc.) : banc `python3 tests/gradation_t.py --only precision` fait, référence v-164 / v-167 notée dans le RETEX du brief. Seuils PSA / CGC / BGS tranchés (13 déc.). Reste : libellés CCC 8,5 à 1 (site CCC non joignable d'ici), profils de vrais téléphones.
 - **Contraintes** : aucune photo gardée ni vidéo, rien d'envoyé ; CSP inchangée, aucun `on…=` ; textes FR et EN ; barèmes `GRADE_CENTER` changés seulement avec une source officielle datée.
 - **Critère de fin** : celui du § 8 du brief (`--only precision` : ≤ 0,5 point sur photos nettes, ≤ 1 avec distorsion ; jamais « Candidate » quand la fourchette touche le seuil ; CCC sans pastille), contrôle béton complet, puis accord de l'utilisateur avant `git push` sur `main`.
 

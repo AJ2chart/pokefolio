@@ -50,10 +50,11 @@ Brief de chantier. Décisions prises le 10 déc. 2026, mises à jour le 13 déc.
 - **Libellés CCC** (FR / EN) : Black Label 10 (Parfait / Pristine), Gold Label 10 (Parfait / Pristine), Gem Mint 9,5 et 10 (Neuf+ / Gem Mint), Mint 9 (Neuf / Mint), Off-centered sous 8. Les libellés 8,5 à 1 ne sont **pas encore vérifiés** : ne pas les intégrer avant vérification.
 - **Ne pas ajouter** TAG et SGC pour l'instant.
 - **Règle de saisie :** chaque seuil vient d'une page officielle, avec la date de vérification notée dans le barème. Pas de valeur tirée de blogs.
-- **Divergences connues à trancher sur la source officielle** :
-  - PSA 10, recto : environ 55/45 selon le texte cité par une source, 60/40 selon d'autres. Verso : environ 75/25.
-  - CGC 10 Pristine : 55/45 recto et verso selon une source ; à confirmer.
-  - BGS 10 Pristine : 50/50 à 55/45 recto.
+- **Divergences tranchées le 13 déc. 2026** sur les textes officiels relevés le 1er déc. (cités dans `GRADE_CENTER`, contrôlés par `--only bareme`) :
+  - PSA 10 : recto « approximately 55/45 to 60/40 » (c'est une plage) : 55/45 pour « Candidate », 55/45 à 60/40 en « Limite » ; verso 75/25.
+  - CGC Pristine 10 : « The centering is 50/50 » au recto ; verso non chiffré par CGC. Gem Mint 10 : 55/45, verso 75/25.
+  - BGS 10 Pristine : « 50/50 all around on front. 55/45 or better on back. »
+  - À relire sur les pages officielles juste avant la publication (elles refusent les robots, donc relecture par l'utilisateur).
 - **Choix de société :** la pastille « Candidate » vise une société choisie (décision de produit, à confirmer). Les cibles plus strictes déjà prévues (CGC Pristine, BGS Pristine et Black Label) restent affichées à côté.
 
 ## 7. Étapes techniques, dans l'ordre
@@ -64,7 +65,7 @@ Chaque étape doit baisser l'erreur sur le banc sans en faire monter une autre.
 - Biais contrôlés : inclinaison 0, 3, 6 et 10°, carte décentrée, distorsion d'objectif.
 - Profils de téléphone issus de trois appareils (entrée de gamme récent, milieu de gamme, haut de gamme), avec flou et bruit.
 - Photos « de vendeur » réalistes : inclinées, recadrées, compressées.
-- Vérification des seuils PSA, CGC et BGS sur leurs pages officielles.
+- ~~Vérification des seuils PSA, CGC et BGS sur leurs pages officielles.~~ Fait le 13 déc. sur les textes officiels du 1er déc. (voir § 6).
 - Vérification des libellés CCC 8,5 à 1 sur la page officielle CCC.
 - Référence : v-164 et v-167 notées dans la section RETEX.
 
@@ -111,7 +112,7 @@ Chaque étape doit baisser l'erreur sur le banc sans en faire monter une autre.
 ## 10. Points ouverts
 
 1. **Libellés CCC 8,5 à 1** : à vérifier sur la page officielle avant intégration (étape 0).
-2. **Seuils divergents** de PSA, CGC (et BGS à confirmer) : à trancher sur les pages officielles.
+2. ~~**Seuils divergents** de PSA, CGC (et BGS à confirmer)~~ : **fermé le 13 déc.**, tranché sur les textes officiels du 1er déc. (§ 6).
 3. **Choix de société** pour la pastille « Candidate » : un choix explicite ou un affichage pour chacune.
 4. **Tolérance acceptable** pour l'utilisateur (zone verte, « Limite ») : décision de produit.
 5. **Budget de 60 s** au premier usage : à valider sur le banc et en test réel.
@@ -139,4 +140,5 @@ _Référence v-164 et v-167 du banc, puis retours à noter ici (date, ce qui a m
 - Objectif du § 8 : nettes ≤ 0,5 → **pas encore** (0,7) ; distorsion ≤ 1 → atteint de justesse (1,0).
 - **Constat pour le mode photo fournie** : 6 photos de vendeur sur 12 (toutes celles recadrées serré, carte à ≈ 86 % de la photo) sont refusées à tort : 5 « sors-la de son étui », 1 « recule un peu ». Les 6 autres (carte plus petite) sont mesurées. À traiter à l'étape 10 : une photo de vendeur ne peut pas être reprise.
 - Ces chiffres sont la référence `PREC_REF` du test : une étape ne doit faire monter aucune erreur moyenne (+ 0,15 toléré) ni maximale (+ 0,3), ni le nombre de mesures impossibles. Sabotage du calcul du ratio (`--selftest --only precision`) : détecté.
-- Reste de l'étape 0 : seuils PSA, CGC, BGS sur leurs pages officielles ; libellés CCC 8,5 à 1 (le site CCC n'est pas joignable depuis l'environnement de Claude Code : à autoriser ou à relever par l'utilisateur) ; photos de vrais téléphones pour caler les trois profils.
+- Seuils PSA, CGC, BGS : le 13 déc., les pages officielles refusent la lecture automatique (403, anti-robots) ; tranchés sur les textes officiels relevés le 1er déc. et déjà cités dans le code (§ 6, point ouvert 2 fermé).
+- Reste de l'étape 0 : libellés CCC 8,5 à 1 (le site CCC n'est pas joignable depuis l'environnement de Claude Code : à autoriser ou à relever par l'utilisateur) ; photos de vrais téléphones pour caler les trois profils.
