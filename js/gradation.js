@@ -349,12 +349,13 @@ function gcPhotoStep(f){
   // caméra guidée du scan, dans cette fenêtre : contour en direct, conseils, photo automatique quand la carte est stable et nette
   if(GC.cam)return `<div id="gcCam" class="gc-cam"></div>`;
   return `${err?`<div class="gc-err" role="alert"><b>⚠ ${t('gc_err_'+err)}</b></div>`:''}
-    <p class="small">${t(f==='f'?'gc_tips_f':'gc_tips_b')}</p>${scanTipsHtml()}
+    ${GC.second===f?`<p class="small gc-warn" role="status">🔄 ${t('gc_2nd_tip')}</p>`:''}<p class="small">${t(f==='f'?'gc_tips_f':'gc_tips_b')}</p>${scanTipsHtml()}
     <p class="small muted gc-priv">🔒 ${t('gc_private')}</p>
     ${GC.busy?`<p class="gc-busy" role="status"><span class="spin"></span> ${t('gc_busy')}</p>`:`<input type="file" accept="image/*" capture="environment" id="gcFile" hidden><input type="file" accept="image/*" id="gcGal" hidden>
     <div class="gc-btns"><button type="button" class="btn primary" data-gcphoto>📷 ${t(err?'gc_retake':f==='f'?'gc_photo_f':'gc_photo_b')}</button>${''
       /* photo déjà prise (galerie) : même analyse que l'appareil photo */}<button type="button" class="btn" data-gcgal>🖼️ ${t('scan_live_import')}</button>${
-      f==='b'?`<button type="button" class="linkbtn" data-gcskip>${t('gc_skip_b')}</button>`:''}</div>`}`;
+      GC.second===f?`<button type="button" class="linkbtn" data-gc2ndno>${t('cancel')}</button>`:f==='b'?`<button type="button" class="linkbtn" data-gcskip>${
+      t('gc_skip_b')}</button>`:''}</div>`}`;
 }
 // temps 1 : les 4 coins de la carte, avec l'outil du scan (détection automatique, loupe, coins, zoom −/+, Recentrer, Valider)
 function gcCornerStep(f){
@@ -393,17 +394,40 @@ function gcLiveHtml(m,f){
     return `<b class="gc-${s}" title="${esc(t('gc_live_'+s))}">${gcPct(v)} ${s==='ok'?'✓':s==='lim'?'≈':'✗'}</b>`};
   return `${t('gc_lr')} ${one(m.lr)} · ${t('gc_tb')} ${one(m.tb)} <span class="gc-pm">${gcPm(GC[f]?.u??GC_U)}</span>`;
 }
+// 2ᵉ photo d'une face « en limite », carte tournée d'un demi-tour (13 déc., étape 7 du brief gradation-deux-modes) : A = 1ʳᵉ mesure,
+// B = 2ᵉ (sa gauche est la droite de la carte) ; parts signées remises dans l'ordre, moyenne → {lr, tb, u} (u en points), ou null si
+// les deux fourchettes ne se recouvrent pas (« mesure instable »). Marge : 75 % de la marge moyenne (sur le banc, l'erreur de la
+// moyenne reste sous 60 % de celle-ci), jamais moins de la moitié de l'écart entre les deux photos.
+function gcCombine(A,B){
+  const sh=L=>{const l=L.il-L.ol,r=L.or-L.ir,t=L.it-L.ot,b=L.ob-L.ib;return[100*l/(l+r),100*t/(t+b)]};
+  const a=sh(A.L),b=sh(B.L).map(x=>100-x),uA=A.u??GC_U,uB=B.u??GC_U,d=Math.max(Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]));
+  if(!(d<=uA+uB))return null;
+  const m=[0,1].map(i=>(a[i]+b[i])/2),one=x=>Math.round(10*Math.max(x,100-x));
+  return{lr:one(m[0]),tb:one(m[1]),u:Math.round(10*Math.max(GC_UF.min,d/2,0.75*(uA+uB)/2))/10};
+}
+// fin de la 2ᵉ photo (moyenne faite, instable ou annulée) : la 1ʳᵉ mesure et sa photo reprennent leur place
+function gc2ndEnd(){const f=GC.second;if(GC.first)GC[f]=GC.first;if(GC.p0)GC.p[f]=GC.p0;GC.first=GC.p0=GC.second=null}
 // la mesure enregistrable de l'état en cours ; sk : face mesurée de biais
 function gcCurrent(){
-  const f=GC.f,b=GC.b,face=F=>{const m=gcRatio(F.L);return m&&{...m,u:Math.round((F.manual&&F.nb?GC_U:F.u??GC_U)*10),...F.sk?{sk:true}:{}}};
+  const f=GC.f,b=GC.b,face=F=>{const m=F.avg?{lr:F.avg.lr,tb:F.avg.tb}:gcRatio(F.L);
+    return m&&{...m,u:Math.round((F.avg?F.avg.u:F.manual&&F.nb?GC_U:F.u??GC_U)*10),...F.sk?{sk:true}:{}}};
   const g={d:today(),f:f&&(!f.nb||f.manual)?face(f):null,b:b?face(b):null,edges:{b:b?b.white:[]},chk:GC.chk.slice(),nb:!!f?.nb};
   g.st=gcStatus(g);return g;
+}
+// sous une face mesurée : « Affiner avec une 2ᵉ photo » seulement si elle est « en limite » (PSA 10), « moyenne de 2 photos » une fois
+// faite, « mesure instable » si les deux photos ne concordent pas (la 1ʳᵉ mesure est gardée)
+function gc2nd(k,m,st){
+  const F=GC[k];if(!m||!F||(F.nb&&F.manual))return '';
+  const bad=GC.err2===k?`<p class="small gc-ko" role="alert">⚠ ${t('gc_2nd_unstable')}</p>`:'';
+  if(F.avg)return `<p class="small gc-ok">✓ ${t('gc_2nd_done')}</p>`;
+  return st==='lim'?`${bad}<p class="small">${t('gc_2nd_d')}</p><div class="gc-btns"><button type="button" class="btn" data-gc2nd="${k}">🔄 ${
+    t('gc_2nd')}</button></div>`:bad;
 }
 function gcResult(){
   const g=gcCurrent(),fv=gcWorst(g.f),bv=gcWorst(g.b),P=GRADE_CENTER.psa.grades[0];
   const face=(k,m,v,extra)=>{const st=v==null?'na':gcFaceState(v,k==='f'?P.f:P.b,gcU(m));
     return `<div class="gc-face"><div class="gc-fh"><b>${t('gc_face_'+k)}</b><span>${m?`${t('gc_lr')} ${gcPct(m.lr)} · ${t('gc_tb')} ${gcPct(m.tb)} <span class="gc-pm">${gcPm(gcU(m))}</span>`:extra}</span></div>${
-      m?.sk?`<p class="small gc-warn">⚠ ${t('gc_sk_mark')}</p>`:''}${m&&GC[k]?.dist?`<p class="small gc-warn">⚠ ${t('gc_dist')}</p>`:''}${
+      m?.sk?`<p class="small gc-warn">⚠ ${t('gc_sk_mark')}</p>`:''}${m&&GC[k]?.dist?`<p class="small gc-warn">⚠ ${t('gc_dist')}</p>`:''}${gc2nd(k,m,st)}${
       v!=null?`<div class="gc-bar ${st}" role="img" aria-label="${esc(t('gc_face_'+k)+' '+gcPct(v*10))}"><i style="width:${Math.max(4,Math.min(100,(v-50)*2))}%"></i><b class="gc-mark" style="left:${
       ((k==='f'?P.f[0]:P.b)-50)*2}%" title="PSA 10"></b></div>`:''}</div>`};
   const grades=gcGrades(g).map(r=>{const S=GRADE_CENTER[r.co];
@@ -445,6 +469,9 @@ function gcBind(box){
   const gal=q('#gcGal'),gb=q('[data-gcgal]');
   if(gb&&gal){gb.onclick=()=>gal.click();gal.onchange=()=>{const fl=gal.files?.[0];if(fl)gcPhoto(GC.step,fl)}}
   const sk=q('[data-gcskip]');if(sk)sk.onclick=()=>{GC.err=null;GC.step='r';gcDraw()};
+  box.querySelectorAll('[data-gc2nd]').forEach(b=>b.onclick=()=>{const k=b.dataset.gc2nd;GC.second=k;GC.first=null;GC.p0=GC.p[k];
+    GC.err2=null;GC.err=null;delete GC.p[k];GC.step=k;gcDraw()});
+  const no2=q('[data-gc2ndno]');if(no2)no2.onclick=()=>{gc2ndEnd();GC.err=null;GC.step='r';gcDraw()};
   // temps 1 : l'outil des coins partagé avec le scan (js/cardgeom.js), tel quel
   const co=q('#gcCorners');
   if(co){const P=GC.p[f];cgCornerEditor(co,P.o,P.C,C=>gcCornersOk(f,C),{big:true});co.querySelector('.cg-cv')?.focus({preventScroll:true})}
@@ -485,6 +512,7 @@ function gcMeasureStep(f,sk){
   if(r.err){delete GC.p[f];GC.err=r.err;GC.step=f;gcDraw();return}   // floue, reflet : « Reprendre une photo » avec la raison
   const F={w:r.w,auto:r.auto.L,L:{...r.auto.L},nb:r.auto.nb,manual:false,show:!r.auto.nb,sk,u:r.u,dist:!!r.dist};
   if(f==='b'){F.white=r.auto.nb?[]:gcWhitening(r.w,r.auto);if(F.nb){F.manual=true;F.show=true}}
+  if(GC.second===f&&!GC.first)GC.first=GC[f];   // 2ᵉ photo : la 1ʳᵉ mesure attend, les lignes de la 2ᵉ s'ajustent comme d'habitude
   GC[f]=F;GC.step=f+'a';gcDraw();
 }
 function gcSave(force){
@@ -539,7 +567,10 @@ function gcEditorBind(box,cv){
   box.querySelectorAll('[data-gcline]').forEach(b=>b.onclick=()=>{GC.sel=b.dataset.gcline;selBtns();paint();cv.focus({preventScroll:true})});
   box.querySelectorAll('[data-gcstep]').forEach(b=>b.onclick=()=>{set(GC.sel,F.L[GC.sel]+(+b.dataset.gcstep));paint();loupeOn()});
   box.querySelector('[data-gcreset]').onclick=()=>{F.L={...F.auto};paint()};
-  box.querySelector('[data-gcnext]').onclick=()=>{if(f==='f'){F.show=true;GC.step=GC.b?'r':'b'}else GC.step='r';GC.err=null;gcDraw()};
+  box.querySelector('[data-gcnext]').onclick=()=>{
+    if(GC.second===f&&GC.first){const A=GC.first,m=gcCombine(A,F);gc2ndEnd();GC.err2=m?null:f;
+      if(m){A.avg=m;if(F.sk)A.sk=true}GC.step='r';GC.err=null;gcDraw();return}
+    if(f==='f'){F.show=true;GC.step=GC.b?'r':'b'}else GC.step='r';GC.err=null;gcDraw()};
   paint();
 }
 // vues agrandies des coins (12 × 12 mm) et des bords (milieu, 12 mm de long) ; zone de blanchiment entourée au verso

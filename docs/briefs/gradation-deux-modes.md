@@ -81,7 +81,7 @@ Chaque étape doit baisser l'erreur sur le banc sans en faire monter une autre.
 
 **Étape 6 : distorsion de l'objectif** : comparaison du haut, du milieu et du bas. Si l'écart dépasse l'incertitude : fourchette élargie et conseil « Recule un peu et zoome ×2 ». Dans ce cas seulement, essayer le bord extérieur mesuré de l'étape 5 (gardé seulement s'il baisse l'erreur du groupe « distorsion » sans en faire monter une autre). Le zoom ×2 rétrécit le champ : `gcTilt` lirait environ la moitié de l'inclinaison (voir étape 2).
 
-**Étape 7 : deuxième photo à 180°**, seulement en « Limite ». Moyenne des deux mesures.
+**Étape 7 : deuxième photo à 180°**, seulement en « Limite ». Moyenne des deux mesures. → **13 déc. : fait, non publié** (RETEX).
 
 **Étape 8 : blanchiment au recto** (même méthode que le verso, `gcWhitening`).
 
@@ -237,3 +237,20 @@ _Référence v-164 et v-167 du banc, puis retours à noter ici (date, ce qui a m
 - Références du banc mises à jour : distorsion 0,31 / 0,8 ; nouveau groupe « barillet fort » (6 et 10 %, carte décalée) 0,57 / 1,3 ; vendeur 0,48 / 1,0 ; tout 0,33 / 1,3 (hausse due au nouveau groupe, plus difficile).
 - Limite connue, toujours ouverte : avec le zoom ×2 conseillé, le champ de la caméra rétrécit et `gcTilt` (étape 2) lit environ la moitié de l'inclinaison vraie ; la photo zoomée a en revanche moins de distorsion. À vérifier sur un vrai téléphone (le navigateur donne parfois le zoom de la caméra).
 - Tests permanents : bords courbés signalés sur toutes les photos au barillet fort, sur aucune sans distorsion ; conseil affiché aux lignes et au résultat, absent sur une photo droite ; texte conditionnel affiché dans `ecrans`. Sabotages : courbure ignorée, bord non mesuré, conseil muet.
+
+**13 déc. 2026 — Étape 7, deuxième photo à 180° (non publié)**
+- Banc (18 photos par cas, la même carte tournée d'un demi-tour sous la même prise de vue ; erreur moyenne / maximale, en points) :
+
+| Cas | Une photo | Moyenne des deux | Écart entre les deux | Marge : une photo → moyenne |
+|---|---|---|---|---|
+| Nette | 0,17 / 0,36 | 0,17 / 0,34 | 0,02 / 0,08 | ± 0,8 → ± 0,6 |
+| Inclinée de 6° | 0,22 / 0,47 | 0,18 / 0,40 | 0,09 / 0,29 | ± 0,8 → ± 0,6 |
+| Barillet 4 %, carte décalée | 0,36 / 0,68 | 0,23 / 0,47 | 0,38 / 0,60 | ± 1,2 → ± 0,9 |
+| Entrée de gamme, 4° | 0,24 / 0,66 | 0,23 / 0,57 | 0,13 / 0,58 | ± 1,3 → ± 1,0 |
+| Milieu de gamme, 7°, barillet 2 % | 0,29 / 0,71 | 0,24 / 0,49 | 0,21 / 0,52 | ± 1,0 → ± 0,8 |
+
+- Lecture : la moyenne annule surtout les biais qui se retournent avec la carte (inclinaison, distorsion) ; sur une photo nette, elle n'apporte presque rien.
+- Retenu (`gcCombine`) : parts gauche et haut de chaque photo, celles de la 2ᵉ retournées (100 − part : sa gauche est la droite de la carte), puis moyenne. Marge de la moyenne : 75 % de la marge moyenne des deux photos, jamais moins de la moitié de l'écart entre elles. Sur le banc, erreur ≤ 67 % de cette marge, aucune photo instable à tort (0 sur 90).
+- « Mesure instable » quand les deux fourchettes ne se recouvrent pas (écart > somme des deux marges) : la 1ʳᵉ mesure est gardée, la 2ᵉ photo de nouveau proposée.
+- Parcours : sous une face « en limite » (PSA 10), bouton « Affiner avec une 2ᵉ photo » ; consigne du demi-tour, même prise (coins, lignes) ; « Annuler » rend la 1ʳᵉ mesure et sa photo ; une fois faite, « Moyenne de 2 photos » à la place du bouton. Rien de nouveau n'est enregistré : seulement la mesure moyenne et sa marge.
+- Tests permanents (partie `deuxieme`) : moyenne et ordre des côtés sur des mesures connues, proposée seulement en limite, annulation, moyenne enregistrée, mesure instable ; 5 sabotages.

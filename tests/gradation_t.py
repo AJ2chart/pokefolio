@@ -502,7 +502,7 @@ def body(s, only):
         r = measure(pg, photo(card_img(borderless=True, seed=9)[0], rot=4))
         s.check(r.get('nb') is True, f'sansbordure: recto sans bordure reconnu ({r})')
     ctx.close()
-    if part('sansbordure') or part('parcours') or part('galerie'): parcours(s, only)
+    if part('sansbordure') or part('parcours') or part('galerie') or part('deuxieme'): parcours(s, only)
     if part('camera'): camera(s)
     if part('donnees'): donnees(s)
     if part('ecrans'): ecrans(s)
@@ -669,6 +669,61 @@ def parcours(s, only):
         s.check(T('gc_err_heic') in txt, f'galerie: HEIC illisible → message HEIC ({txt!r})')
         pg.evaluate('closeModal()')
         s.errors(pg, 'galerie')
+    if only in (None, 'deuxieme'):
+        # 13 déc., étape 7 : 2ᵉ photo, carte tournée d'un demi-tour, proposée seulement si la face est « en limite » ; moyenne des deux
+        # mesures, côtés remis dans le bon ordre ; deux mesures qui ne concordent pas → « Mesure instable », la 1ʳᵉ mesure est gardée
+        cb = pg.evaluate("""()=>{const L=(l,r,t,b)=>({ol:0,il:l,ir:l+100,or:l+100+r,ot:0,it:t,ib:t+100,ob:t+100+b});
+          return[gcCombine({L:L(30,20,25,25),u:2.5},{L:L(22,28,25,25),u:2.5}),gcCombine({L:L(30,20,20,30),u:2.5},{L:L(22,28,30,20),u:2.5}),
+            gcCombine({L:L(30,20,25,25),u:1},{L:L(20,30,25,25),u:1}),gcCombine({L:L(30,20,25,25),u:1},{L:L(30,20,25,25),u:1})]}""")
+        s.check(cb[0] == {'lr': 580, 'tb': 500, 'u': 2.0}, f'deuxieme: 60/40 puis 44/56 tournée → moyenne 58/42, marge = moitié de l’écart ({cb[0]})')
+        s.check(cb[1] == {'lr': 580, 'tb': 600, 'u': 2.0}, f'deuxieme: haut et bas remis dans le bon ordre aussi ({cb[1]})')
+        s.check(cb[2] == {'lr': 600, 'tb': 500, 'u': 0.8}, f'deuxieme: deux photos identiques (une fois la carte retournée) → même valeur, marge resserrée ({cb[2]})')
+        s.check(cb[3] is None, f'deuxieme: 60/40 puis 60/40 sans retourner la carte → instable ({cb[3]})')
+        lim = lambda seed: photo(card_img(56, 50, seed=seed)[0], rot=3, seed=seed)
+        def result(front):
+            send(pg, front); pg.click('[data-gcnext]'); send(pg, BACK()); pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades')
+        def states(): return pg.evaluate("""(()=>{const g=gcCurrent(),P=GRADE_CENTER.psa.grades[0];
+          return['f','b'].map(k=>[gcFaceState(gcWorst(g[k]),k==='f'?P.f:P.b,gcU(g[k])),!!document.querySelector(`[data-gc2nd="${k}"]`)])})()""")
+        open_check(s, pg, 'u5'); result(FRONT())
+        st = states(); s.check(all(not b for _, b in st), f'deuxieme: faces conformes → pas de 2ᵉ photo proposée ({st})')
+        pg.evaluate('closeModal()')
+        open_check(s, pg, 'u5'); result(lim(21)); st = states(); f1 = pg.evaluate('({...gcCurrent().f})')
+        s.check(st == [['lim', True], ['ok', False]], f'deuxieme: recto 56/44 « en limite » → proposée au recto seulement ({st})')
+        s.check(T('gc_2nd_d') in pg.inner_text('.gc-face >> nth=0'), 'deuxieme: la proposition dit pourquoi')
+        # Annuler : retour au résultat, rien de changé
+        pg.click('[data-gc2nd="f"]'); pg.wait_for_selector('[data-gc2ndno]')
+        s.check(T('gc_2nd_tip') in pg.inner_text('#gcBox') and pg.locator('[data-gcskip]').count() == 0, 'deuxieme: photo 2 → consigne du demi-tour, « Annuler » à la place de « Passer »')
+        pg.click('[data-gc2ndno]'); pg.wait_for_selector('.gc-grades')
+        s.check(pg.evaluate('({...gcCurrent().f})') == f1 and states()[0][1], 'deuxieme: annulée → 1ʳᵉ mesure intacte, toujours proposée')
+        # carte tournée : moyenne
+        p1 = pg.evaluate('GC.p.f.o.w')
+        pg.click('[data-gc2nd="f"]'); pg.wait_for_selector('[data-gc2ndno]')
+        # 2ᵉ photo un peu différente (57/43 : l'écart d'une mesure à l'autre), pour voir la moyenne bouger
+        im = card_img(57, 50, seed=21)[0].rotate(180); send(pg, photo(im, rot=-2, seed=22))
+        s.check(pg.locator('#gcCv').count() == 1 and pg.locator('[data-gcline]').count() == 4, 'deuxieme: photo 2 → lignes à ajuster comme d’habitude')
+        pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades')
+        f2 = pg.evaluate('({...gcCurrent().f})'); txt = pg.inner_text('.gc-face >> nth=0')
+        s.check(T('gc_2nd_done') in txt and not pg.locator('[data-gc2nd]').count() and T('gc_2nd_unstable') not in txt,
+                f'deuxieme: 2 photos concordantes → « moyenne de 2 photos », plus de proposition ({txt!r})')
+        s.check(f1['lr'] < f2['lr'] and abs(f2['lr'] - (f1['lr'] + 570) / 2) <= 4 and abs(f2['tb'] - 500) <= 8 and f2['u'] < f1['u'],
+                f'deuxieme: 56/44 puis 57/43 → moyenne vers 56,5/43,5, marge resserrée ({f1} → {f2})')
+        s.check(pg.evaluate('GC.p.f.o.w') == p1 and pg.evaluate('GC.first==null&&GC.second==null'), 'deuxieme: la 1ʳᵉ photo reprend sa place, rien en attente')
+        pg.click('[data-gcsave]'); pg.wait_for_timeout(300)
+        if pg.locator('[data-gcforce]').count(): pg.click('[data-gcforce]')
+        pg.wait_for_selector('.sh', timeout=15000)
+        g = pg.evaluate("collection.find(e=>e.uid==='u5').gc.f")
+        s.check(g['lr'] == f2['lr'] and g['tb'] == f2['tb'] and g['u'] == f2['u'], f'deuxieme: la moyenne est enregistrée ({g})')
+        # deux mesures qui ne concordent pas
+        open_check(s, pg, 'u5'); result(lim(23)); f1 = pg.evaluate('({...gcCurrent().f})')
+        pg.click('[data-gc2nd="f"]'); pg.wait_for_selector('[data-gc2ndno]')
+        send(pg, photo(card_img(50, 56, seed=24)[0].rotate(180), rot=2, seed=24)); pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades')
+        txt = pg.inner_text('.gc-face >> nth=0')
+        s.check(T('gc_2nd_unstable') in txt and pg.locator('.gc-face >> nth=0').locator('[role="alert"]').count() == 1,
+                f'deuxieme: 2 photos qui ne concordent pas → « Mesure instable, reprends une photo » ({txt!r})')
+        s.check(pg.evaluate('({...gcCurrent().f})') == f1 and pg.evaluate('!GC.f.avg') and pg.locator('[data-gc2nd="f"]').count() == 1,
+                'deuxieme: instable → 1ʳᵉ mesure gardée, 2ᵉ photo de nouveau proposée')
+        pg.evaluate('closeModal()')
+        s.errors(pg, 'deuxieme')
     if only in (None, 'parcours'):
         # carte gradée : pas de bouton
         pg.evaluate("closeModal();openEntry('u3')"); pg.wait_for_selector('[data-edit="u3"]'); pg.click('[data-edit="u3"]'); pg.wait_for_timeout(300)
@@ -857,7 +912,7 @@ def donnees(s):
     s.errors(pg, 'donnees'); ctx.close()
 
 # textes conditionnels de la vérification : chacun doit apparaître au moins une fois dans les écrans ci-dessous
-COND = ['scan_nocard', 'gc_skew_q', 'gc_sk_mark', 'gc_dist',
+COND = ['scan_nocard', 'gc_skew_q', 'gc_sk_mark', 'gc_dist', 'gc_2nd', 'gc_2nd_d', 'gc_2nd_tip', 'gc_2nd_done', 'gc_2nd_unstable',
         'gc_sk_short', 'gc_sum', 'gc_sum_need_b', 'gc_live_leg', 'gc_nb_f', 'gc_nb_b', 'gc_need_b', 'gc_by_f', 'gc_by_b', 'gc_by_fb', 'gc_lim',
         'gc_below', 'gc_fna', 'gc_bgs_sub', 'gc_white_ok', 'gc_white_ko',
         'gc_white_na', 'gc_yes', 'gc_miss', 'gc_na', 'gc_unk', 'gc_remind_b', 'gc_noback_q', 'gc_err_blur', 'gc_err_glare', 'gc_err_cut', 'gc_err_small',
@@ -930,6 +985,10 @@ def ecrans(s):
             for lab, fl, bl in (('recto 58/42 en limite', 0.58, 0.5), ('verso 80/20', 0.5, 0.8), ('recto 70/30 et verso 95/5', 0.7, 0.97), ('tout 50/50', 0.5, 0.5)):
                 pg.evaluate("""([a,b])=>{for(const[k,r]of[['f',a],['b',b]]){const L=GC[k].L,s=L.il-L.ol+L.or-L.ir;L.il=L.ol+s*r;L.ir=L.or-s*(1-r);GC[k].show=true}
                   GC.b.white=[];gcDraw();document.querySelector('.gc-elite').open=true}""", [fl, bl]); look(lab)
+            # 13 déc., étape 7 : recto en limite → 2ᵉ photo proposée ; mesure instable ; moyenne faite ; consigne de la 2ᵉ photo
+            pg.evaluate("""()=>{const L=GC.f.L,s=L.il-L.ol+L.or-L.ir;L.il=L.ol+s*0.57;L.ir=L.or-s*0.43;GC.err2='f';gcDraw()}"""); look('recto en limite, mesure instable')
+            pg.evaluate("GC.err2=null;GC.f.avg={lr:565,tb:505,u:0.6};gcDraw()"); look('recto, moyenne de 2 photos'); pg.evaluate("delete GC.f.avg;gcDraw()")
+            pg.click('[data-gc2nd="f"]'); pg.wait_for_selector('[data-gc2ndno]'); look('2ᵉ photo (consigne)'); pg.click('[data-gc2ndno]'); pg.wait_for_selector('.gc-grades')
             s.errors(pg, where)
         except Exception as ex: s.check(False, f'{where}: ' + str(ex).split('\n')[0][:200])
         T = lambda k: pg.evaluate('k=>t(k,{n:2,d:"§",z:"§",g:"§"})', k)
@@ -972,6 +1031,11 @@ SABOTAGES = {
     'bord non mesuré':   {'js': [('k:0.5,outer:true}', 'k:0.5,outer:false}')], 'only': 'precision'},
     'conseil muet':      {'js': [("${m&&GC[k]?.dist?`<p class=\"small gc-warn\">⚠ ${t('gc_dist')}</p>`:''}", '')], 'only': 'precision'},
     'photo réduite':     {'js': [('const GC_MAXPX=4000;', 'const GC_MAXPX=2000;')], 'only': 'precision'},
+    '2e photo partout':  {'js': [("return st==='lim'?`${bad}", "return st!=='na'?`${bad}")], 'only': 'deuxieme'},
+    'côtés non remis':   {'js': [("b=sh(B.L).map(x=>100-x)", "b=sh(B.L)")], 'only': 'deuxieme'},
+    'instable accepté':  {'js': [("  if(!(d<=uA+uB))return null;\n", "")], 'only': 'deuxieme'},
+    'moyenne oubliée':   {'js': [("const m=F.avg?{lr:F.avg.lr,tb:F.avg.tb}:gcRatio(F.L);", "const m=gcRatio(F.L);")], 'only': 'deuxieme'},
+    '1re photo perdue':  {'js': [("if(GC.p0)GC.p[f]=GC.p0;", "")], 'only': 'deuxieme'},
     'marge fixe':        {'js': [('return Math.round(10*Math.max(F.min,', 'return 0.5;return Math.round(10*Math.max(F.min,')], 'only': 'precision'},
     'marge oubliée':     {'js': [('...Number.isInteger(x.u)&&x.u>=1&&x.u<=50?{u:x.u}:{}', '...{}')], 'only': 'donnees'},
     'barème PSA faux':   {'js': [("grades:[{g:'10',f:[55,60],b:75}", "grades:[{g:'10',f:[55,60],b:80}")], 'only': 'bareme'},
