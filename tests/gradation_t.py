@@ -36,7 +36,8 @@
 #               distorsion en barillet, 3 profils de téléphone (définition, flou, grain, JPEG), photos « de vendeur » : erreur
 #               moyenne et maximale par groupe, jamais au-dessus de la référence PREC_REF ; objectif du brief affiché (INFO).
 #               Étape 3 : l'erreur vraie est dans la fourchette ± marge partout ; marge plus large sur photo moins bonne ; près du seuil
-#               PSA 10 (53 à 57), jamais « compatible » à tort.
+#               PSA 10 (53 à 57), jamais « compatible » à tort. Étape 4 : groupe « haute définition » (3000 × 4000), photo importée
+#               lue sans réduction (GC_MAXPX).
 # zoneverte   : 13 déc. (étape 2) : inclinaison estimée en degrés sur l'aperçu de la caméra (gcTilt) à ± 1° de 0 à 16° ; zone verte
 #               GC_GUIDE.tilt plus stricte que l'alerte de biais (12°, inchangée) ; 3° en dessous → bien placée, 3° au-dessus → « incline moins ».
 import base64, io, json, math, random, re
@@ -125,13 +126,13 @@ def upload(data, name='photo.png'): return {'name': name, 'mimeType': 'image/png
 
 MEASURE = """async b64=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
   const url=URL.createObjectURL(new Blob([u],{type:'image/png'})),img=new Image();await new Promise((a,b)=>{img.onload=a;img.onerror=b;img.src=url});
-  const r=gcAnalyze(cgPixels(img));URL.revokeObjectURL(url);if(r.err)return{err:r.err};const m=gcRatio(r.auto.L);
+  const r=gcAnalyze(cgPixels(img,GC_MAXPX));URL.revokeObjectURL(url);if(r.err)return{err:r.err};const m=gcRatio(r.auto.L);
   return{nb:r.auto.nb,lr:m?m.lr/10:null,tb:m?m.tb/10:null,u:r.u,white:r.auto.nb?[]:gcWhitening(r.w,r.auto)}}"""
 def measure(pg, png): return pg.evaluate(MEASURE, base64.b64encode(png).decode())
 # temps 1 puis 2, comme dans l'app : coins trouvés, biais, redressement par ces coins, lignes automatiques
 SKEWM = """async b64=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
   const url=URL.createObjectURL(new Blob([u],{type:'image/png'})),img=new Image();await new Promise((a,b)=>{img.onload=a;img.onerror=b;img.src=url});
-  const o=cgPixels(img);URL.revokeObjectURL(url);const f=gcFind(o);if(f.err||f.nocard)return{err:f.err||'nocard',C:f.C,def:cgDefault(o.w,o.h)};
+  const o=cgPixels(img,GC_MAXPX);URL.revokeObjectURL(url);const f=gcFind(o);if(f.err||f.nocard)return{err:f.err||'nocard',C:f.C,def:cgDefault(o.w,o.h)};
   const k=gcSkew(f.C),r=gcMeasure(o,f.C);if(r.err)return{err:r.err,bad:k.bad};const m=gcRatio(r.auto.L);
   return{bad:k.bad,ang:Math.round(k.ang*10)/10,side:Math.round(k.side*1000)/1000,nb:r.auto.nb,lr:m?m.lr/10:null,tb:m?m.tb/10:null}}"""
 def skew_measure(pg, png): return pg.evaluate(SKEWM, base64.b64encode(png).decode())
@@ -174,7 +175,8 @@ PCENTERS = [(50, 50), (53, 48), (55, 45), (57, 52), (60, 44), (45, 62), (65, 50)
 # Référence (erreurs en points de centrage, sur G/D et H/B) relevée le 13 déc. 2026 avec le code de mesure de la v-167 (identique en v-181).
 # Une étape du chantier ne doit faire monter aucune de ces valeurs (tolérance : PREC_TOL), ni le nombre de mesures impossibles.
 PREC_REF = {'net': (0.26, 0.7, 0), 'inclinaison': (0.27, 0.8, 0), 'distorsion': (0.35, 1.0, 0), 'téléphone haut': (0.27, 0.6, 0),
-            'téléphone milieu': (0.36, 1.0, 0), 'téléphone entrée': (0.37, 1.0, 0), 'vendeur': (0.47, 1.0, 6), 'tout': (0.31, 1.0, 6)}
+            'téléphone milieu': (0.36, 1.0, 0), 'téléphone entrée': (0.37, 1.0, 0), 'vendeur': (0.47, 1.0, 6),
+            'haute définition': (0.18, 0.5, 0), 'tout': (0.3, 1.0, 6)}   # haute définition et « tout » : 13 déc., photo lue jusqu'à 4000 px
 PREC_TOL = (0.15, 0.3)   # (erreur moyenne, erreur maximale)
 PREC_GOAL = {'net': 0.5, 'distorsion': 1.0}   # objectif de fin du chantier (erreur maximale), affiché pour information
 
@@ -204,6 +206,13 @@ def precision_set():
         for j in range(2):
             add('vendeur', f'{g} {face} vendeur', i + 5 * j, bc, bg, W=750, H=1000, size=[0.86, 0.62][j], tilt=[5, 8][j], axis='xy'[j],
                 rot=[4, -7][j], shift=[(0.02, 0.01), (-0.08, 0.06)][j], blur=0.7, noise=6, jpeg=60, lens=0.015 * j)
+    global K   # haute définition (13 déc., étape 4) : photo 3000 × 4000 lue sans réduction, carte dessinée plus fine (32 px/mm)
+    K0, K = K, 32
+    try:
+        for i, (g, face, bc, bg) in enumerate(faces):
+            add('haute définition', f'{g} {face} 3000 × 4000', i + 6, bc, bg, W=3000, H=4000, tilt=[0, 3, -5][i % 3], axis='xy'[i % 2], rot=[1, -2][i % 2],
+                blur=1.0, noise=3, jpeg=92)
+    finally: K = K0
     return out
 
 def precision(s, pg):
@@ -238,6 +247,15 @@ def precision(s, pg):
         s.check(a is not None and a <= avg + PREC_TOL[0] and m <= mx + PREC_TOL[1] and n <= ko,
                 f'precision {grp} : erreur moyenne {a} (référence {avg}), maximale {m} (référence {mx}), impossibles {n} (référence {ko})')
     s.check(bool(PREC_REF), 'precision : référence notée dans PREC_REF')
+    # étape 4 : une photo importée de 3000 × 4000 est lue sans réduction (GC_MAXPX), jusqu'aux 4 coins à valider
+    global K
+    K0, K = K, 32
+    try: hd = photo(card_img(55, 50, seed=870)[0], W=3000, H=4000, size=0.7, rot=2, seed=870, jpeg=90)
+    finally: K = K0
+    open_check(s, pg, 'u1'); pg.set_input_files('#gcFile', {'name': 'hd.jpg', 'mimeType': 'image/jpeg', 'buffer': hd})
+    pg.wait_for_selector('#gcCorners .cg-cv', timeout=120000 if SLOW else 60000)
+    wh = pg.evaluate('[GC.p.f.o.w,GC.p.f.o.h]'); pg.evaluate('closeModal()')
+    s.check(wh == [3000, 4000], f'precision : photo importée de 3000 × 4000 lue en pleine définition ({wh[0]} × {wh[1]})')
     # cartes réelles juste autour du seuil PSA 10 (55/45) : « compatible » (toute la fourchette sous le seuil) seulement si c'est vrai
     P = pg.evaluate('GRADE_CENTER.psa.grades[0].f'); faces = [(g, f, bc, bg) for g, (fb, fbg, bb, bbg) in GAMES.items() for f, bc, bg in (('recto', fb, fbg), ('verso', bb, bbg))]
     bad, n, lim = [], 0, 0
@@ -927,6 +945,7 @@ SABOTAGES = {
     'verso ignoré':      {'js': [('const sf=fv==null?\'na\':gcFaceState(fv,gr.f),sb=gcFaceState(bv,gr.b);', "const sf=fv==null?'na':gcFaceState(fv,gr.f),sb='ok';")], 'only': 'faces'},
     'pas de limite':     {'js': [("return v+u<=a?'ok':v-u>Math.max(a,b)?'ko':'lim';", "return v<=b?'ok':'ko';")], 'only': 'faces'},
     'fourchette ignorée': {'js': [("return v+u<=a?'ok':v-u>Math.max(a,b)?'ko':'lim';", "return v<=a?'ok':v-u>Math.max(a,b)?'ko':'lim';")], 'only': 'precision'},
+    'photo réduite':     {'js': [('const GC_MAXPX=4000;', 'const GC_MAXPX=2000;')], 'only': 'precision'},
     'marge fixe':        {'js': [('return Math.round(10*Math.max(F.min,', 'return 0.5;return Math.round(10*Math.max(F.min,')], 'only': 'precision'},
     'marge oubliée':     {'js': [('...Number.isInteger(x.u)&&x.u>=1&&x.u<=50?{u:x.u}:{}', '...{}')], 'only': 'donnees'},
     'barème PSA faux':   {'js': [("grades:[{g:'10',f:[55,60],b:75}", "grades:[{g:'10',f:[55,60],b:80}")], 'only': 'bareme'},

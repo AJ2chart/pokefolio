@@ -79,6 +79,7 @@ Les décisions qui ne servent plus au quotidien (de plus d'un mois, ou déjà re
 - 13 déc. 2026 — CCC en mesure seule : la grille officielle ne donne aucun ratio de centrage, donc centrage affiché avec « CCC ne publie pas de seuil chiffré », jamais de pastille « Candidate » ni de note estimée ; TAG et SGC pas ajoutés pour l'instant.
 - 13 déc. 2026 — Seuils de centrage tranchés sur les textes officiels relevés le 1er déc. (déjà dans `GRADE_CENTER`, aucun changement de code) : PSA 10 recto 55/45 pour « Candidate » et 55/45 à 60/40 en « Limite », verso 75/25 ; CGC Pristine 10 recto 50/50, verso non chiffré ; BGS 10 Pristine recto 50/50, verso 55/45 ; à relire par l'utilisateur avant publication, les pages refusant les robots.
 - 13 déc. 2026 — Validé par l'utilisateur (point ouvert 4 du brief `gradation-deux-modes.md`, partie zone verte) : zone verte du guidage à 8° d'inclinaison du téléphone, car sur le banc la mesure se dégrade au-delà de 10° (entrée de gamme avec distorsion) et l'estimation des degrés varie de ± 20 % selon le champ du téléphone ; l'alerte de biais (12°) reste inchangée.
+- 13 déc. 2026 — Gradation, étape 4 (brief `gradation-deux-modes.md`) : photo lue jusqu'à 4000 px au lieu de 2000 (erreur moyenne 0,42 → 0,25 point sur le banc, temps presque inchangé) ; redressement à 24 px/mm écarté (petit gain, calcul et mémoire doublés), comme le prévoit le brief quand le gain n'est pas réel. Choix validé par l'utilisateur.
 
 ## Idées gardées de côté
 - (aucune pour l'instant)

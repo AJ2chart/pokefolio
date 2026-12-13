@@ -75,7 +75,7 @@ Chaque étape doit baisser l'erreur sur le banc sans en faire monter une autre.
 
 **Étape 3 : incertitude calculée** par face. « Candidate » ou « Limite ». Critère : aucune « Candidate » sur le banc quand la fourchette touche le seuil. CCC reste en mesure seule.
 
-**Étape 4 : redressement à 24 px/mm**, seulement si la photo source a assez de pixels sur la carte. Gardé si le gain est réel sur le banc, retiré sinon.
+**Étape 4 : redressement à 24 px/mm**, seulement si la photo source a assez de pixels sur la carte. Gardé si le gain est réel sur le banc, retiré sinon. → **13 déc. : 24 px/mm écarté, photo lue jusqu'à 4000 px à la place** (RETEX).
 
 **Étape 5 : bord extérieur mesuré** sur la carte redressée, comme le cadre intérieur.
 
@@ -198,3 +198,10 @@ _Référence v-164 et v-167 du banc, puis retours à noter ici (date, ce qui a m
 - Le gros gain vient de **lire la photo en plus haute définition** (4000 px au lieu de 2000), même en gardant 12 px/mm : erreur moyenne 0,42 → 0,25, maximale 1,1 → 0,8, temps presque inchangé.
 - 24 px/mm sur photo haute définition ajoute un petit gain (haut de gamme : 0,27 / 0,6 → 0,17 / 0,4), mais double le temps de calcul et la mémoire, et demande de régler à nouveau la netteté (sinon les photos d'entrée et de milieu de gamme sont refusées), le blanchiment et l'éditeur des 4 lignes.
 - À vérifier avant de lire en 4000 px : mémoire et temps sur téléphone ralenti ×6, et définition réellement donnée par la caméra du navigateur (souvent 1920 × 1080 en direct ; les photos importées sont, elles, en pleine définition).
+
+**13 déc. 2026 — Étape 4, décision et réalisation (non publié)**
+- Décision de l'utilisateur, sur l'essai ci-dessus : photo de gradation lue jusqu'à **4000 px** (`GC_MAXPX`, caméra guidée et import ; le scan garde sa limite), redressement **gardé à 12 px/mm**, 24 px/mm écarté.
+- Banc : nouveau groupe « haute définition » (6 photos 3000 × 4000) : erreur moyenne 0,18, maximale 0,5, marge moyenne ± 0,80 (photos nettes en 2000 px : 0,26 / 0,7). Les autres groupes ne bougent pas (leurs photos font 2000 px au plus).
+- Téléphone ralenti ×6, photo de 3000 × 4000 : lecture + coins + mesure ≈ 2,5 s au lieu de ≈ 1,5 s à 2000 px ; mémoire de la page ≈ 74 Mo au lieu de ≈ 33 Mo. Sous la limite des images sur iPhone (16,7 millions de pixels ; 4032 × 3024 réduit à 4000 × 3000 = 12 millions).
+- Tests permanents : groupe haute définition dans `PREC_REF` ; photo importée de 3000 × 4000 lue en pleine définition. Sabotage « photo réduite » (limite remise à 2000) : attrapé.
+- À vérifier sur un vrai téléphone (étape de fin) : définition réellement donnée par la caméra du navigateur en direct (souvent 1920 × 1080, auquel cas le gain ne vient que des photos importées).

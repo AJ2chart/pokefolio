@@ -35,6 +35,9 @@ const GRADE_CENTER={
 };
 const GC_U=1;                     // incertitude par défaut, en points (lignes placées à la main, mesures enregistrées avant le 13 déc.)
 const GC_K=12;                    // carte redressée : 12 pixels par millimètre (63 × 88 mm → 756 × 1056)
+// photo lue jusqu'à 4000 px de côté (2000 avant le 13 déc.) : sur le banc, erreur moyenne 0,42 → 0,25 point, maximale 1,1 → 0,8,
+// temps presque inchangé ; le redressement à 24 px/mm a été essayé et écarté (petit gain, calcul doublé). Le scan garde sa limite.
+const GC_MAXPX=4000;
 const GC_W=63*GC_K,GC_H=88*GC_K;
 const GC_ZONES=['tl','tr','bl','br','t','r','b','l'];   // 4 coins puis 4 bords
 const GC_CHK=['corners','edges','surface','crease'];
@@ -399,7 +402,7 @@ function gcBind(box){
   if(ph&&inp){ph.onclick=()=>{if(!navigator.mediaDevices?.getUserMedia)return inp.click();GC.cam=true;GC.err=null;gcDraw()};
     inp.onchange=()=>{const fl=inp.files?.[0];if(fl)gcPhoto(GC.step,fl)}}
   const cam=q('#gcCam');
-  if(cam&&!cam.firstChild){const step=GC.step;scanLive(null,src=>{if(!GC)return;GC.cam=false;gcPhoto(step,null,src.pixels)},{host:cam,game:'pk',mode:'gradation',max:2000,
+  if(cam&&!cam.firstChild){const step=GC.step;scanLive(null,src=>{if(!GC)return;GC.cam=false;gcPhoto(step,null,src.pixels)},{host:cam,game:'pk',mode:'gradation',max:GC_MAXPX,
     anyGlare:true,guide:gcGuide,title:step==='f'?'gc_photo_f':'gc_photo_b',onImport:()=>{GC.cam=false;gcDraw();document.getElementById('gcGal')?.click()},onCancel:()=>{GC.cam=false;gcDraw()}})}
   const gal=q('#gcGal'),gb=q('[data-gcgal]');
   if(gb&&gal){gb.onclick=()=>gal.click();gal.onchange=()=>{const fl=gal.files?.[0];if(fl)gcPhoto(GC.step,fl)}}
@@ -425,7 +428,7 @@ async function gcPhoto(step,file,px){
   await new Promise(r=>setTimeout(r,40));   // le message « Mesure en cours » s'affiche avant le calcul
   let o=px||null,r;
   try{if(!o){const url=URL.createObjectURL(file);
-    try{const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url});o=cgPixels(img)}finally{URL.revokeObjectURL(url)}}
+    try{const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url});o=cgPixels(img,GC_MAXPX)}finally{URL.revokeObjectURL(url)}}
     r=gcFind(o)}
   catch(_){r={err:/hei[cf]/i.test((file&&file.type||'')+' '+(file&&file.name||''))?'heic':'read'}}   // HEIC que ce navigateur ne lit pas : le dire
   if(!GC)return;
