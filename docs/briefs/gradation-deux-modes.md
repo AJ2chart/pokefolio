@@ -114,7 +114,7 @@ Chaque étape doit baisser l'erreur sur le banc sans en faire monter une autre.
 1. **Libellés CCC 8,5 à 1** : à vérifier sur la page officielle avant intégration (étape 0).
 2. ~~**Seuils divergents** de PSA, CGC (et BGS à confirmer)~~ : **fermé le 13 déc.**, tranché sur les textes officiels du 1er déc. (§ 6).
 3. **Choix de société** pour la pastille « Candidate » : un choix explicite ou un affichage pour chacune.
-4. **Tolérance acceptable** pour l'utilisateur (zone verte, « Limite ») : décision de produit.
+4. **Tolérance acceptable** pour l'utilisateur : zone verte **validée à 8° le 13 déc.** ; « Limite » : décision de produit encore ouverte.
 5. **Budget de 60 s** au premier usage : à valider sur le banc et en test réel.
 
 ## RETEX
@@ -165,6 +165,6 @@ _Référence v-164 et v-167 du banc, puis retours à noter ici (date, ce qui a m
 | 22° | 0,38 / 1,1 | 0,41 / 1,0 | 18,0° | 26,7° | 12 |
 
 - Lecture : sur photo de bonne qualité, le redressement compense l'inclinaison jusqu'à ≈ 18° ; sur un entrée de gamme avec distorsion, l'erreur monte au-delà de 10°. L'estimation dépend du champ du téléphone (± 20 % entre 55 et 78°). L'alerte de biais actuelle (« 12° ») se déclenche en réalité entre 10 et 15° d'inclinaison du téléphone.
-- **Choix : zone verte à 8° lus** (`GC_GUIDE.tilt`) : au pire (téléphone de 55°), 8° lus ≈ 10° vrais, encore sans perte ; plus strict que l'alerte de biais, qui reste inchangée et s'ajoute. Choix de Claude, à valider (point ouvert 4).
+- **Choix : zone verte à 8° lus** (`GC_GUIDE.tilt`) : au pire (téléphone de 55°), 8° lus ≈ 10° vrais, encore sans perte ; plus strict que l'alerte de biais, qui reste inchangée et s'ajoute. Choix de Claude, **validé par l'utilisateur le 13 déc.** (point ouvert 4, partie zone verte).
 - Limite connue, pour l'étape 6 : avec le zoom ×2 (conseil « Recule un peu et zoome ×2 »), le champ est environ deux fois plus étroit, et `gcTilt` lirait environ la moitié de l'inclinaison vraie. À traiter à l'étape 6 (champ lu sur la caméra si le navigateur le donne, sinon seuil adapté).
 - Tests permanents (`--only zoneverte`) : estimation à ± 1° de 0 à 16° sur 6 faces (téléphone milieu de gamme) ; 5° → bien placée, 11° → « incline moins » ; alerte de biais toujours à 12° / × 1,15. Sabotages (zone verte laxiste, champ faux, zone verte ignorée) : attrapés. Un premier test lisait le champ dans le code et ne voyait donc pas un champ faux : corrigé (téléphone simulé à 66°, indépendant du code).
