@@ -481,6 +481,7 @@ def body(s, only):
         base = {'d': '2026-12-01', 'f': {'lr': 520, 'tb': 510}, 'b': {'lr': 600, 'tb': 550}, 'edges': {'b': []}, 'chk': [True] * 4, 'nb': False}
         s.check(st(base) == 'cand', 'bareme: recto 52/48 + verso 60/40, RAS, liste cochée → « Candidate »')
         for lab, ch in (('verso non mesuré', {'b': None}), ('liste incomplète', {'chk': [True, True, False, True]}), ('blanchiment', {'edges': {'b': ['bl']}}),
+                        ('blanchiment au recto', {'edges': {'b': [], 'f': ['tr']}}),
                         ('recto en limite', {'f': {'lr': 570, 'tb': 500}}), ('verso au-delà de 75/25', {'b': {'lr': 780, 'tb': 500}})):
             s.check(st({**base, **ch}) == 'check', f'bareme: {lab} → « À vérifier »')
         s.check(st({**base, 'f': None, 'nb': True}) == 'cand', 'bareme: recto sans bordure, verso + bords + liste bons → « Candidate »')
@@ -491,6 +492,14 @@ def body(s, only):
             s.check(r.get('white') == [corner], f'blanchiment {g}: coin {corner} blanchi → signalé à cet endroit seulement ({r.get("white")} {r.get("err") or ""})')
             r2 = measure(pg, photo(card_img(55, 50, border=bc, seed=50 + i)[0], bg=bg, rot=[0, 6, -9][i], seed=50 + i))
             s.check(r2.get('white') == [], f'blanchiment {g}: verso propre → RAS ({r2.get("white")} {r2.get("err") or ""})')
+        # 13 déc., étape 8 : recto, même méthode ; bordure claire (blanche, crème) → null : non vérifiable, jamais « RAS »
+        for i, (g, bc, bg, ok) in enumerate((('Pokémon jaune', (235, 200, 40), (40, 42, 48), True), ('Magic noir', (18, 18, 20), (225, 225, 220), True),
+                                             ('argenté', (190, 192, 196), (40, 42, 48), True), ('One Piece blanc', (238, 236, 230), (40, 42, 48), False))):
+            for j, corner in enumerate((None, 'tl', 'br')):
+                pose = [dict(rot=0), dict(rot=7, persp=0.05), dict(rot=-3, W=960, H=1280, blur=1.1, noise=9, jpeg=75)][j]
+                r = measure(pg, photo(card_img(55, 50, border=bc, white=corner, seed=60 + 3 * i + j)[0], bg=bg, seed=60 + 3 * i + j, **pose))
+                want = ([corner] if corner else []) if ok else None
+                s.check(r.get('white') == want, f'blanchiment recto {g} {corner or "propre"}: {want} ({r.get("white")} {r.get("err") or ""})')
     if part('photo'):
         im = card_img(55, 50)[0]
         for lab, png, want in (('floue', photo(im, blur=7), 'blur'), ('reflet', photo(card_img(55, 50, glare=True)[0]), 'glare'),
@@ -504,6 +513,7 @@ def body(s, only):
     ctx.close()
     if part('sansbordure') or part('parcours') or part('galerie'): parcours(s, only)
     if part('deuxieme'): deuxieme(s)
+    if part('recto'): recto(s)
     if part('camera'): camera(s)
     if part('donnees'): donnees(s)
     if part('ecrans'): ecrans(s)
@@ -625,6 +635,32 @@ def camera(s):
           return r.width<24||r.height<24||r.left<0||r.right>innerWidth+0.5||r.top<0||r.bottom>innerHeight+0.5?(e.textContent||e.className).trim().slice(0,30)+' '+Math.round(r.width)+'×'+Math.round(r.height):null}).filter(Boolean)""")
         s.check(not side and not bad, f'camera {vw}: rien ne déborde, conseil et boutons visibles ({bad})')
         pg.evaluate('closeModal()'); s.errors(pg, f'camera {vw}'); ctx.close()
+
+def recto(s):
+    # 13 déc., étape 8 : blanchiment au recto, même méthode que le verso ; repéré → signalé, entouré, enregistré, « À vérifier » ;
+    # bordure claire → « non vérifiable », jamais « RAS » ; recto propre → « RAS » au recto, rien d'enregistré en plus
+    ctx, pg = s.page(412, 915, coll=[entry(1), entry(2), entry(3)])
+    T = lambda k, **v: pg.evaluate('([k,v])=>t(k,v)', [k, v])
+    def run(uid, front):
+        open_check(s, pg, uid); send(pg, front); pg.click('[data-gcnext]'); send(pg, BACK()); pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades')
+        for i in range(4): pg.check(f'[data-gcchk="{i}"]')
+        return pg.inner_text('#gcBox')
+    def saved(uid):
+        pg.click('[data-gcsave]'); pg.wait_for_selector('.sh', timeout=15000); return pg.evaluate(f"collection.find(e=>e.uid==='{uid}').gc")
+    txt = run('u1', photo(card_img(52, 50, white='tl', seed=13)[0], rot=3, seed=13))
+    ko = T('gc_face_f') + ' · ' + T('gc_white_ko', z=T('gc_z_tl'))
+    s.check(ko in txt and T('gc_white_ok') in txt, f'recto: coin haut gauche blanchi → « {ko} », verso RAS')
+    s.check(pg.locator('[data-gcz="ftl"].hit').count() == 1 and pg.locator('.gc-z.hit').count() == 1, 'recto: zone entourée sur la vue agrandie du recto seulement')
+    g = saved('u1'); s.check(g['edges'] == {'b': [], 'f': ['tl']} and g['st'] == 'check', f'recto: blanchiment du recto enregistré → « À vérifier » ({g["edges"]}, {g["st"]})')
+    txt = run('u2', photo(card_img(52, 50, border=(238, 236, 230), white='br', seed=14)[0], rot=3, seed=14))
+    nv = T('gc_white_nv', f=T('gc_face_f'))
+    s.check(nv in txt and T('gc_white_ok_f') not in txt, f'recto: bordure blanche → « {nv} », jamais « RAS »')
+    g = saved('u2'); s.check(g['edges'] == {'b': []}, f'recto: non vérifiable → rien enregistré ({g["edges"]})')
+    txt = run('u3', FRONT())
+    s.check(T('gc_white_ok_f') in txt and T('gc_white_ok') in txt and pg.locator('.gc-z.hit').count() == 0, 'recto: recto et verso propres → RAS sur les deux')
+    g = saved('u3'); s.check(g['edges'] == {'b': []} and g['st'] == 'cand', f'recto: propre → format inchangé, « Candidate » ({g["edges"]}, {g["st"]})')
+    s.errors(pg, 'recto')
+    ctx.close()
 
 def deuxieme(s):
     ctx, pg = s.page(412, 915, coll=[entry(5)])
@@ -896,6 +932,12 @@ def donnees(s):
     r = pg.evaluate('g=>cleanEntry({uid:"z1",cardId:"sv01-001",name:"x",gc:g}).gc', {'d': '2026-12-06', 'f': {'lr': 520, 'tb': 505, 'sk': True},
         'b': {'lr': 600, 'tb': 550, 'sk': 'oui'}, 'edges': {'b': []}, 'chk': [True] * 4, 'st': 'cand'})
     s.check(r['f'] == {'lr': 520, 'tb': 505, 'sk': True} and r['b'] == {'lr': 600, 'tb': 550} and r['st'] == 'check', f'donnees: sk gardé seulement s\'il vaut true, statut « À vérifier » ({r})')
+    # 13 déc., étape 8 : blanchiment au recto (edges.f) nettoyé comme le verso, absent s'il n'y en a pas ; il retire « Candidate »
+    for ef, want in ((['tr', '<b>', 'tr', 3], ['tr']), ([], None), ('tl', None), (None, None)):
+        r = pg.evaluate('g=>cleanEntry({uid:"z1",cardId:"sv01-001",name:"x",gc:g}).gc', {'d': '2026-12-13', 'f': {'lr': 520, 'tb': 505},
+            'b': {'lr': 600, 'tb': 550}, 'edges': {'b': [], 'f': ef}, 'chk': [True] * 4})
+        s.check(r['edges'] == ({'b': [], 'f': want} if want else {'b': []}) and r['st'] == ('check' if want else 'cand'),
+                f'donnees: blanchiment au recto {ef!r} → {want} ({r["edges"]}, {r["st"]})')
     # 13 déc. : marge u (dixièmes de point) gardée seulement si c'est un entier de 1 à 50
     for u, keep in ((8, True), (50, True), (0, False), (51, False), (2.5, False), ('8', False), (None, False)):
         r = pg.evaluate('g=>cleanEntry({uid:"z1",cardId:"sv01-001",name:"x",gc:g}).gc', {'d': '2026-12-13', 'f': {'lr': 520, 'tb': 505, 'u': u},
@@ -917,7 +959,7 @@ def donnees(s):
     s.errors(pg, 'donnees'); ctx.close()
 
 # textes conditionnels de la vérification : chacun doit apparaître au moins une fois dans les écrans ci-dessous
-COND = ['scan_nocard', 'gc_skew_q', 'gc_sk_mark', 'gc_dist', 'gc_2nd', 'gc_2nd_d', 'gc_2nd_tip', 'gc_2nd_done', 'gc_2nd_unstable',
+COND = ['scan_nocard', 'gc_skew_q', 'gc_sk_mark', 'gc_dist', 'gc_white_ok_f', 'gc_white_nv', 'gc_2nd', 'gc_2nd_d', 'gc_2nd_tip', 'gc_2nd_done', 'gc_2nd_unstable',
         'gc_sk_short', 'gc_sum', 'gc_sum_need_b', 'gc_live_leg', 'gc_nb_f', 'gc_nb_b', 'gc_need_b', 'gc_by_f', 'gc_by_b', 'gc_by_fb', 'gc_lim',
         'gc_below', 'gc_fna', 'gc_bgs_sub', 'gc_white_ok', 'gc_white_ko',
         'gc_white_na', 'gc_yes', 'gc_miss', 'gc_na', 'gc_unk', 'gc_remind_b', 'gc_noback_q', 'gc_err_blur', 'gc_err_glare', 'gc_err_cut', 'gc_err_small',
@@ -994,9 +1036,11 @@ def ecrans(s):
             pg.evaluate("""()=>{const L=GC.f.L,s=L.il-L.ol+L.or-L.ir;L.il=L.ol+s*0.57;L.ir=L.or-s*0.43;GC.err2='f';gcDraw()}"""); look('recto en limite, mesure instable')
             pg.evaluate("GC.err2=null;GC.f.avg={lr:565,tb:505,u:0.6};gcDraw()"); look('recto, moyenne de 2 photos'); pg.evaluate("delete GC.f.avg;gcDraw()")
             pg.click('[data-gc2nd="f"]'); pg.wait_for_selector('[data-gc2ndno]'); look('2ᵉ photo (consigne)'); pg.click('[data-gc2ndno]'); pg.wait_for_selector('.gc-grades')
+            # 13 déc., étape 8 : blanchiment au recto repéré, puis non vérifiable (bordure claire)
+            pg.evaluate("GC.f.white=['tl','b'];gcDraw()"); look('blanchiment au recto'); pg.evaluate("GC.f.white=null;gcDraw()"); look('recto non vérifiable')
             s.errors(pg, where)
         except Exception as ex: s.check(False, f'{where}: ' + str(ex).split('\n')[0][:200])
-        T = lambda k: pg.evaluate('k=>t(k,{n:2,d:"§",z:"§",g:"§"})', k)
+        T = lambda k: pg.evaluate('k=>t(k,{n:2,d:"§",z:"§",g:"§",f:"§"})', k)
         for k in COND:
             parts = [p for p in re.split(r'§|\(s\)', T(k)) if len(p.strip()) > 3]
             if parts and all(any(p in x for x in texts) for p in parts): shown.add(k)
@@ -1041,6 +1085,10 @@ SABOTAGES = {
     'instable accepté':  {'js': [("  if(!(d<=uA+uB))return null;\n", "")], 'only': 'deuxieme'},
     'moyenne oubliée':   {'js': [("const m=F.avg?{lr:F.avg.lr,tb:F.avg.tb}:gcRatio(F.L);", "const m=gcRatio(F.L);")], 'only': 'deuxieme'},
     '1re photo perdue':  {'js': [("if(GC.p0)GC.p[f]=GC.p0;", "")], 'only': 'deuxieme'},
+    'recto non vérifié': {'js': [("  F.white=r.auto.nb?null:gcWhitening(r.w,r.auto);", "  F.white=f==='b'?(r.auto.nb?null:gcWhitening(r.w,r.auto)):[];")], 'only': 'recto'},
+    'bordure claire RAS': {'js': [("  if(Object.values(B).some(b=>lum(b)>GC_WLIGHT))return null;\n", "")], 'only': 'blanchiment'},
+    'recto hors statut': {'js': [("const clean=!(g.edges?.b?.length||g.edges?.f?.length)", "const clean=!(g.edges?.b?.length)")], 'only': 'bareme'},
+    'recto oublié':      {'js': [("...zf.length?{f:zf}:{}}", "}")], 'only': 'donnees'},
     'marge fixe':        {'js': [('return Math.round(10*Math.max(F.min,', 'return 0.5;return Math.round(10*Math.max(F.min,')], 'only': 'precision'},
     'marge oubliée':     {'js': [('...Number.isInteger(x.u)&&x.u>=1&&x.u<=50?{u:x.u}:{}', '...{}')], 'only': 'donnees'},
     'barème PSA faux':   {'js': [("grades:[{g:'10',f:[55,60],b:75}", "grades:[{g:'10',f:[55,60],b:80}")], 'only': 'bareme'},

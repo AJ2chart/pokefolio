@@ -83,7 +83,7 @@ Chaque étape doit baisser l'erreur sur le banc sans en faire monter une autre.
 
 **Étape 7 : deuxième photo à 180°**, seulement en « Limite ». Moyenne des deux mesures. → **13 déc. : fait, non publié** (RETEX).
 
-**Étape 8 : blanchiment au recto** (même méthode que le verso, `gcWhitening`).
+**Étape 8 : blanchiment au recto** (même méthode que le verso, `gcWhitening`). → **13 déc. : fait, non publié** (RETEX).
 
 **Étape 9 : comparaison avec les vraies notes** : champ facultatif « Centrage indiqué par la société », écart moyen affiché à partir de 3 cartes. Trois cartes gradées réelles servent de premier jeu de validation.
 
@@ -254,3 +254,11 @@ _Référence v-164 et v-167 du banc, puis retours à noter ici (date, ce qui a m
 - « Mesure instable » quand les deux fourchettes ne se recouvrent pas (écart > somme des deux marges) : la 1ʳᵉ mesure est gardée, la 2ᵉ photo de nouveau proposée.
 - Parcours : sous une face « en limite » (PSA 10), bouton « Affiner avec une 2ᵉ photo » ; consigne du demi-tour, même prise (coins, lignes) ; « Annuler » rend la 1ʳᵉ mesure et sa photo ; une fois faite, « Moyenne de 2 photos » à la place du bouton. Rien de nouveau n'est enregistré : seulement la mesure moyenne et sa marge.
 - Tests permanents (partie `deuxieme`) : moyenne et ordre des côtés sur des mesures connues, proposée seulement en limite, annulation, moyenne enregistrée, mesure instable ; 5 sabotages.
+
+**13 déc. 2026 — Étape 8, blanchiment au recto (non publié)**
+- Banc (même méthode que le verso, 25 photos par bordure : 5 prises de vue, dont entrée de gamme, propre ou un coin blanchi) : bordure jaune, noire, argentée, rouge → coin blanchi trouvé 80 / 80, aucune fausse alerte (0 / 20) ; **bordure blanche (One Piece) : 0 / 20**, un liseré blanc ne se voit pas sur du blanc.
+- Retenu : une bordure trop claire (luminosité > `GC_WLIGHT` = 205 ; l'argent, à 191, reste repéré) ou absente → « Recto : blanchiment non vérifiable sur la photo ; regarde les vues agrandies », jamais « RAS ». Le verso suit la même règle (verso sans bordure : « non vérifiable » au lieu de « RAS »).
+- Résultat : une ligne par face (recto puis verso), zones entourées sur les vues agrandies du recto aussi. Blanchiment repéré au recto → « À vérifier », comme au verso.
+- Données : `edges.f` (zones du recto) enregistré seulement s'il y en a ; sinon le format ne change pas (`edges: {b}`). Une ancienne version de l'app l'ignore sans erreur.
+- Limite : banc aux bordures nettes et unies ; sur de vrais rectos (holo, bordure argentée brillante, reflets près des bords), fausses alertes possibles, à revoir avec les vraies notes (étape 9).
+- Tests permanents : parties `blanchiment` (12 rectos), `recto` (parcours : repéré, non vérifiable, propre), `bareme`, `donnees`, `ecrans`, test d'intrusion ; 4 sabotages.

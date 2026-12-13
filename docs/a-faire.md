@@ -71,6 +71,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 - **Étape 5** (13 déc.) : bord extérieur mesuré essayé : gain seulement avec distorsion, perte ailleurs ; non gardé tel quel (validé), repris dans l'étape 6 pour les seules photos aux bords courbés.
 - **Étape 6** (13 déc.) : bords courbés détectés (`gcCurve`), fourchette élargie, bord extérieur mesuré dans ce cas seulement, conseil « recule un peu et zoome ×2 » ; non publié.
 - **Étape 7** (13 déc.) : 2ᵉ photo, carte tournée d'un demi-tour, proposée seulement en « Limite » ; moyenne des deux mesures (marge resserrée d'environ 25 %), « Mesure instable » si elles ne concordent pas ; non publié.
+- **Étape 8** (13 déc.) : blanchiment repéré au recto aussi (bordures jaune, noire, argentée, rouge) ; bordure claire ou absente → « non vérifiable », jamais « RAS » ; non publié.
 - **Contraintes** : aucune photo gardée ni vidéo, rien d'envoyé ; CSP inchangée, aucun `on…=` ; textes FR et EN ; barèmes `GRADE_CENTER` changés seulement avec une source officielle datée.
 - **Critère de fin** : celui du § 8 du brief (`--only precision` : ≤ 0,5 point sur photos nettes, ≤ 1 avec distorsion ; jamais « Candidate » quand la fourchette touche le seuil ; CCC sans pastille), contrôle béton complet, puis accord de l'utilisateur avant `git push` sur `main`.
 

@@ -103,8 +103,10 @@ function cleanGc(v){
   // u (13 déc.) : marge d'incertitude en dixièmes de point, entier de 1 à 50, sinon oubliée (marge par défaut)
   const face=x=>obj(x)&&Number.isInteger(x.lr)&&Number.isInteger(x.tb)&&x.lr>=500&&x.lr<=1000&&x.tb>=500&&x.tb<=1000?
     {lr:x.lr,tb:x.tb,...Number.isInteger(x.u)&&x.u>=1&&x.u<=50?{u:x.u}:{},...x.sk===true?{sk:true}:{}}:null;
-  const Z=['tl','tr','bl','br','t','r','b','l'],zb=Array.isArray(v.edges?.b)?[...new Set(v.edges.b.filter(z=>Z.includes(z)))]:[];
-  const g={d:String(v.d),f:face(v.f),b:face(v.b),edges:{b:zb},chk:[0,1,2,3].map(i=>Array.isArray(v.chk)&&v.chk[i]===true),nb:v.nb===true};
+  const Z=['tl','tr','bl','br','t','r','b','l'],zs=a=>Array.isArray(a)?[...new Set(a.filter(z=>Z.includes(z)))]:[];
+  // edges.f (13 déc.) : blanchiment repéré au recto, gardé seulement s'il y en a (sinon absent, comme avant)
+  const zf=zs(v.edges?.f),g={d:String(v.d),f:face(v.f),b:face(v.b),edges:{b:zs(v.edges?.b),...zf.length?{f:zf}:{}},
+    chk:[0,1,2,3].map(i=>Array.isArray(v.chk)&&v.chk[i]===true),nb:v.nb===true};
   g.st=typeof gcStatus==='function'?gcStatus(g):'check';   // gradation.js pas encore chargé : « à vérifier », recalculé à l'affichage
   return g;
 }

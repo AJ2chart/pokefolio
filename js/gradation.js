@@ -40,6 +40,7 @@ const GC_K=12;                    // carte redressée : 12 pixels par millimètr
 const GC_MAXPX=4000;
 const GC_W=63*GC_K,GC_H=88*GC_K;
 const GC_ZONES=['tl','tr','bl','br','t','r','b','l'];   // 4 coins puis 4 bords
+const GC_WLIGHT=205;   // luminosité de bordure au-delà de laquelle le blanchiment n'est plus repérable (banc du 13 déc. : argent 191 repéré)
 const GC_CHK=['corners','edges','surface','crease'];
 
 /* ---------- barème : état d'une face, note maximale, statut ---------- */
@@ -89,7 +90,7 @@ function gcStatus(g){
   const p=GRADE_CENTER.psa.grades[0],c=GRADE_CENTER.cgc.grades[0],fv=gcWorst(g.f),bv=gcWorst(g.b),fu=gcU(g.f),bu=gcU(g.b);
   const okF=fv==null?!!g.nb:gcFaceState(fv,p.f,fu)==='ok'&&gcFaceState(fv,c.f,fu)==='ok';
   const okB=gcFaceState(bv,p.b,bu)==='ok'&&gcFaceState(bv,c.b,bu)==='ok';
-  const clean=!(g.edges?.b?.length),list=Array.isArray(g.chk)&&g.chk.length===GC_CHK.length&&g.chk.every(x=>x===true);
+  const clean=!(g.edges?.b?.length||g.edges?.f?.length),list=Array.isArray(g.chk)&&g.chk.length===GC_CHK.length&&g.chk.every(x=>x===true);
   return okF&&okB&&clean&&list?'cand':'check';
 }
 // marges (px de la carte redressée) → {lr, tb} en dixièmes du côté le plus large
@@ -178,6 +179,8 @@ function gcWhitening(w,auto){
   const bcol=s=>auto?.bc?.[s]?.bc||(()=>{const a=[[],[],[]];for(let k=0;k<30;k++){const j=(s==='l'||s==='r'?w.h:w.w)*(0.2+0.6*k/29),
     i=1.5*GC_K,c=s==='l'?cgAt(w,i,j,px):s==='r'?cgAt(w,w.w-i,j,px):s==='t'?cgAt(w,j,i,px):cgAt(w,j,w.h-i,px);for(let q=0;q<3;q++)a[q].push(c[q])}return a.map(cgMedian)})();
   const B={l:bcol('l'),r:bcol('r'),t:bcol('t'),b:bcol('b')},cnt={},hit={};for(const z of GC_ZONES){cnt[z]=0;hit[z]=0}
+  // bordure claire (blanche, crème : recto One Piece…) : un liseré blanc ne s'y voit pas → null, « non vérifiable » (13 déc., étape 8)
+  if(Object.values(B).some(b=>lum(b)>GC_WLIGHT))return null;
   const test=(c,b)=>{const L=lum(c),Lb=lum(b);return L>Lb+45&&L>150&&Math.max(...c)-Math.min(...c)<70};
   const R=3*GC_K,c0=3*GC_K,c1=8*GC_K;
   const edge=(s,a,dep)=>{const p=s==='l'?cgAt(w,dep,a,px):s==='r'?cgAt(w,w.w-dep,a,px):s==='t'?cgAt(w,a,dep,px):cgAt(w,a,w.h-dep,px);return p};
@@ -411,7 +414,7 @@ function gc2ndEnd(){const f=GC.second;if(GC.first)GC[f]=GC.first;if(GC.p0)GC.p[f
 function gcCurrent(){
   const f=GC.f,b=GC.b,face=F=>{const m=F.avg?{lr:F.avg.lr,tb:F.avg.tb}:gcRatio(F.L);
     return m&&{...m,u:Math.round((F.avg?F.avg.u:F.manual&&F.nb?GC_U:F.u??GC_U)*10),...F.sk?{sk:true}:{}}};
-  const g={d:today(),f:f&&(!f.nb||f.manual)?face(f):null,b:b?face(b):null,edges:{b:b?b.white:[]},chk:GC.chk.slice(),nb:!!f?.nb};
+  const g={d:today(),f:f&&(!f.nb||f.manual)?face(f):null,b:b?face(b):null,edges:{b:b?.white||[],...f?.white?.length?{f:f.white}:{}},chk:GC.chk.slice(),nb:!!f?.nb};
   g.st=gcStatus(g);return g;
 }
 // sous une face mesurée : « Affiner avec une 2ᵉ photo » seulement si elle est « en limite » (PSA 10), « moyenne de 2 photos » une fois
@@ -439,9 +442,11 @@ function gcResult(){
       t('gc_unk')}</span>`:`<span class="gc-ko">${t('gc_miss',{n:v})}</span>`;
     return `<li><b>${t('gc_'+x.k)}</b>${t('gc_'+x.k+'_n')!=='gc_'+x.k+'_n'?`<span class="small muted"> · ${t('gc_'+x.k+'_n')}</span>`:''}<div class="small">${
       t('gc_face_f')} : ${one(x.f)} · ${t('gc_face_b')} : ${one(x.b)}</div></li>`}).join('');
-  const wz=g.edges.b;
-  const white=!GC.b?`<p class="small muted">${t('gc_white_na')}</p>`:wz.length?`<p class="small gc-ko" role="status">⚠ ${t('gc_white_ko',{z:wz.map(z=>t('gc_z_'+z)).join(', ')})}</p>`
-    :`<p class="small gc-ok">✓ ${t('gc_white_ok')}</p>`;
+  // blanchiment, recto (13 déc., étape 8) puis verso : repéré, rien, ou non vérifiable (bordure claire, sans bordure)
+  const wline=k=>{const F=GC[k],z=F?.white;if(!F)return k==='b'?`<p class="small muted">${t('gc_white_na')}</p>`:'';
+    return !z?`<p class="small muted">${t('gc_white_nv',{f:t('gc_face_'+k)})}</p>`:z.length?`<p class="small gc-ko" role="status">⚠ ${t('gc_face_'+k)} · ${
+      t('gc_white_ko',{z:z.map(x=>t('gc_z_'+x)).join(', ')})}</p>`:`<p class="small gc-ok">✓ ${t(k==='f'?'gc_white_ok_f':'gc_white_ok')}</p>`};
+  const white=wline('f')+wline('b');
   const views=k=>GC[k]?`<div class="gc-zh">${t('gc_face_'+k)}</div><div class="gc-zoom">${GC_ZONES.map(z=>`<canvas class="gc-z" data-gcz="${k}${z}" width="96" height="96" role="img" aria-label="${
       esc(t('gc_face_'+k)+' · '+t('gc_z_'+z))}"></canvas>`).join('')}</div>`:'';
   return `${GC.ask?`<div class="gc-err" role="alert"><b>${t('gc_noback_q')}</b><div class="gc-btns"><button type="button" class="btn primary" data-gcgob>📷 ${
@@ -511,7 +516,8 @@ function gcMeasureStep(f,sk){
   const P=GC.p[f],r=gcMeasure(P.o,P.C);
   if(r.err){delete GC.p[f];GC.err=r.err;GC.step=f;gcDraw();return}   // floue, reflet : « Reprendre une photo » avec la raison
   const F={w:r.w,auto:r.auto.L,L:{...r.auto.L},nb:r.auto.nb,manual:false,show:!r.auto.nb,sk,u:r.u,dist:!!r.dist};
-  if(f==='b'){F.white=r.auto.nb?[]:gcWhitening(r.w,r.auto);if(F.nb){F.manual=true;F.show=true}}
+  F.white=r.auto.nb?null:gcWhitening(r.w,r.auto);   // recto aussi depuis le 13 déc. (étape 8) ; null : non vérifiable
+  if(f==='b'&&F.nb){F.manual=true;F.show=true}
   if(GC.second===f&&!GC.first)GC.first=GC[f];   // 2ᵉ photo : la 1ʳᵉ mesure attend, les lignes de la 2ᵉ s'ajustent comme d'habitude
   GC[f]=F;GC.step=f+'a';gcDraw();
 }
@@ -580,7 +586,7 @@ function gcZoomDraw(c,f,z){
   const s=12*GC_K,W=GC_W,H=GC_H;
   const r={tl:[0,0],tr:[W-s,0],bl:[0,H-s],br:[W-s,H-s],t:[(W-s)/2,0],b:[(W-s)/2,H-s],l:[0,(H-s)/2],r:[W-s,(H-s)/2]}[z];
   const x=c.getContext('2d');x.drawImage(src,r[0],r[1],s,s,0,0,c.width,c.height);
-  if(f==='b'&&F.white?.includes(z)){x.strokeStyle='#ff3b3b';x.lineWidth=3;x.beginPath();
+  if(F.white?.includes(z)){x.strokeStyle='#ff3b3b';x.lineWidth=3;x.beginPath();
     const cx=z.includes('l')?14:z.includes('r')?c.width-14:c.width/2,cy=z.includes('t')?14:z.includes('b')?c.height-14:c.height/2;
     x.arc(cx,cy,24,0,Math.PI*2);x.stroke();c.classList.add('hit')}
 }
