@@ -183,3 +183,18 @@ _Référence v-164 et v-167 du banc, puis retours à noter ici (date, ce qui a m
 - Texte sous les notes (`gc_approx`), FR et EN : ce que veut dire « ± » (marge calculée pour chaque photo : netteté, régularité des bords, inclinaison) et la règle (« compatible » seulement si toute la fourchette passe le seuil, sinon « en limite »). Il remplace « Mesure approximative à ± 1 point ».
 - Pas de fourchette dans le résumé de la fiche : il n'y affiche aucun ratio (seulement « au mieux PSA 10 », « en limite » le cas échéant), et un chiffre unique mélangerait recto et verso, qui n'ont pas le même seuil.
 - Vérifié : résultat à 320 px (capture), `--only ecrans` (320 / 412 / 1366, clair / sombre, FR / EN, Mode Safe, données extrêmes), `parcours`, `camera`, textes, styles, contrôle rapide : 0. Sabotage « fourchette cachée » : attrapé.
+
+**13 déc. 2026 — Étape 4, redressement à 24 px/mm : essai sur le banc (aucun code changé, décision de l'utilisateur attendue)**
+- 66 photos (3 profils de téléphone × 6 faces × 3 inclinaisons, plus 12 avec barillet), mesurées à 12 et à 24 px/mm, d'abord avec la limite actuelle de 2000 px par photo (`cgPixels`, `max:2000`), puis en haute définition (photos 3000 × 4000, limite 4000).
+
+| Essai | Erreur moy. / max | Refusées « floue » | Temps de mesure (ordinateur) |
+|---|---|---|---|
+| 2000 px, 12 px/mm (aujourd'hui) | 0,42 / 1,1 | 0 | 125 à 195 ms |
+| 2000 px, 24 px/mm | 0,29 / 0,7 sur les seules photos acceptées | 46 sur 66 | 275 à 425 ms |
+| 4000 px, 12 px/mm | **0,25 / 0,8** | 0 | 137 à 211 ms |
+| 4000 px, 24 px/mm | 0,20 / 0,7 | 23 sur 66 | 300 à 425 ms |
+
+- Avec la limite de 2000 px, la carte n'a que 10 à 17 px/mm sur la photo : 24 px/mm revient à agrandir l'image, le contrôle de netteté (réglé à 12 px/mm) la refuse, et la baisse d'erreur vient surtout des photos refusées. **24 px/mm n'apporte rien tant que la photo est réduite à 2000 px.**
+- Le gros gain vient de **lire la photo en plus haute définition** (4000 px au lieu de 2000), même en gardant 12 px/mm : erreur moyenne 0,42 → 0,25, maximale 1,1 → 0,8, temps presque inchangé.
+- 24 px/mm sur photo haute définition ajoute un petit gain (haut de gamme : 0,27 / 0,6 → 0,17 / 0,4), mais double le temps de calcul et la mémoire, et demande de régler à nouveau la netteté (sinon les photos d'entrée et de milieu de gamme sont refusées), le blanchiment et l'éditeur des 4 lignes.
+- À vérifier avant de lire en 4000 px : mémoire et temps sur téléphone ralenti ×6, et définition réellement donnée par la caméra du navigateur (souvent 1920 × 1080 en direct ; les photos importées sont, elles, en pleine définition).
