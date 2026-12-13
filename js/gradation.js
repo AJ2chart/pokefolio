@@ -33,7 +33,7 @@ const GRADE_CENTER={
       {g:'6',f:[70,70],b:95}],
     elite:[{k:'bgs_gold',f:50,b:55},{k:'bgs_black',f:50,b:55}]},
 };
-const GC_U=1;                     // incertitude de la mesure, en points
+const GC_U=1;                     // incertitude par défaut, en points (lignes placées à la main, mesures enregistrées avant le 13 déc.)
 const GC_K=12;                    // carte redressée : 12 pixels par millimètre (63 × 88 mm → 756 × 1056)
 const GC_W=63*GC_K,GC_H=88*GC_K;
 const GC_ZONES=['tl','tr','bl','br','t','r','b','l'];   // 4 coins puis 4 bords
@@ -42,25 +42,28 @@ const GC_CHK=['corners','edges','surface','crease'];
 /* ---------- barème : état d'une face, note maximale, statut ---------- */
 // % du côté le plus large de la face (le pire des deux sens), à partir des dixièmes enregistrés ({lr:552,tb:518} → 55.2)
 const gcWorst=m=>m?Math.max(m.lr,m.tb)/10:null;
-// face pour une règle [compatible, limite] (ou un seuil seul) : 'ok', 'lim' (zone « à … » du texte officiel, ou à moins de
-// 1 point du seuil quand il n'y a qu'un chiffre), 'ko' ; 'na' : la société ne précise rien pour cette face
-function gcFaceState(v,rule){
+// marge d'incertitude d'une face enregistrée, en points (u en dixièmes ; absente : GC_U)
+const gcU=m=>m&&Number.isInteger(m.u)?m.u/10:GC_U;
+// face pour une règle [compatible, limite] (ou un seuil seul), mesure v ± u (13 déc., étape 3 du brief gradation-deux-modes) :
+// 'ok' seulement si toute la fourchette passe le seuil strict ; 'ko' si toute la fourchette dépasse la zone « à … » du texte officiel ;
+// sinon 'lim' (« en limite ») ; 'na' : la société ne précise rien pour cette face
+function gcFaceState(v,rule,u=GC_U){
   if(rule==null)return 'na';
   const [a,b]=Array.isArray(rule)?rule:[rule,rule];
-  return v<=a?'ok':v<=Math.max(b,a+GC_U)?'lim':'ko';
+  return v+u<=a?'ok':v-u>Math.max(a,b)?'ko':'lim';
 }
 // note maximale permise par le centrage, par société affichée : {co, g (null = sous la plus basse), st 'ok'|'lim', by 'f'|'b'|'fb'|'', fna}
 // Chaque note exige les deux faces : sans verso, pas de note (need:'b'). Recto non mesurable (sans bordure) : verso seul (fna).
 function gcGrades(gc){
-  const out=[],fv=gcWorst(gc?.f),bv=gcWorst(gc?.b);
+  const out=[],fv=gcWorst(gc?.f),bv=gcWorst(gc?.b),fu=gcU(gc?.f),bu=gcU(gc?.b);
   for(const co of ['psa','cgc','bgs']){
     const S=GRADE_CENTER[co];if(!S.ok)continue;
     if(bv==null||(fv==null&&!gc?.nb)){out.push({co,need:bv==null?'b':'f'});continue}
-    const top=S.grades[0],sf0=fv==null?'na':gcFaceState(fv,top.f),sb0=gcFaceState(bv,top.b);
+    const top=S.grades[0],sf0=fv==null?'na':gcFaceState(fv,top.f,fu),sb0=gcFaceState(bv,top.b,bu);
     const by=(sf0==='ko'||sf0==='lim'?'f':'')+(sb0==='ko'||sb0==='lim'?'b':'');
     let r={co,g:null,st:'ko',by,fna:fv==null};
     for(const gr of S.grades){
-      const sf=fv==null?'na':gcFaceState(fv,gr.f),sb=gcFaceState(bv,gr.b);
+      const sf=fv==null?'na':gcFaceState(fv,gr.f,fu),sb=gcFaceState(bv,gr.b,bu);
       if(sf!=='ko'&&sb!=='ko'){r={co,g:gr.g,st:sf==='lim'||sb==='lim'?'lim':'ok',by,fna:fv==null};break}
     }
     out.push(r);
@@ -70,19 +73,19 @@ function gcGrades(gc){
 // cibles exigeantes (Pristine, Black Label…) : par face, 'yes' (atteint, à la précision de la mesure près), 'na' (non précisé)
 // ou le nombre de points qui manquent
 function gcElite(gc){
-  const out=[],fv=gcWorst(gc?.f),bv=gcWorst(gc?.b);
-  const one=(v,thr)=>thr==null?'na':v==null?'?':v<=thr+GC_U/2?'yes':Math.ceil(v-thr-GC_U/2);
+  const out=[],fv=gcWorst(gc?.f),bv=gcWorst(gc?.b),fu=gcU(gc?.f),bu=gcU(gc?.b);
+  const one=(v,thr,u)=>thr==null?'na':v==null?'?':v<=thr+u/2?'yes':Math.ceil(v-thr-u/2);
   for(const co of ['cgc','bgs']){const S=GRADE_CENTER[co];if(!S.ok)continue;
-    for(const el of S.elite)out.push({co,k:el.k,f:one(fv,el.f),b:one(bv,el.b)})}
+    for(const el of S.elite)out.push({co,k:el.k,f:one(fv,el.f,fu),b:one(bv,el.b,bu)})}
   return out;
 }
 // « Candidate » : PSA 10 et CGC Gem Mint 10 compatibles au recto ET au verso (recto sans bordure : verso seul), aucun blanchiment
 // signalé, liste entièrement cochée. Tout le reste : « À vérifier ». Appelé aussi par cleanEntry (données venues d'ailleurs).
 function gcStatus(g){
   if(!g||!g.b||g.f?.sk||g.b.sk)return 'check';   // face mesurée de biais (6 déc.) : jamais « Candidate »
-  const p=GRADE_CENTER.psa.grades[0],c=GRADE_CENTER.cgc.grades[0],fv=gcWorst(g.f),bv=gcWorst(g.b);
-  const okF=fv==null?!!g.nb:gcFaceState(fv,p.f)==='ok'&&gcFaceState(fv,c.f)==='ok';
-  const okB=gcFaceState(bv,p.b)==='ok'&&gcFaceState(bv,c.b)==='ok';
+  const p=GRADE_CENTER.psa.grades[0],c=GRADE_CENTER.cgc.grades[0],fv=gcWorst(g.f),bv=gcWorst(g.b),fu=gcU(g.f),bu=gcU(g.b);
+  const okF=fv==null?!!g.nb:gcFaceState(fv,p.f,fu)==='ok'&&gcFaceState(fv,c.f,fu)==='ok';
+  const okB=gcFaceState(bv,p.b,bu)==='ok'&&gcFaceState(bv,c.b,bu)==='ok';
   const clean=!(g.edges?.b?.length),list=Array.isArray(g.chk)&&g.chk.length===GC_CHK.length&&g.chk.every(x=>x===true);
   return okF&&okB&&clean&&list?'cand':'check';
 }
@@ -117,7 +120,7 @@ function gcFrameSide(w,side){
   if(pos.length<25||Math.max(...sd)>22)return null;
   pos.sort((a,b)=>a-b);const med=pos[pos.length>>1],iqr=pos[Math.floor(pos.length*0.75)]-pos[Math.floor(pos.length*0.25)];
   if(med<0.8*GC_K||iqr>1.2*GC_K)return null;
-  return{p:med,bc:band.map(cgMedian)};
+  return{p:med,bc:band.map(cgMedian),iqr};
 }
 // lignes automatiques d'une face : bords extérieurs (0 et la taille) et cadre intérieur ; nb = pas de bordure unie (≥ 1 côté illisible)
 function gcAutoLines(w){
@@ -179,7 +182,17 @@ function gcMeasure(o,C){
   const q=cgQuality(w,GC_K);
   if(q.glare>GC_GLARE)return{err:'glare',q};
   if(q.sharp<GC_SHARP)return{err:'blur',q};
-  return{w,q,auto:gcAutoLines(w),corners:C};
+  const auto=gcAutoLines(w);
+  return{w,q,auto,corners:C,u:gcUncert(auto,q,gcTilt(C,o.w,o.h))};
+}
+// marge d'incertitude d'une face, en points (13 déc., étape 3) : dispersion des lignes du cadre intérieur (écart interquartile, px),
+// manque de netteté, inclinaison au-delà de la zone verte. Réglée sur le banc (tests/gradation_t.py --only precision) : la plus
+// petite formule qui contient toutes les erreurs du banc (photos nettes ≈ ± 0,85, entrée de gamme ≈ ± 1,3, vendeur ≈ ± 1,5).
+const GC_UF={a:0.7,iqr:0.3,sharp:3,s0:0.3,tilt:0.05,min:0.5};
+function gcUncert(auto,q,tilt){
+  if(auto.nb)return GC_U;
+  const i=Math.max(...['l','r','t','b'].map(k=>auto.bc[k].iqr)),F=GC_UF;
+  return Math.round(10*Math.max(F.min,F.a+F.iqr*i+F.sharp*Math.max(0,F.s0-q.sharp)+F.tilt*Math.max(0,tilt-GC_GUIDE.tilt)))/10;
 }
 // tout automatique (tests et mesures) : coins trouvés puis mesure ; carte introuvable → 'nocard'
 function gcAnalyze(o){
@@ -333,19 +346,19 @@ function gcAdjustStep(f){
 // ratios en direct, colorés comme la zone du barème PSA 10 de la face (vert : compatible, orange : limite, rouge : au-delà)
 function gcLiveHtml(m,f){
   if(!m)return '—';
-  const P=GRADE_CENTER.psa.grades[0],one=v=>{const s=gcFaceState(v/10,f==='f'?P.f:P.b);
+  const P=GRADE_CENTER.psa.grades[0],one=v=>{const s=gcFaceState(v/10,f==='f'?P.f:P.b,GC[f]?.u??GC_U);
     return `<b class="gc-${s}" title="${esc(t('gc_live_'+s))}">${gcPct(v)} ${s==='ok'?'✓':s==='lim'?'≈':'✗'}</b>`};
   return `${t('gc_lr')} ${one(m.lr)} · ${t('gc_tb')} ${one(m.tb)}`;
 }
 // la mesure enregistrable de l'état en cours ; sk : face mesurée de biais
 function gcCurrent(){
-  const f=GC.f,b=GC.b,face=F=>{const m=gcRatio(F.L);return m&&F.sk?{...m,sk:true}:m};
+  const f=GC.f,b=GC.b,face=F=>{const m=gcRatio(F.L);return m&&{...m,u:Math.round((F.manual&&F.nb?GC_U:F.u??GC_U)*10),...F.sk?{sk:true}:{}}};
   const g={d:today(),f:f&&(!f.nb||f.manual)?face(f):null,b:b?face(b):null,edges:{b:b?b.white:[]},chk:GC.chk.slice(),nb:!!f?.nb};
   g.st=gcStatus(g);return g;
 }
 function gcResult(){
   const g=gcCurrent(),fv=gcWorst(g.f),bv=gcWorst(g.b),P=GRADE_CENTER.psa.grades[0];
-  const face=(k,m,v,extra)=>{const st=v==null?'na':gcFaceState(v,k==='f'?P.f:P.b);
+  const face=(k,m,v,extra)=>{const st=v==null?'na':gcFaceState(v,k==='f'?P.f:P.b,gcU(m));
     return `<div class="gc-face"><div class="gc-fh"><b>${t('gc_face_'+k)}</b><span>${m?`${t('gc_lr')} ${gcPct(m.lr)} · ${t('gc_tb')} ${gcPct(m.tb)}`:extra}</span></div>${
       m?.sk?`<p class="small gc-warn">⚠ ${t('gc_sk_mark')}</p>`:''}${
       v!=null?`<div class="gc-bar ${st}" role="img" aria-label="${esc(t('gc_face_'+k)+' '+gcPct(v*10))}"><i style="width:${Math.max(4,Math.min(100,(v-50)*2))}%"></i><b class="gc-mark" style="left:${
@@ -427,7 +440,7 @@ function gcCornersOk(f,C){
 function gcMeasureStep(f,sk){
   const P=GC.p[f],r=gcMeasure(P.o,P.C);
   if(r.err){delete GC.p[f];GC.err=r.err;GC.step=f;gcDraw();return}   // floue, reflet : « Reprendre une photo » avec la raison
-  const F={w:r.w,auto:r.auto.L,L:{...r.auto.L},nb:r.auto.nb,manual:false,show:!r.auto.nb,sk};
+  const F={w:r.w,auto:r.auto.L,L:{...r.auto.L},nb:r.auto.nb,manual:false,show:!r.auto.nb,sk,u:r.u};
   if(f==='b'){F.white=r.auto.nb?[]:gcWhitening(r.w,r.auto);if(F.nb){F.manual=true;F.show=true}}
   GC[f]=F;GC.step=f+'a';gcDraw();
 }

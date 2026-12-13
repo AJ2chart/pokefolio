@@ -99,9 +99,10 @@ const obj=v=>v&&typeof v==='object'&&!Array.isArray(v);
 // des dixièmes entre 500 et 1000, des zones et une liste connues ; le statut est recalculé, jamais repris tel quel
 function cleanGc(v){
   if(!obj(v)||!/^\d{4}-\d{2}-\d{2}$/.test(String(v.d||'')))return null;
-  // sk (6 déc.) : face mesurée sur une photo prise de biais, gardé seulement s'il vaut exactement true
+  // sk (6 déc.) : face mesurée sur une photo prise de biais, gardé seulement s'il vaut exactement true ;
+  // u (13 déc.) : marge d'incertitude en dixièmes de point, entier de 1 à 50, sinon oubliée (marge par défaut)
   const face=x=>obj(x)&&Number.isInteger(x.lr)&&Number.isInteger(x.tb)&&x.lr>=500&&x.lr<=1000&&x.tb>=500&&x.tb<=1000?
-    (x.sk===true?{lr:x.lr,tb:x.tb,sk:true}:{lr:x.lr,tb:x.tb}):null;
+    {lr:x.lr,tb:x.tb,...Number.isInteger(x.u)&&x.u>=1&&x.u<=50?{u:x.u}:{},...x.sk===true?{sk:true}:{}}:null;
   const Z=['tl','tr','bl','br','t','r','b','l'],zb=Array.isArray(v.edges?.b)?[...new Set(v.edges.b.filter(z=>Z.includes(z)))]:[];
   const g={d:String(v.d),f:face(v.f),b:face(v.b),edges:{b:zb},chk:[0,1,2,3].map(i=>Array.isArray(v.chk)&&v.chk[i]===true),nb:v.nb===true};
   g.st=typeof gcStatus==='function'?gcStatus(g):'check';   // gradation.js pas encore chargé : « à vérifier », recalculé à l'affichage

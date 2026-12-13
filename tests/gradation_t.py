@@ -35,6 +35,8 @@
 # precision   : 13 déc. (brief gradation-deux-modes.md, étape 0) : banc de précision. Photos nettes, appareil incliné de 3 / 6 / 10°,
 #               distorsion en barillet, 3 profils de téléphone (définition, flou, grain, JPEG), photos « de vendeur » : erreur
 #               moyenne et maximale par groupe, jamais au-dessus de la référence PREC_REF ; objectif du brief affiché (INFO).
+#               Étape 3 : l'erreur vraie est dans la fourchette ± marge partout ; marge plus large sur photo moins bonne ; près du seuil
+#               PSA 10 (53 à 57), jamais « compatible » à tort.
 # zoneverte   : 13 déc. (étape 2) : inclinaison estimée en degrés sur l'aperçu de la caméra (gcTilt) à ± 1° de 0 à 16° ; zone verte
 #               GC_GUIDE.tilt plus stricte que l'alerte de biais (12°, inchangée) ; 3° en dessous → bien placée, 3° au-dessus → « incline moins ».
 import base64, io, json, math, random, re
@@ -124,7 +126,7 @@ def upload(data, name='photo.png'): return {'name': name, 'mimeType': 'image/png
 MEASURE = """async b64=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
   const url=URL.createObjectURL(new Blob([u],{type:'image/png'})),img=new Image();await new Promise((a,b)=>{img.onload=a;img.onerror=b;img.src=url});
   const r=gcAnalyze(cgPixels(img));URL.revokeObjectURL(url);if(r.err)return{err:r.err};const m=gcRatio(r.auto.L);
-  return{nb:r.auto.nb,lr:m?m.lr/10:null,tb:m?m.tb/10:null,white:r.auto.nb?[]:gcWhitening(r.w,r.auto)}}"""
+  return{nb:r.auto.nb,lr:m?m.lr/10:null,tb:m?m.tb/10:null,u:r.u,white:r.auto.nb?[]:gcWhitening(r.w,r.auto)}}"""
 def measure(pg, png): return pg.evaluate(MEASURE, base64.b64encode(png).decode())
 # temps 1 puis 2, comme dans l'app : coins trouvés, biais, redressement par ces coins, lignes automatiques
 SKEWM = """async b64=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
@@ -210,15 +212,23 @@ def precision(s, pg):
     for grp, lab, png, tl, tt in precision_set():
         r = measure(pg, png); d = st.setdefault(grp, {'e': [], 'ko': []})
         if r.get('err') or r.get('nb') or r.get('lr') is None: d['ko'].append(f'{lab} ({r.get("err") or "sans bordure"})'); continue
-        d['e'] += [abs(r['lr'] - tl), abs(r['tb'] - tt)]
+        d['e'] += [abs(r['lr'] - tl), abs(r['tb'] - tt)]; d.setdefault('u', []).append(r['u'])
+        if max(abs(r['lr'] - tl), abs(r['tb'] - tt)) > r['u']: d.setdefault('out', []).append(f'{lab} (erreur {max(abs(r["lr"] - tl), abs(r["tb"] - tt)):.1f} > ± {r["u"]})')
         if max(abs(r['lr'] - tl), abs(r['tb'] - tt)) > 1: print(f'INFO precision : {lab} → G/D {r["lr"]} (vrai {tl}), H/B {r["tb"]} (vrai {tt})', flush=True)
-    allE = [e for d in st.values() for e in d['e']]; st['tout'] = {'e': allE, 'ko': [x for d in st.values() for x in d['ko']]}
+    allE = [e for d in st.values() for e in d['e']]
+    st['tout'] = {'e': allE, 'ko': [x for d in st.values() for x in d['ko']], 'u': [x for d in st.values() for x in d.get('u', [])],
+                  'out': [x for d in st.values() for x in d.get('out', [])]}
     res = {}
     for grp, d in st.items():
         e = d['e']; n = len(e) // 2 + len(d['ko'])
         res[grp] = (round(sum(e) / len(e), 2) if e else None, round(max(e), 1) if e else None, len(d['ko']))
         print(f'INFO precision {grp:26} : {n:3} photos, erreur moyenne {res[grp][0]} point, maximale {res[grp][1]}, mesures impossibles {len(d["ko"])}'
               + (f' ({"; ".join(d["ko"])})' if d['ko'] else ''), flush=True)
+    # étape 3 : la marge calculée contient l'erreur vraie sur toutes les photos du banc ; plus large sur une photo moins bonne
+    U = {g: round(sum(d['u']) / len(d['u']), 2) for g, d in st.items() if d.get('u')}
+    print('INFO precision marge moyenne par groupe : ' + json.dumps(U, ensure_ascii=False), flush=True)
+    s.check(not st['tout']['out'], f'precision : erreur vraie dans la fourchette ± marge sur toutes les photos ({st["tout"]["out"][:4]})')
+    s.check(U['net'] < U['téléphone entrée'] < U['vendeur'] and U['net'] <= 1, f'precision : marge plus large quand la photo est moins bonne, ≤ ± 1 sur photo nette ({U})')
     for grp, goal in PREC_GOAL.items():
         m = res.get(grp, (None, None))[1]
         print(f'INFO precision objectif {grp} : erreur maximale ≤ {goal} point → {m} ({"atteint" if m is not None and m <= goal else "pas encore"})', flush=True)
@@ -228,6 +238,19 @@ def precision(s, pg):
         s.check(a is not None and a <= avg + PREC_TOL[0] and m <= mx + PREC_TOL[1] and n <= ko,
                 f'precision {grp} : erreur moyenne {a} (référence {avg}), maximale {m} (référence {mx}), impossibles {n} (référence {ko})')
     s.check(bool(PREC_REF), 'precision : référence notée dans PREC_REF')
+    # cartes réelles juste autour du seuil PSA 10 (55/45) : « compatible » (toute la fourchette sous le seuil) seulement si c'est vrai
+    P = pg.evaluate('GRADE_CENTER.psa.grades[0].f'); faces = [(g, f, bc, bg) for g, (fb, fbg, bb, bbg) in GAMES.items() for f, bc, bg in (('recto', fb, fbg), ('verso', bb, bbg))]
+    bad, n, lim = [], 0, 0
+    for i, (g, face, bc, bg) in enumerate(faces):
+        for j, lr in enumerate((53, 54, 55, 56, 57)):
+            for ph in ('haut de gamme', 'entrée de gamme'):
+                k = 40 * i + 2 * j + (ph[0] == 'e'); im, tl, tt = card_img(lr, 50, border=bc, seed=800 + k); q = dict(PHONES[ph]); W, H = q.pop('W'), q.pop('H')
+                r = measure(pg, photo(im, bg=bg, W=W, H=H, pts=pose3d(W, H, 0.7, [0, 3, -5][k % 3], 'xy'[k % 2]), seed=800 + k, **q))
+                if r.get('err') or r.get('lr') is None: continue
+                n += 1; v = max(r['lr'], r['tb']); stt = pg.evaluate('([v,a,u])=>gcFaceState(v,a,u)', [v, P, r['u']]); lim += stt == 'lim'
+                if stt == 'ok' and (max(tl, tt) > P[0] or v + r['u'] > P[0] + 1e-9):   # à tort, ou fourchette qui touche le seuil
+                    bad.append(f'{g} {face} vrai {max(tl, tt)}, mesuré {v} ± {r["u"]}')
+    s.check(n >= 50 and not bad, f'precision : près du seuil PSA 10, jamais « compatible » à tort ni quand la fourchette touche le seuil ({n} photos, {lim} « en limite ») {bad[:3]}')
 
 # aperçu de la caméra guidée (SCAN_PREVIEW px, contour cgDetect comme en direct) → inclinaison estimée et conseil du guidage
 PREVIEW = """async b64=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
@@ -397,6 +420,12 @@ def body(s, only):
         s.check(all(x.get('need') == 'b' for x in grades({'lr': 500, 'tb': 500}, None)), 'faces: sans verso, aucune note (chaque note exige les deux faces)')
         nb = grades(None, {'lr': 520, 'tb': 510}, nb=True)
         s.check(all(x.get('fna') and x['g'] for x in nb), f'faces: recto sans bordure → note sur le verso seul, signalée ({nb[0]})')
+        st3 = lambda v, u: pg.evaluate('([v,u])=>gcFaceState(v,GRADE_CENTER.psa.grades[0].f,u)', [v, u])
+        s.check([st3(54.0, 0.8), st3(54.4, 0.8), st3(55.5, 0.8), st3(60.7, 0.8), st3(61.0, 0.8)] == ['ok', 'lim', 'lim', 'lim', 'ko'],
+                'faces: fourchette (± 0,8) : 54,0 compatible, 54,4 et 55,5 en limite (la fourchette touche 55), 60,7 en limite, 61,0 au-delà de PSA 10')
+        tight = grades({'lr': 545, 'tb': 500, 'u': 4}, {'lr': 500, 'tb': 500, 'u': 4}); wide = grades({'lr': 545, 'tb': 500, 'u': 9}, {'lr': 500, 'tb': 500, 'u': 4})
+        s.check(next(x for x in tight if x['co'] == 'psa')['st'] == 'ok' and next(x for x in wide if x['co'] == 'psa')['st'] == 'lim',
+                'faces: recto 54,5 : ± 0,4 → PSA 10 compatible, ± 0,9 → en limite (la marge enregistrée compte)')
         lim = next(x for x in grades({'lr': 580, 'tb': 500}, {'lr': 500, 'tb': 500}) if x['co'] == 'psa')
         s.check(lim['g'] == '10' and lim['st'] == 'lim', f'faces: recto 58/42 → PSA 10 « en limite » (zone 55/45 à 60/40) ({lim})')
     if part('bareme'):
@@ -764,6 +793,11 @@ def donnees(s):
     r = pg.evaluate('g=>cleanEntry({uid:"z1",cardId:"sv01-001",name:"x",gc:g}).gc', {'d': '2026-12-06', 'f': {'lr': 520, 'tb': 505, 'sk': True},
         'b': {'lr': 600, 'tb': 550, 'sk': 'oui'}, 'edges': {'b': []}, 'chk': [True] * 4, 'st': 'cand'})
     s.check(r['f'] == {'lr': 520, 'tb': 505, 'sk': True} and r['b'] == {'lr': 600, 'tb': 550} and r['st'] == 'check', f'donnees: sk gardé seulement s\'il vaut true, statut « À vérifier » ({r})')
+    # 13 déc. : marge u (dixièmes de point) gardée seulement si c'est un entier de 1 à 50
+    for u, keep in ((8, True), (50, True), (0, False), (51, False), (2.5, False), ('8', False), (None, False)):
+        r = pg.evaluate('g=>cleanEntry({uid:"z1",cardId:"sv01-001",name:"x",gc:g}).gc', {'d': '2026-12-13', 'f': {'lr': 520, 'tb': 505, 'u': u},
+            'b': {'lr': 600, 'tb': 550}, 'edges': {'b': []}, 'chk': [True] * 4})
+        s.check(r['f'] == ({'lr': 520, 'tb': 505, 'u': u} if keep else {'lr': 520, 'tb': 505}), f'donnees: marge u = {u!r} {"gardée" if keep else "oubliée"} ({r["f"]})')
     good = {'d': '2026-12-01', 'f': {'lr': 520, 'tb': 505}, 'b': {'lr': 600, 'tb': 550}, 'edges': {'b': []}, 'chk': [True] * 4, 'nb': False, 'st': 'cand'}
     pg.evaluate('g=>{collection[0].gc=g;saveCollection()}', good)
     with pg.expect_download() as dl:
@@ -885,7 +919,10 @@ SABOTAGES = {
     'ratio faux':        {'js': [('return{lr:Math.round(Math.max(l,r)/(l+r)*1000)', 'return{lr:Math.round(Math.max(l,r)/(l+r)*1040)')], 'only': 'mesure'},
     'bords grossiers':   {'js': [('  C=cgOrder(cgRefine(o,C,bg,S,thr)||C);', '  C=cgOrder(C);')], 'only': 'mesure'},
     'verso ignoré':      {'js': [('const sf=fv==null?\'na\':gcFaceState(fv,gr.f),sb=gcFaceState(bv,gr.b);', "const sf=fv==null?'na':gcFaceState(fv,gr.f),sb='ok';")], 'only': 'faces'},
-    'pas de limite':     {'js': [('return v<=a?\'ok\':v<=Math.max(b,a+GC_U)?\'lim\':\'ko\';', "return v<=b?'ok':'ko';")], 'only': 'faces'},
+    'pas de limite':     {'js': [("return v+u<=a?'ok':v-u>Math.max(a,b)?'ko':'lim';", "return v<=b?'ok':'ko';")], 'only': 'faces'},
+    'fourchette ignorée': {'js': [("return v+u<=a?'ok':v-u>Math.max(a,b)?'ko':'lim';", "return v<=a?'ok':v-u>Math.max(a,b)?'ko':'lim';")], 'only': 'precision'},
+    'marge fixe':        {'js': [('return Math.round(10*Math.max(F.min,', 'return 0.5;return Math.round(10*Math.max(F.min,')], 'only': 'precision'},
+    'marge oubliée':     {'js': [('...Number.isInteger(x.u)&&x.u>=1&&x.u<=50?{u:x.u}:{}', '...{}')], 'only': 'donnees'},
     'barème PSA faux':   {'js': [("grades:[{g:'10',f:[55,60],b:75}", "grades:[{g:'10',f:[55,60],b:80}")], 'only': 'bareme'},
     'statut laxiste':    {'js': [('return okF&&okB&&clean&&list?\'cand\':\'check\';', "return okF&&okB?'cand':'check';")], 'only': 'bareme'},
     'blanchiment muet':  {'js': [('  return GC_ZONES.filter(z=>cnt[z]&&hit[z]/cnt[z]>0.03);', '  return [];')], 'only': 'blanchiment'},
@@ -907,7 +944,7 @@ SABOTAGES = {
     'résultat défilé':   {'js': [("if(GC.shown!==s){GC.shown=s;const ov=document.getElementById('ov');if(ov)ov.scrollTop=0}", '')], 'only': 'ecrans'},
     'photos gardées':    {'js': [("if(!document.getElementById('gcBox')){GC=null;mo.disconnect()}", "if(!document.getElementById('gcBox')){mo.disconnect()}")], 'only': 'parcours'},
     'gc non nettoyé':    {'js': [('  if(e.gc!=null)e.gc=cleanGc(e.gc);', '')], 'only': 'donnees'},
-    'sk laxiste':        {'js': [("(x.sk===true?{lr:x.lr,tb:x.tb,sk:true}", "(x.sk?{lr:x.lr,tb:x.tb,sk:true}")], 'only': 'donnees'},
+    'sk laxiste':        {'js': [("...x.sk===true?{sk:true}:{}", "...x.sk?{sk:true}:{}")], 'only': 'donnees'},
     'biais candidate':   {'js': [("if(!g||!g.b||g.f?.sk||g.b.sk)return 'check';", "if(!g||!g.b)return 'check';")], 'only': 'donnees'},
     'homographie coupée': {'js': [("return(u,v)=>{const z=h[6]*u+h[7]*v+1;", "return(u,v)=>{const a=u/W,b=v/H,q=i=>C[0][i]*(1-a)*(1-b)+C[1][i]*a*(1-b)+C[2][i]*a*b+C[3][i]*(1-a)*b;return[q(0),q(1)];const z=1;")], 'only': 'biais'},
     'biais muet':        {'js': [("bad:ang>GC_ANG||side>GC_SIDE}", "bad:false}")], 'only': 'biais'},
