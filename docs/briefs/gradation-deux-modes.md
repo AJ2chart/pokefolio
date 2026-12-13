@@ -205,3 +205,16 @@ _Référence v-164 et v-167 du banc, puis retours à noter ici (date, ce qui a m
 - Téléphone ralenti ×6, photo de 3000 × 4000 : lecture + coins + mesure ≈ 2,5 s au lieu de ≈ 1,5 s à 2000 px ; mémoire de la page ≈ 74 Mo au lieu de ≈ 33 Mo. Sous la limite des images sur iPhone (16,7 millions de pixels ; 4032 × 3024 réduit à 4000 × 3000 = 12 millions).
 - Tests permanents : groupe haute définition dans `PREC_REF` ; photo importée de 3000 × 4000 lue en pleine définition. Sabotage « photo réduite » (limite remise à 2000) : attrapé.
 - À vérifier sur un vrai téléphone (étape de fin) : définition réellement donnée par la caméra du navigateur en direct (souvent 1920 × 1080, auquel cas le gain ne vient que des photos importées).
+
+**13 déc. 2026 — Étape 5, bord extérieur mesuré : essayé, non gardé (aucun code changé, décision de l'utilisateur attendue)**
+- Essai : sur les 41 lignes du cadre intérieur, recherche du passage bordure → fond jusqu'à 1,5 mm hors du contour des coins, sur la photo d'origine (au travers de l'homographie, pas sur l'image redressée qui s'arrête au contour), au dixième de pixel ; centrage = médiane des distances bord ↔ cadre ligne par ligne ; côté où moins de 25 lignes sont lisibles : bord des coins, comme avant.
+- Banc (erreur moyenne / maximale, en points) :
+
+| Variante | Nettes | Inclinaison | Distorsion | Milieu de gamme | Entrée de gamme | Haute définition | Tout |
+|---|---|---|---|---|---|---|---|
+| Bord tiré des coins (actuel) | 0,26 / 0,7 | 0,27 / 0,8 | 0,35 / 1,0 | 0,36 / 1,0 | 0,37 / 1,0 | 0,18 / 0,5 | 0,30 / 1,0 |
+| Bord mesuré, passage à mi-contraste | 0,28 / 0,8 | 0,28 / 0,9 | **0,31 / 0,8** | 0,39 / 0,9 | 0,46 / 1,2 | 0,22 / 0,6 | 0,32 / 1,2 |
+| Bord mesuré, même seuil que le cadre intérieur | 0,41 / 1,2 | 0,46 / 1,5 | 0,48 / 1,3 | 0,63 / 1,6 | 0,88 / 2,4 | 0,33 / 1,0 | 0,53 / 3,0 |
+
+- Lecture : sur le banc, le contour des coins est déjà très juste (les coins sont affinés sur les bords, `cgRefine`) ; mesurer le bord n'aide que quand les bords se courbent (distorsion d'objectif) et ajoute du bruit ailleurs, surtout sur les photos floues ou très compressées. Avec la variante à mi-contraste, une photo sort même de sa fourchette. Règle du § 7 (« sans en faire monter une autre ») : **non gardé**.
+- Piste pour l'étape 6 (distorsion) : n'utiliser le bord mesuré que lorsque la comparaison haut / milieu / bas montre des bords courbés. Limite du banc : ses cartes ont des bords parfaitement droits et nets ; sur de vraies cartes (coupe irrégulière, coins usés), le contour des coins peut être moins juste ; à revoir avec les vraies notes (étape 9).
