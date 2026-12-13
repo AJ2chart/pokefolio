@@ -197,6 +197,18 @@ function gcSkew(C){
   const side=Math.max(L(0)/Math.max(1e-9,L(2)),L(2)/Math.max(1e-9,L(0)),L(1)/Math.max(1e-9,L(3)),L(3)/Math.max(1e-9,L(1)));
   return{ang,side,bad:ang>GC_ANG||side>GC_SIDE};
 }
+// guidage de la prise (13 déc. 2026, brief gradation-deux-modes, étape 1) : contour C trouvé sur l'aperçu w × h → premier conseil
+// non satisfait, dans l'ordre centrer, incliner moins, reculer / approcher (carte à ≈ 70 % de la photo) ; '' = bien placée.
+// L'inclinaison reprend pour l'instant le seuil de l'alerte de biais (gcSkew) ; l'étape 2 le rendra plus strict.
+const GC_GUIDE={ctr:0.08,fill:[0.5,0.85]};
+function gcGuide(C,w,h){
+  const cx=C.reduce((a,p)=>a+p[0],0)/4,cy=C.reduce((a,p)=>a+p[1],0)/4;
+  if(Math.abs(cx/w-0.5)>GC_GUIDE.ctr||Math.abs(cy/h-0.5)>GC_GUIDE.ctr)return 'gc_guide_center';
+  if(gcSkew(C).bad)return 'gc_guide_tilt';
+  const L=i=>Math.hypot(C[(i+1)%4][0]-C[i][0],C[(i+1)%4][1]-C[i][1]),a=(L(0)+L(2))/2,b=(L(1)+L(3))/2;
+  const fill=Math.max(Math.min(a,b)/Math.min(w,h),Math.max(a,b)/Math.max(w,h));
+  return fill>GC_GUIDE.fill[1]?'gc_guide_back':fill<GC_GUIDE.fill[0]?'gc_guide_closer':'';
+}
 
 // une carte entière à l'intérieur du contour : proportions 63/88 à 2 % près, loin du bord de la photo
 function gcInner(d,outer,near){
@@ -362,7 +374,7 @@ function gcBind(box){
     inp.onchange=()=>{const fl=inp.files?.[0];if(fl)gcPhoto(GC.step,fl)}}
   const cam=q('#gcCam');
   if(cam&&!cam.firstChild){const step=GC.step;scanLive(null,src=>{if(!GC)return;GC.cam=false;gcPhoto(step,null,src.pixels)},{host:cam,game:'pk',mode:'gradation',max:2000,
-    anyGlare:true,title:step==='f'?'gc_photo_f':'gc_photo_b',onImport:()=>{GC.cam=false;gcDraw();document.getElementById('gcGal')?.click()},onCancel:()=>{GC.cam=false;gcDraw()}})}
+    anyGlare:true,guide:gcGuide,title:step==='f'?'gc_photo_f':'gc_photo_b',onImport:()=>{GC.cam=false;gcDraw();document.getElementById('gcGal')?.click()},onCancel:()=>{GC.cam=false;gcDraw()}})}
   const gal=q('#gcGal'),gb=q('[data-gcgal]');
   if(gb&&gal){gb.onclick=()=>gal.click();gal.onchange=()=>{const fl=gal.files?.[0];if(fl)gcPhoto(GC.step,fl)}}
   const sk=q('[data-gcskip]');if(sk)sk.onclick=()=>{GC.err=null;GC.step='r';gcDraw()};

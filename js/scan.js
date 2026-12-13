@@ -166,7 +166,8 @@ function scanSessEnd(){
 let scanCam=null;   // the open camera stream (one at a time), stopped on close and when the app goes to the background
 function scanCamStop(){if(scanCam){try{scanCam.getTracks().forEach(k=>k.stop())}catch(_){}scanCam=null}}
 // opt (gradation) : host = élément où afficher la caméra (dans la fenêtre déjà ouverte, au lieu d'une nouvelle), game, mode (journal),
-// max (taille de la photo), anyGlare (tout reflet sur la carte bloque la photo automatique), title, onImport, onCancel
+// max (taille de la photo), anyGlare (tout reflet sur la carte bloque la photo automatique), title, onImport, onCancel,
+// guide (contour, largeur, hauteur → clé du conseil de placement, '' si bien placée ; la photo automatique attend)
 async function scanLive(input,run,opt={}){
   const html=`<div class="scl"><h2 class="scl-h">📷 ${t(opt.title||'scan_live_title')}</h2>
     <div class="scl-view" role="img" aria-label="${esc(t('scan_live_view'))}"><video class="scl-v" playsinline muted></video><canvas class="scl-o" aria-hidden="true"></canvas></div>
@@ -219,6 +220,8 @@ async function scanLive(input,run,opt={}){
     if(!ok){scanReason(S,f.why==='cut'?'carte_coupee':f.why==='small'?'trop_petite':f.ratio?'proportions':'pas_de_contour',now);
       say(f.why==='cut'?'scan_live_cut':now-t0>4000&&miss>8?'scan_live_bg':'scan_live_closer');return}
     if(gz){stableAt=now;still=0;scanReason(S,'reflet_'+gz,now);say(gz==='nom'?'scan_live_glare_name':gz==='carte'?'gc_live_glare':'scan_live_glare_num');return}
+    const g=opt.guide&&opt.guide(f.corners,o.w,o.h);
+    if(g){stableAt=now;still=0;scanReason(S,g.replace('gc_','').replace('_guide',''),now);say(g);return}
     if(settings.autoScan===false){scanReason(S,'',now);say('scan_live_tap');return}
     const sharp=!!q&&q.sharp>=SCAN_SHARP;
     scanReason(S,!steady?'carte_bouge':!sharp?'flou':'',now);

@@ -22,7 +22,8 @@
 #               fichier non image et HEIC illisible → message clair.
 # camera      : 6 déc. : caméra guidée du scan dans la fenêtre (fausse caméra) : photo automatique recto et verso → mesurés,
 #               reflet n'importe où sur la carte → pas de photo + consigne, Annuler, Importer, fermeture et arrière-plan → caméra arrêtée,
-#               sans caméra utilisable → appareil photo du téléphone ; 320 / 412 / 1366 : rien ne déborde.
+#               sans caméra utilisable → appareil photo du téléphone ; 320 / 412 / 1366 : rien ne déborde ; 13 déc. : guidage de la prise
+#               (décentrée → « centre la carte » avant tout, inclinée, trop près, trop loin : pas de photo) ; scan simple jamais guidé.
 # parcours    : fiche (bouton en haut) → recto → 4 coins (outil du scan) → 4 lignes (doigt, clavier, −/+ d'un pixel, Réinitialiser,
 #               Retour aux coins ; ratios en direct colorés = ceux du résultat) → verso → résultat → liste → enregistrement → résumé sur la fiche ;
 #               photo de biais → alerte, Reprendre / Continuer, face marquée, jamais « Candidate » ; proposition après un scan (Oui,
@@ -473,6 +474,19 @@ def camera(s):
     hint = pg.evaluate("document.querySelector('#gcCam .scl-hint')?.textContent||''")
     s.check(pg.locator('#gcCv').count() == 0 and pg.locator('#gcCam').count() == 1, 'camera: reflet sur l\'illustration → pas de photo automatique')
     s.check(hint == T('gc_live_glare'), f'camera: reflet → « {T("gc_live_glare")} » ({hint!r})')
+    # guidage de la prise (13 déc., étape 1 du brief gradation-deux-modes) : un conseil à la fois, dans l'ordre centrer → incliner moins →
+    # reculer ; aucune photo automatique tant qu'un conseil s'affiche (le déclencheur reste utilisable)
+    gim = card_img(55, 50, seed=21)[0]
+    for lab, png, want in (('décentrée et inclinée', photo(gim, pts=pose3d(1500, 1900, 0.6, tilt=22, shift=(0.2, 0)), seed=21), 'gc_guide_center'),
+                           ('décentrée vers le haut', photo(gim, size=0.6, shift=(0, -0.14), seed=21), 'gc_guide_center'),
+                           ('centrée mais inclinée', photo(gim, pts=pose3d(1500, 1900, 0.7, tilt=22), seed=21), 'gc_guide_tilt'),
+                           ('trop près', photo(gim, size=0.9, seed=21), 'gc_guide_back'),
+                           ('trop loin', photo(gim, size=0.42, seed=21), 'gc_guide_closer')):
+        cam_set(pg, png); pg.wait_for_timeout(2500)
+        hint = pg.evaluate("document.querySelector('#gcCam .scl-hint')?.textContent||''")
+        ok = hint == T(want) or (want == 'gc_guide_closer' and hint == T('scan_live_closer'))
+        s.check(ok and pg.locator('#gcCam').count() == 1 and pg.locator('#gcCorners').count() == 0,
+                f'camera: guidage, carte {lab} → « {T(want)} », pas de photo automatique ({hint!r})')
     # Annuler : retour aux consignes, caméra arrêtée
     pg.click('[data-sclcancel]'); pg.wait_for_timeout(200)
     s.check(pg.locator('[data-gcphoto]').count() == 1 and pg.locator('#gcCam').count() == 0 and cam_ended(pg), 'camera: Annuler → retour aux consignes, caméra arrêtée')
@@ -486,7 +500,14 @@ def camera(s):
     pg.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(200)
     s.check(cam_ended(pg), 'camera: appli en arrière-plan → caméra arrêtée')
     pg.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});closeModal()")
-    s.errors(pg, 'camera'); ctx.close()
+    # le scan simple n'est pas guidé : carte décentrée → photo automatique quand même, jamais un conseil de la gradation
+    cam_set(pg, photo(card_img(55, 50, seed=22)[0], size=0.6, shift=(0.2, 0), seed=22))
+    pg.evaluate("window.__shot=0;window.__hints=new Set();scanLive(null,()=>{window.__shot=1});"
+                "new MutationObserver(()=>{const h=document.querySelector('.scl-hint');if(h)__hints.add(h.textContent)}).observe(document.body,{subtree:true,childList:true,characterData:true})")
+    pg.wait_for_function('window.__shot===1', timeout=wait)
+    guided = [h for h in pg.evaluate('[...__hints]') if h in [T(k) for k in ('gc_guide_center', 'gc_guide_tilt', 'gc_guide_back', 'gc_guide_closer')]]
+    s.check(not guided, f'camera: scan simple, carte décentrée → photo automatique, aucun conseil de la gradation ({guided})')
+    pg.evaluate('closeModal()'); s.errors(pg, 'camera'); ctx.close()
     # sans caméra utilisable par la page : l'appareil photo du téléphone (entrée fichier avec capture), comme avant
     ctx, pg = s.page(412, 915, coll=coll, init=CAM + "Object.defineProperty(navigator,'mediaDevices',{configurable:true,get:()=>undefined});")
     open_check(s, pg, 'u1'); pg.evaluate('window.__picker=null'); pg.click('[data-gcphoto]'); pg.wait_for_timeout(200)
@@ -868,6 +889,9 @@ SABOTAGES = {
     'pas de défaut':     {'js': [("if(f.err==='cut'&&f.area==null)return{C:cgDefault(o.w,o.h),nocard:true};", "")], 'only': 'vide'},
     'proposition muette': {'js': [("if(!(st.fromScan&&gcAskAfterScan(added.uid,msg)))toast(msg);", "toast(msg);")], 'only': 'parcours'},
     'proposition insistante': {'js': [("(+LS.get('pf_gc_later',0)||0)>=GC_LATER)return false;", "false)return false;")], 'only': 'parcours'},
+    'guidage muet':      {'js': [('anyGlare:true,guide:gcGuide,', 'anyGlare:true,')], 'only': 'camera'},
+    'guidage désordre':  {'js': [("  const cx=C.reduce(", "  if(gcSkew(C).bad)return 'gc_guide_tilt';\n  const cx=C.reduce(")], 'only': 'camera'},
+    'guidage au scan':   {'js': [('const g=opt.guide&&opt.guide(f.corners,o.w,o.h);', 'const g=gcGuide(f.corners,o.w,o.h);')], 'only': 'camera'},
     'texte coupé':       {'css': '.gc-fh span{white-space:nowrap;overflow:hidden;max-width:40px;display:inline-block}', 'only': 'ecrans'},
 }
 
