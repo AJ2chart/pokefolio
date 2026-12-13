@@ -1,5 +1,5 @@
 # « Vérifier pour la gradation » (js/gradation.js, 1er déc. 2026) : centrage recto ET verso, bords et coins, pastille et filtre.
-#   python3 tests/gradation_t.py [--selftest] [--slow] [--only mesure|biais|vide|grand|bois|etuis|faces|bareme|blanchiment|photo|sansbordure|galerie|camera|parcours|donnees|ecrans]
+#   python3 tests/gradation_t.py [--selftest] [--slow] [--only mesure|biais|vide|grand|bois|etuis|faces|bareme|blanchiment|photo|sansbordure|galerie|camera|parcours|donnees|ecrans|precision]
 # Les photos sont fabriquées ici (Pillow + numpy) : carte au centrage connu (bordure, illustration, coins arrondis), posée sur un fond,
 # tournée, en vraie perspective, avec du grain et un léger flou. Rien n'est mis en dur : seuils et textes sont lus dans le code.
 # mesure      : recto et verso des 3 jeux (Pokémon jaune / verso bleu, Magic bordure noire / verso brun, One Piece) à 50/50, 55/45,
@@ -31,6 +31,9 @@
 # donnees     : champ gc nettoyé (sauvegarde piégée), gardé par une sauvegarde puis restauration, et par la fusion de la synchro.
 # ecrans      : 320 / 412 / 1366 × sombre / clair × FR / EN × Mode Safe, données extrêmes : rien ne déborde, aucun texte cassé,
 #               chaque texte conditionnel de la vérification affiché au moins une fois.
+# precision   : 13 déc. (brief gradation-deux-modes.md, étape 0) : banc de précision. Photos nettes, appareil incliné de 3 / 6 / 10°,
+#               distorsion en barillet, 3 profils de téléphone (définition, flou, grain, JPEG), photos « de vendeur » : erreur
+#               moyenne et maximale par groupe, jamais au-dessus de la référence PREC_REF ; objectif du brief affiché (INFO).
 import base64, io, json, math, random, re
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -88,23 +91,25 @@ def night_card(lr, tb, bw, seed):   # bordure blanche, illustration sombre presq
     d.ellipse([W * 0.55, H * 0.12, W * 0.75, H * 0.26], fill=(150, 150, 140, 255))   # la lune
     return im, tl, tt
 
-def photo(card, bg=(38, 40, 46), W=1500, H=1900, rot=0, persp=0.0, size=0.82, noise=5, blur=0, shift=(0, 0), seed=3):
-    """La carte posée sur un fond : rotation (degrés), perspective (le haut rétrécit), grain, flou. Rend un PNG."""
+def photo(card, bg=(38, 40, 46), W=1500, H=1900, rot=0, persp=0.0, size=0.82, noise=5, blur=0, shift=(0, 0), seed=3, pts=None, lens=0.0, jpeg=None):
+    """La carte posée sur un fond : rotation (degrés), perspective (le haut rétrécit), grain, flou. Rend un PNG.
+    pts : 4 coins imposés (pose3d) ; lens : distorsion en barillet ; jpeg : qualité (photo compressée au lieu d'un PNG)."""
     cw, ch = card.size
     hh = H * size / 2; hw = hh * 63 / 88
     cx, cy = W / 2 + shift[0] * W, H / 2 + shift[1] * H
-    pts = [(-hw * (1 - persp), -hh), (hw * (1 - persp), -hh), (hw, hh), (-hw, hh)]
     a = math.radians(rot)
-    dst = [(cx + x * math.cos(a) - y * math.sin(a), cy + x * math.sin(a) + y * math.cos(a)) for x, y in pts]
+    dst = pts or [(cx + x * math.cos(a) - y * math.sin(a), cy + x * math.sin(a) + y * math.cos(a))
+                  for x, y in [(-hw * (1 - persp), -hh), (hw * (1 - persp), -hh), (hw, hh), (-hw, hh)]]
     warped = card.transform((W, H), Image.PERSPECTIVE, _coeffs(dst, [(0, 0), (cw, 0), (cw, ch), (0, ch)]), Image.BICUBIC)
     if isinstance(bg, str): out = Image.fromarray(np.clip(cs.background(bg, W, H, seed), 0, 255).astype(np.uint8))   # bois, motifs…
     else: out = Image.new('RGB', (W, H), bg)
     out.paste(warped, (0, 0), warped)
+    if lens: out = barrel(out, lens)
     if blur: out = out.filter(ImageFilter.GaussianBlur(blur))
     if noise:
         arr = np.asarray(out).astype(np.int16) + np.random.default_rng(seed).integers(-noise, noise + 1, (H, W, 3))
         out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
-    b = io.BytesIO(); out.save(b, 'PNG'); return b.getvalue()
+    b = io.BytesIO(); out.save(b, 'JPEG', quality=jpeg) if jpeg else out.save(b, 'PNG'); return b.getvalue()
 
 def empty_photo(bg=(38, 40, 46), W=1500, H=1900, noise=5, seed=7):
     """Fond uni sans carte (le test du 6 déc. sur fond sombre)."""
@@ -135,6 +140,92 @@ GAMES = {   # (bordure du recto, fond), (bordure du verso, fond)
 POSES = [dict(rot=0), dict(rot=7, persp=0.05), dict(rot=-12, noise=10), dict(rot=25, persp=0.03, blur=0.8, size=0.66)]
 CENTERS = [(50, 50), (55, 50), (60, 45), (70, 40)]
 
+def barrel(im, k):
+    """Distorsion de l'objectif en barillet : un point à la distance r du centre (r = 1 au coin de la photo) vient de r·(1 + k·r²)."""
+    a = np.asarray(im).astype(np.float32); H, W = a.shape[:2]; cx, cy = (W - 1) / 2, (H - 1) / 2; R2 = cx * cx + cy * cy
+    y, x = np.mgrid[0:H, 0:W].astype(np.float32); f = 1 + k * ((x - cx) ** 2 + (y - cy) ** 2) / R2
+    sx, sy = np.clip(cx + (x - cx) * f, 0, W - 1.001), np.clip(cy + (y - cy) * f, 0, H - 1.001)
+    x0, y0 = sx.astype(int), sy.astype(int); fx, fy = (sx - x0)[..., None], (sy - y0)[..., None]
+    o = (a[y0, x0] * (1 - fx) * (1 - fy) + a[y0, x0 + 1] * fx * (1 - fy) + a[y0 + 1, x0] * (1 - fx) * fy + a[y0 + 1, x0 + 1] * fx * fy)
+    return Image.fromarray(np.clip(o + 0.5, 0, 255).astype(np.uint8))
+
+def pose3d(W, H, size=0.7, tilt=0.0, axis='x', rot=0.0, shift=(0, 0), fov=66):
+    """Coins de la carte vus par un téléphone (sténopé, champ de fov degrés sur la hauteur) : carte à size de la hauteur de la photo,
+    plan incliné de tilt degrés autour de l'axe horizontal (x : le haut s'éloigne) ou vertical (y), puis rotation dans la photo."""
+    f = H / 2 / math.tan(math.radians(fov) / 2); Z = f * 88 / (size * H); t, a = math.radians(tilt), math.radians(rot)
+    out = []
+    for x, y in ((-31.5, -44), (31.5, -44), (31.5, 44), (-31.5, 44)):
+        if axis == 'x': x2, y2, z = x, y * math.cos(t), y * math.sin(t)
+        else: x2, y2, z = x * math.cos(t), y, x * math.sin(t)
+        u, v = f * x2 / (Z + z), f * y2 / (Z + z)
+        out.append((W / 2 + shift[0] * W + u * math.cos(a) - v * math.sin(a), H / 2 + shift[1] * H + u * math.sin(a) + v * math.cos(a)))
+    return out
+
+# Banc de précision (étape 0 du brief gradation-deux-modes.md). Profils de téléphone : définition de la photo, flou de l'objectif,
+# grain du capteur, compression JPEG.
+PHONES = {'haut de gamme': dict(W=1500, H=2000, blur=0.5, noise=3, jpeg=92), 'milieu de gamme': dict(W=1200, H=1600, blur=0.8, noise=6, jpeg=85),
+          'entrée de gamme': dict(W=960, H=1280, blur=1.1, noise=9, jpeg=75)}
+PCENTERS = [(50, 50), (53, 48), (55, 45), (57, 52), (60, 44), (45, 62), (65, 50), (70, 35)]
+# Référence (erreurs en points de centrage, sur G/D et H/B) relevée le 13 déc. 2026 avec le code de mesure de la v-167 (identique en v-181).
+# Une étape du chantier ne doit faire monter aucune de ces valeurs (tolérance : PREC_TOL), ni le nombre de mesures impossibles.
+PREC_REF = {'net': (0.26, 0.7, 0), 'inclinaison': (0.27, 0.8, 0), 'distorsion': (0.35, 1.0, 0), 'téléphone haut': (0.27, 0.6, 0),
+            'téléphone milieu': (0.36, 1.0, 0), 'téléphone entrée': (0.37, 1.0, 0), 'vendeur': (0.47, 1.0, 6), 'tout': (0.31, 1.0, 6)}
+PREC_TOL = (0.15, 0.3)   # (erreur moyenne, erreur maximale)
+PREC_GOAL = {'net': 0.5, 'distorsion': 1.0}   # objectif de fin du chantier (erreur maximale), affiché pour information
+
+def precision_set():
+    """Les photos du banc : [(groupe, libellé, png, lr vrai, tb vrai)]."""
+    out, k = [], 0
+    faces = [(g, face, bc, bg) for g, (fb, fbg, bb, bbg) in GAMES.items() for face, bc, bg in (('recto', fb, fbg), ('verso', bb, bbg))]
+    def add(grp, lab, ci, bc, bg, **ph):
+        nonlocal k; k += 1
+        lr, tb = PCENTERS[ci % len(PCENTERS)]; im, tl, tt = card_img(lr, tb, border=bc, seed=600 + k)
+        W, H = ph.pop('W', 1500), ph.pop('H', 2000)
+        pts = pose3d(W, H, ph.pop('size', 0.7), ph.pop('tilt', 0), ph.pop('axis', 'x'), ph.pop('rot', 0), ph.pop('shift', (0, 0)))
+        out.append((grp, f'{lab} {lr}/{100 - lr}·{tb}/{100 - tb}', photo(im, bg=bg, W=W, H=H, pts=pts, seed=600 + k, **ph), tl, tt))
+    hi = PHONES['haut de gamme']
+    for i, (g, face, bc, bg) in enumerate(faces):   # nettes : de face, téléphone haut de gamme, sans distorsion
+        for j in range(4): add('net', f'{g} {face}', i + 2 * j, bc, bg, rot=[0, 2, -3, 1][j], **hi)
+    for i, (g, face, bc, bg) in enumerate(faces):   # inclinaison de l'appareil 3, 6, 10° (autour d'un axe ou de l'autre)
+        for j, t in enumerate((3, 6, 10)):
+            add('inclinaison', f'{g} {face} {t}°', i + 3 * j + 1, bc, bg, tilt=t if (i + j) % 2 else -t, axis='xy'[(i + j) % 2], rot=[1, -2, 3][j], **hi)
+    for i, (g, face, bc, bg) in enumerate(faces):   # distorsion de l'objectif (barillet de 2 et 4 % au coin de la photo)
+        for j, kk in enumerate((0.02, 0.04)):
+            add('distorsion', f'{g} {face} barillet {kk:.0%}', i + 4 * j + 2, bc, bg, lens=kk, size=0.78, rot=[2, -1][j], **hi)
+    for name, ph in PHONES.items():   # profils de téléphone, légère inclinaison
+        for i, (g, face, bc, bg) in enumerate(faces):
+            add('téléphone ' + name.split()[0], f'{g} {face} {name}', i + 3, bc, bg, tilt=2, rot=[-2, 3][i % 2], **ph)
+    for i, (g, face, bc, bg) in enumerate(faces):   # photos « de vendeur » : petite définition, inclinées, recadrées serré, très compressées
+        for j in range(2):
+            add('vendeur', f'{g} {face} vendeur', i + 5 * j, bc, bg, W=750, H=1000, size=[0.86, 0.62][j], tilt=[5, 8][j], axis='xy'[j],
+                rot=[4, -7][j], shift=[(0.02, 0.01), (-0.08, 0.06)][j], blur=0.7, noise=6, jpeg=60, lens=0.015 * j)
+    return out
+
+def precision(s, pg):
+    """Erreur moyenne et maximale par groupe ; une mesure impossible (raison, recto sans bordure) compte à part."""
+    st = {}
+    for grp, lab, png, tl, tt in precision_set():
+        r = measure(pg, png); d = st.setdefault(grp, {'e': [], 'ko': []})
+        if r.get('err') or r.get('nb') or r.get('lr') is None: d['ko'].append(f'{lab} ({r.get("err") or "sans bordure"})'); continue
+        d['e'] += [abs(r['lr'] - tl), abs(r['tb'] - tt)]
+        if max(abs(r['lr'] - tl), abs(r['tb'] - tt)) > 1: print(f'INFO precision : {lab} → G/D {r["lr"]} (vrai {tl}), H/B {r["tb"]} (vrai {tt})', flush=True)
+    allE = [e for d in st.values() for e in d['e']]; st['tout'] = {'e': allE, 'ko': [x for d in st.values() for x in d['ko']]}
+    res = {}
+    for grp, d in st.items():
+        e = d['e']; n = len(e) // 2 + len(d['ko'])
+        res[grp] = (round(sum(e) / len(e), 2) if e else None, round(max(e), 1) if e else None, len(d['ko']))
+        print(f'INFO precision {grp:26} : {n:3} photos, erreur moyenne {res[grp][0]} point, maximale {res[grp][1]}, mesures impossibles {len(d["ko"])}'
+              + (f' ({"; ".join(d["ko"])})' if d['ko'] else ''), flush=True)
+    for grp, goal in PREC_GOAL.items():
+        m = res.get(grp, (None, None))[1]
+        print(f'INFO precision objectif {grp} : erreur maximale ≤ {goal} point → {m} ({"atteint" if m is not None and m <= goal else "pas encore"})', flush=True)
+    print('INFO precision résultat : ' + json.dumps(res, ensure_ascii=False), flush=True)
+    for grp, (avg, mx, ko) in PREC_REF.items():
+        a, m, n = res.get(grp, (None, None, 99))
+        s.check(a is not None and a <= avg + PREC_TOL[0] and m <= mx + PREC_TOL[1] and n <= ko,
+                f'precision {grp} : erreur moyenne {a} (référence {avg}), maximale {m} (référence {mx}), impossibles {n} (référence {ko})')
+    s.check(bool(PREC_REF), 'precision : référence notée dans PREC_REF')
+
 def body(s, only):
     P = s.patch
     def part(n): return only in (None, n)
@@ -160,6 +251,7 @@ def body(s, only):
                     ok = not r.get('err') and not r['nb'] and abs(r['lr'] - tl) <= 1 and abs(r['tb'] - tt) <= 1
                     s.check(ok, f'biais {g} {face} angle {lab} {pose}: après redressement G/D {r.get("lr")} (vrai {tl}), H/B {r.get("tb")} (vrai {tt}) {r.get("err") or ""}')
                     s.check(r.get('bad') == bad, f'biais {g} {face} angle {lab}: alerte « de biais » {"attendue" if bad else "non attendue"} (angle {r.get("ang")}°, côtés ×{r.get("side")})')
+    if part('precision'): precision(s, pg)
     if part('vide'):
         for bg in ((38, 40, 46), (12, 12, 14), (225, 225, 220)):
             r = skew_measure(pg, empty_photo(bg=bg))
@@ -737,6 +829,7 @@ SABOTAGES = {
     'interieur-6388':    {'js': [('&&Math.abs(cgRatioOf(Q)-63/88)<0.02})}', '})}')], 'only': 'etuis'},
     'etui mesuré':       {'js': [("if(d.etui==='colore')return{err:'etui'};", "")], 'only': 'bois'},
     'etui partout':      {'js': [("if(d.etui==='colore')return{err:'etui'};", "if(d.etui)return{err:'etui'};")], 'only': 'mesure'},
+    'précision perdue':  {'js': [('return{lr:Math.round(Math.max(l,r)/(l+r)*1000)', 'return{lr:Math.round(Math.max(l,r)/(l+r)*1012)')], 'only': 'precision'},
     'ratio faux':        {'js': [('return{lr:Math.round(Math.max(l,r)/(l+r)*1000)', 'return{lr:Math.round(Math.max(l,r)/(l+r)*1040)')], 'only': 'mesure'},
     'bords grossiers':   {'js': [('  C=cgOrder(cgRefine(o,C,bg,S,thr)||C);', '  C=cgOrder(C);')], 'only': 'mesure'},
     'verso ignoré':      {'js': [('const sf=fv==null?\'na\':gcFaceState(fv,gr.f),sb=gcFaceState(bv,gr.b);', "const sf=fv==null?'na':gcFaceState(fv,gr.f),sb='ok';")], 'only': 'faces'},

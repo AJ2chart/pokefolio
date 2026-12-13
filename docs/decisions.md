@@ -75,6 +75,8 @@ Les décisions qui ne servent plus au quotidien (de plus d'un mois, ou déjà re
 - 9 déc. 2026 — Contrôle béton (v-162 à v-181) validé par l'utilisateur, avec deux nouvelles règles : un élément caché se vérifie par ce qui est réellement affiché, et quand une fonction change de place dans la page, toutes les suites qui la touchent sont relancées (l'onglet « Marché » avait laissé un test en retard) ; détail dans `docs/tests.md`.
 
 - 9 déc. 2026 — Lot 1, règles d'historique validées par l'utilisateur : ne pas enregistrer de prix suspect ; une série par version ; un point par jour et par carte, sur 1 an ; variation calculée sur la valeur affichée ; hausse au-delà de × 5 en 7 jours signalée « à vérifier ».
+- 10 déc. 2026 — Gradation en deux modes (brief `gradation-deux-modes.md`) : carte en main depuis la Collection (guidage, pastille « Candidate » possible) et photos du vendeur depuis la Wishlist (résultat toujours « indicatif ») ; une photo par face, 2ᵉ photo à 180° seulement en « Limite », jamais bloquant ; pas de vidéo, pas de capteur d'orientation, pas de calcul de rentabilité ; seuil le plus strict tant qu'il n'est pas vérifié sur la page officielle.
+- 13 déc. 2026 — CCC en mesure seule : la grille officielle ne donne aucun ratio de centrage, donc centrage affiché avec « CCC ne publie pas de seuil chiffré », jamais de pastille « Candidate » ni de note estimée ; TAG et SGC pas ajoutés pour l'instant.
 
 ## Idées gardées de côté
 - (aucune pour l'instant)

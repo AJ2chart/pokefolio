@@ -2,7 +2,7 @@
 
 Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fais ce lot seulement, respecte son critère de fin, et ne touche à aucun autre lot. Si un lot n'a pas de brief dans `docs/briefs/` ou si un point n'est pas clair, demande avant de coder.
 
-**Idées qui arrivent en cours de route** : une idée rejoint un lot seulement si elle touche le même écran ou le même code **et** ne change pas le critère de fin du lot. Sinon elle va dans « 7. Plus tard ». Vérifie les deux conditions à chaque ajout.
+**Idées qui arrivent en cours de route** : une idée rejoint un lot seulement si elle touche le même écran ou le même code **et** ne change pas le critère de fin du lot. Sinon elle va dans « 8. Plus tard ». Vérifie les deux conditions à chaque ajout.
 
 **Statut au 9 déc. 2026** : v-181 en ligne. Fiche carte (étapes 1 à 3) terminée.
 
@@ -57,7 +57,16 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 - **Quand** : sur demande de l'utilisateur, avant de publier la gradation dans sa version finale.
 - **Critère de fin** : rapport du contrôle béton à 0 alerte.
 
-## 7. Plus tard (à cadrer un par un)
+## 7. Gradation : deux modes
+
+- **Objectif** : une mesure du centrage recto et verso au plus près de la note réelle, en deux entrées : « Vérifier pour la gradation » de la Collection (carte en main, guidage) et nouvelle section de la Wishlist (photos du vendeur, résultat « indicatif »). Le scan simple n'est pas touché.
+- **Brief** : `docs/briefs/gradation-deux-modes.md` (à lire en entier, avec `gradation-centrage.md`). Il reprend et réordonne les étapes de `gradation-precision.md`.
+- **Étapes** : dans l'ordre du § 7 du brief, une à la fois ; chaque étape doit baisser l'erreur du banc sans en faire monter une autre.
+- **Étape 0** (13 déc.) : banc `python3 tests/gradation_t.py --only precision` fait, référence v-164 / v-167 notée dans le RETEX du brief. Reste : seuils PSA / CGC / BGS sur les pages officielles, libellés CCC 8,5 à 1 (site CCC non joignable d'ici).
+- **Contraintes** : aucune photo gardée ni vidéo, rien d'envoyé ; CSP inchangée, aucun `on…=` ; textes FR et EN ; barèmes `GRADE_CENTER` changés seulement avec une source officielle datée.
+- **Critère de fin** : celui du § 8 du brief (`--only precision` : ≤ 0,5 point sur photos nettes, ≤ 1 avec distorsion ; jamais « Candidate » quand la fourchette touche le seuil ; CCC sans pastille), contrôle béton complet, puis accord de l'utilisateur avant `git push` sur `main`.
+
+## 8. Plus tard (à cadrer un par un)
 
 - **Détection de la carte sur une photo importée** dans la gradation. Piste : aligner `gcFind` (`js/gradation.js`) sur la détection de l'import du scan.
 - **Sécurité des données** : vérifier que les scellés passent par la synchro sans casser les anciennes versions (`MIN_VERSION`), et que sauvegarde et restauration couvrent les nouveaux types.

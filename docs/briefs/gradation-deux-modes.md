@@ -1,0 +1,142 @@
+# Gradation : deux modes et précision
+
+Brief de chantier. Décisions prises le 10 déc. 2026, mises à jour le 13 déc. 2026 (CCC : mesure seule). À lire avec `docs/briefs/gradation-centrage.md` (décisions du 1er et du 6 déc.). Base : v-181.
+
+**But :** une mesure du centrage recto et verso la plus proche possible de la note réelle, dans deux situations d'usage, sans alourdir la gradation pour l'utilisateur.
+
+## 1. Périmètre
+
+- **Gradation uniquement.** Le scan simple n'est pas touché (pas de guidage, pas de changement de seuil).
+- **Deux entrées, un même moteur de mesure** (détection des 4 coins, redressement, centrage, fourchette d'incertitude). Les noms « en main » et « photo fournie » sont internes au projet : l'interface parle des actions de l'utilisateur.
+  - **Collection → « Vérifier pour la gradation »** dans l'onglet « Cet exemplaire » (existant). Carte en main : guidage de la prise, palier de qualité du téléphone, pastille « Candidate » possible selon la société visée.
+  - **Wishlist → nouvelle section « Vérifier pour la gradation »**. Photos fournies par le vendeur : import recto et verso, checklist à envoyer au vendeur, résultat toujours « indicatif », jamais de pastille « Candidate ».
+- **Hors périmètre :** capteur d'orientation du téléphone (écarté, le guidage passe par les coins détectés), vidéo (écartée), guidage pour le scan simple, calcul de rentabilité (retiré : pas de comparaison fiable des prix des cartes gradées).
+
+## 2. Principes
+
+- **Une photo par face** dans le cas normal. Une deuxième photo n'est proposée qu'en « Limite ».
+- **Deuxième photo à 180°** : sert à annuler le biais systématique (moyenne des deux mesures). Pas de vidéo, pas d'inclinaison comme méthode de mesure.
+- **Ne jamais bloquer.** Deux tentatives au maximum par face, puis on garde la meilleure. Pas de boucle de reprises imposée. Le bouton « Reprendre » reste disponible sans être mis en avant.
+- **Résultat honnête.** Fourchette affichée (ex. « 53/47 ± 0,8 »). Pastille « Candidate » seulement si **toute** la fourchette passe le seuil de la société visée, sinon « Limite ». Une mesure impossible (flou, cadrage coupé, reflet fort) ne donne aucun chiffre, avec un message clair.
+- **Aucune photo gardée, aucune vidéo, rien d'envoyé.** L'analyse se fait sur l'appareil. Textes FR et EN.
+- **Seuils : le plus strict par défaut.** Quand les sources se contredisent, la valeur la plus stricte sert pour la pastille « Candidate » jusqu'à vérification officielle.
+
+## 3. Parcours en main (Collection)
+
+1. **Conseils de pose, une fois par session** : carte à plat, fond uni, lumière diffuse, pas de reflet. Passables d'un tap. Réutilise les pictogrammes de `scanHelp`. Premier usage seulement.
+2. **Guidage en direct** sur les 4 coins détectés (`cgDetect`). Messages dans cet ordre, chacun n'apparaît que si le précédent est satisfait : « cadre détecté » → « centre la carte » → « incline moins » ou « recule un peu » (carte à environ 70 % de l'image) → « ne bouge pas » → prise. Déclenchement après `SCAN_STILL_N` analyses stables.
+3. **Palier de qualité du téléphone** (bon / moyen / faible), calculé dès la première image avec `cgQuality`. Chaque palier a sa tolérance : fourchette et seuil « Candidate » en conséquence. Un téléphone modeste n'est pas refusé, sa fourchette est simplement plus large.
+4. **Résultat** : fourchette, palier, « Limite » si besoin, proposition de deuxième photo (180°) seulement dans ce cas.
+
+## 4. Parcours photo fournie (Wishlist)
+
+1. Import des photos recto et verso de l'annonce ou du vendeur.
+2. Checklist affichée à envoyer au vendeur : recto et verso, à plat, fond uni, sans flash, carte entière dans le cadre.
+3. Même détection et redressement que le mode en main.
+4. Si la mesure est impossible, message clair, aucun chiffre.
+5. Résultat toujours étiqueté « indicatif ».
+
+## 5. Budget de temps pour l'utilisateur
+
+- **Premier usage** : environ 60 secondes par carte, conseils compris.
+- **Ensuite** : environ 30 à 45 secondes pour les deux faces.
+- Ce budget concerne le temps de l'utilisateur. Le temps de calcul sur téléphone ralenti ×6 se mesure à part.
+- Indicateurs à suivre : temps moyen par carte, nombre moyen de photos par carte (viser environ 1,2), taux d'abandon de la fonction.
+
+## 6. Sociétés de notation et barème
+
+- **PSA, CGC, BGS** : seuils de centrage chiffrés, barème `GRADE_CENTER` (daté). Pastille « Candidate » possible.
+- **CCC** : **mesure seule**, sans pastille « Candidate ». La grille officielle (cccgrading.com, page « grading-scale ») ne donne aucun ratio de centrage : le centrage y est noté sur une échelle de 8 à 10, sans découpage recto/verso ni gauche/droite. L'app affiche le centrage mesuré avec la mention « CCC ne publie pas de seuil chiffré ». Aucune estimation de note CCC à partir d'un barème interne.
+- **Libellés CCC** (FR / EN) : Black Label 10 (Parfait / Pristine), Gold Label 10 (Parfait / Pristine), Gem Mint 9,5 et 10 (Neuf+ / Gem Mint), Mint 9 (Neuf / Mint), Off-centered sous 8. Les libellés 8,5 à 1 ne sont **pas encore vérifiés** : ne pas les intégrer avant vérification.
+- **Ne pas ajouter** TAG et SGC pour l'instant.
+- **Règle de saisie :** chaque seuil vient d'une page officielle, avec la date de vérification notée dans le barème. Pas de valeur tirée de blogs.
+- **Divergences connues à trancher sur la source officielle** :
+  - PSA 10, recto : environ 55/45 selon le texte cité par une source, 60/40 selon d'autres. Verso : environ 75/25.
+  - CGC 10 Pristine : 55/45 recto et verso selon une source ; à confirmer.
+  - BGS 10 Pristine : 50/50 à 55/45 recto.
+- **Choix de société :** la pastille « Candidate » vise une société choisie (décision de produit, à confirmer). Les cibles plus strictes déjà prévues (CGC Pristine, BGS Pristine et Black Label) restent affichées à côté.
+
+## 7. Étapes techniques, dans l'ordre
+
+Chaque étape doit baisser l'erreur sur le banc sans en faire monter une autre.
+
+**Étape 0 : banc de mesure (en premier)**
+- Biais contrôlés : inclinaison 0, 3, 6 et 10°, carte décentrée, distorsion d'objectif.
+- Profils de téléphone issus de trois appareils (entrée de gamme récent, milieu de gamme, haut de gamme), avec flou et bruit.
+- Photos « de vendeur » réalistes : inclinées, recadrées, compressées.
+- Vérification des seuils PSA, CGC et BGS sur leurs pages officielles.
+- Vérification des libellés CCC 8,5 à 1 sur la page officielle CCC.
+- Référence : v-164 et v-167 notées dans la section RETEX.
+
+**Étape 1 : guidage de la prise** (mode en main), avec test permanent sur la caméra factice.
+
+**Étape 2 : seuil de la zone verte**, en degrés, réglé sur le banc. Plus strict que l'alerte du scan (± 12°), qui reste inchangée.
+
+**Étape 3 : incertitude calculée** par face. « Candidate » ou « Limite ». Critère : aucune « Candidate » sur le banc quand la fourchette touche le seuil. CCC reste en mesure seule.
+
+**Étape 4 : redressement à 24 px/mm**, seulement si la photo source a assez de pixels sur la carte. Gardé si le gain est réel sur le banc, retiré sinon.
+
+**Étape 5 : bord extérieur mesuré** sur la carte redressée, comme le cadre intérieur.
+
+**Étape 6 : distorsion de l'objectif** : comparaison du haut, du milieu et du bas. Si l'écart dépasse l'incertitude : fourchette élargie et conseil « Recule un peu et zoome ×2 ».
+
+**Étape 7 : deuxième photo à 180°**, seulement en « Limite ». Moyenne des deux mesures.
+
+**Étape 8 : blanchiment au recto** (même méthode que le verso, `gcWhitening`).
+
+**Étape 9 : comparaison avec les vraies notes** : champ facultatif « Centrage indiqué par la société », écart moyen affiché à partir de 3 cartes. Trois cartes gradées réelles servent de premier jeu de validation.
+
+**Étape 10 : mode photo fournie** (Wishlist) : section, import, checklist, libellés « indicatif ».
+
+**Étape 11 : CCC en mesure seule** : mesure affichée, mention « CCC ne publie pas de seuil chiffré », aucune pastille « Candidate », libellés CCC intégrés une fois vérifiés (étape 0).
+
+## 8. Tests et fin de chantier
+
+- Test `--only precision` : erreur maximale ≤ 0,5 point sur photos nettes, ≤ 1 point avec distorsion d'objectif.
+- « Candidate » jamais affichée quand la fourchette touche le seuil.
+- CCC : jamais de pastille « Candidate », mention « pas de seuil chiffré » affichée.
+- Deuxième photo proposée seulement en « Limite », moyenne correcte, mesures incohérentes → message.
+- Test permanent du guidage sur caméra factice.
+- Tests des deux modes (carte en main et photo fournie), dont la mesure impossible.
+- Contrôle béton complet (`python3 tests/controle_beton.py`), captures sur 320, 412 et 1366 px, en clair et en sombre, FR et EN.
+- Test sur téléphone ralenti ×6, sur Android et sur iOS (la caméra du navigateur diffère).
+- Accord de l'utilisateur **avant** `git push` sur `main`.
+- Ligne datée dans `docs/decisions.md` pour chaque choix tranché.
+
+## 9. Contraintes
+
+- Aucune photo gardée, aucune vidéo, aucune bibliothèque nouvelle. CSP inchangée. Aucun `on…=`.
+- Barèmes datés (`GRADE_CENTER`) modifiés seulement avec une source officielle et une date.
+
+## 10. Points ouverts
+
+1. **Libellés CCC 8,5 à 1** : à vérifier sur la page officielle avant intégration (étape 0).
+2. **Seuils divergents** de PSA, CGC (et BGS à confirmer) : à trancher sur les pages officielles.
+3. **Choix de société** pour la pastille « Candidate » : un choix explicite ou un affichage pour chacune.
+4. **Tolérance acceptable** pour l'utilisateur (zone verte, « Limite ») : décision de produit.
+5. **Budget de 60 s** au premier usage : à valider sur le banc et en test réel.
+
+## RETEX
+
+_Référence v-164 et v-167 du banc, puis retours à noter ici (date, ce qui a marché ou pas)._
+
+**13 déc. 2026 — Étape 0, banc de précision (`python3 tests/gradation_t.py --only precision`, ≈ 50 s)**
+- 84 photos fabriquées, 3 jeux, recto et verso, centrages de 50/50 à 70/30 sur les deux axes. Groupes : nettes (de face, haut de gamme) ; appareil incliné de 3, 6 et 10° (vrai modèle de caméra, carte à 70 % de la photo) ; distorsion en barillet de 2 et 4 % ; trois profils de téléphone (définition, flou, grain, JPEG 92 / 85 / 75) ; photos « de vendeur » (750 × 1000, JPEG 60, inclinées, recadrées serré ou carte petite et décalée).
+- Erreur = écart entre le centrage mesuré et le vrai, en points, sur gauche/droite et haut/bas.
+- v-164 et v-167 donnent **exactement les mêmes chiffres** : la mesure automatique n'a pas changé entre les deux (v-165 l'a seulement coupée en « coins » puis « mesure » ; v-166 et v-167 ont touché l'outil des coins et des lignes à la main). Le code de mesure de v-181 est le même aussi.
+
+| Groupe | Photos | Erreur moyenne | Erreur maximale | Mesures impossibles |
+|---|---|---|---|---|
+| Nettes | 24 | 0,26 | 0,7 | 0 |
+| Inclinaison 3 / 6 / 10° | 18 | 0,27 | 0,8 | 0 |
+| Distorsion d'objectif | 12 | 0,35 | 1,0 | 0 |
+| Téléphone haut de gamme | 6 | 0,27 | 0,6 | 0 |
+| Téléphone milieu de gamme | 6 | 0,36 | 1,0 | 0 |
+| Téléphone entrée de gamme | 6 | 0,37 | 1,0 | 0 |
+| Photos de vendeur | 12 | 0,47 | 1,0 | 6 |
+| **Tout** | **84** | **0,31** | **1,0** | **6** |
+
+- Objectif du § 8 : nettes ≤ 0,5 → **pas encore** (0,7) ; distorsion ≤ 1 → atteint de justesse (1,0).
+- **Constat pour le mode photo fournie** : 6 photos de vendeur sur 12 (toutes celles recadrées serré, carte à ≈ 86 % de la photo) sont refusées à tort : 5 « sors-la de son étui », 1 « recule un peu ». Les 6 autres (carte plus petite) sont mesurées. À traiter à l'étape 10 : une photo de vendeur ne peut pas être reprise.
+- Ces chiffres sont la référence `PREC_REF` du test : une étape ne doit faire monter aucune erreur moyenne (+ 0,15 toléré) ni maximale (+ 0,3), ni le nombre de mesures impossibles. Sabotage du calcul du ratio (`--selftest --only precision`) : détecté.
+- Reste de l'étape 0 : seuils PSA, CGC, BGS sur leurs pages officielles ; libellés CCC 8,5 à 1 (le site CCC n'est pas joignable depuis l'environnement de Claude Code : à autoriser ou à relever par l'utilisateur) ; photos de vrais téléphones pour caler les trois profils.
