@@ -1044,6 +1044,7 @@ canvas{max-width:100%}
 .gc-face{display:grid;gap:6px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
 .gc-fh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px}
 .gc-fh span{font-variant-numeric:tabular-nums;color:var(--muted)}
+.gc-pm{white-space:nowrap}
 .gc-bar{position:relative;height:8px;border-radius:999px;background:var(--card2);overflow:hidden}
 .gc-mark{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--text);opacity:.55}
 .gc-bar i{display:block;height:100%;border-radius:999px;background:var(--ok)}

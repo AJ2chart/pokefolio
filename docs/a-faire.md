@@ -65,7 +65,8 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 - **Étape 0** (13 déc.) : banc `python3 tests/gradation_t.py --only precision` fait, référence v-164 / v-167 notée dans le RETEX du brief. Seuils PSA / CGC / BGS tranchés (13 déc.). Reste : libellés CCC 8,5 à 1 (site CCC non joignable d'ici), profils de vrais téléphones.
 - **Étape 1** (13 déc.) : guidage de la prise fait (`gcGuide`, test `--only camera`) ; non publié.
 - **Étape 2** (13 déc.) : zone verte à 8° (`gcTilt`, test `--only zoneverte`), validée par l'utilisateur ; non publié.
-- **Étape 3a** (13 déc.) : marge d'incertitude par face (`gcUncert`) et règle « toute la fourchette passe le seuil », enregistrée avec la mesure ; non publié. **Reste 3b** : affichage « 53/47 ± 0,8 » dans le résultat et la fiche, textes FR / EN, écrans.
+- **Étape 3a** (13 déc.) : marge d'incertitude par face (`gcUncert`) et règle « toute la fourchette passe le seuil », enregistrée avec la mesure ; non publié.
+- **Étape 3b** (13 déc.) : fourchette « ± 0,8 » affichée sur chaque face du résultat et dans les ratios en direct, explication FR / EN ; non publié.
 - **Contraintes** : aucune photo gardée ni vidéo, rien d'envoyé ; CSP inchangée, aucun `on…=` ; textes FR et EN ; barèmes `GRADE_CENTER` changés seulement avec une source officielle datée.
 - **Critère de fin** : celui du § 8 du brief (`--only precision` : ≤ 0,5 point sur photos nettes, ≤ 1 avec distorsion ; jamais « Candidate » quand la fourchette touche le seuil ; CCC sans pastille), contrôle béton complet, puis accord de l'utilisateur avant `git push` sur `main`.
 

@@ -95,6 +95,8 @@ function gcRatio(L){
   if(!(l>0&&r>0&&tp>0&&bt>0))return null;
   return{lr:Math.round(Math.max(l,r)/(l+r)*1000),tb:Math.round(Math.max(tp,bt)/(tp+bt)*1000)};
 }
+// marge d'une face, en points : « ± 0,8 » (virgule en français)
+const gcPm=u=>`± ${u.toFixed(1).replace('.',settings.lang==='fr'?',':'.')}`;
 const gcPct=v=>{const a=Math.round(v)/10;return `${String(a).replace('.',settings.lang==='fr'?',':'.')}/${String(Math.round((100-a)*10)/10).replace('.',settings.lang==='fr'?',':'.')}`};
 
 /* ---------- analyse d'image : détection des coins, homographie, redressement et qualité dans js/cardgeom.js (commun avec le scan) ---------- */
@@ -348,7 +350,7 @@ function gcLiveHtml(m,f){
   if(!m)return '—';
   const P=GRADE_CENTER.psa.grades[0],one=v=>{const s=gcFaceState(v/10,f==='f'?P.f:P.b,GC[f]?.u??GC_U);
     return `<b class="gc-${s}" title="${esc(t('gc_live_'+s))}">${gcPct(v)} ${s==='ok'?'✓':s==='lim'?'≈':'✗'}</b>`};
-  return `${t('gc_lr')} ${one(m.lr)} · ${t('gc_tb')} ${one(m.tb)}`;
+  return `${t('gc_lr')} ${one(m.lr)} · ${t('gc_tb')} ${one(m.tb)} <span class="gc-pm">${gcPm(GC[f]?.u??GC_U)}</span>`;
 }
 // la mesure enregistrable de l'état en cours ; sk : face mesurée de biais
 function gcCurrent(){
@@ -359,7 +361,7 @@ function gcCurrent(){
 function gcResult(){
   const g=gcCurrent(),fv=gcWorst(g.f),bv=gcWorst(g.b),P=GRADE_CENTER.psa.grades[0];
   const face=(k,m,v,extra)=>{const st=v==null?'na':gcFaceState(v,k==='f'?P.f:P.b,gcU(m));
-    return `<div class="gc-face"><div class="gc-fh"><b>${t('gc_face_'+k)}</b><span>${m?`${t('gc_lr')} ${gcPct(m.lr)} · ${t('gc_tb')} ${gcPct(m.tb)}`:extra}</span></div>${
+    return `<div class="gc-face"><div class="gc-fh"><b>${t('gc_face_'+k)}</b><span>${m?`${t('gc_lr')} ${gcPct(m.lr)} · ${t('gc_tb')} ${gcPct(m.tb)} <span class="gc-pm">${gcPm(gcU(m))}</span>`:extra}</span></div>${
       m?.sk?`<p class="small gc-warn">⚠ ${t('gc_sk_mark')}</p>`:''}${
       v!=null?`<div class="gc-bar ${st}" role="img" aria-label="${esc(t('gc_face_'+k)+' '+gcPct(v*10))}"><i style="width:${Math.max(4,Math.min(100,(v-50)*2))}%"></i><b class="gc-mark" style="left:${
       ((k==='f'?P.f[0]:P.b)-50)*2}%" title="PSA 10"></b></div>`:''}</div>`};

@@ -528,6 +528,12 @@ def camera(s):
     pg.click('[data-gcnext]'); pg.wait_for_selector('[data-gcphoto]'); cam_set(pg, BACK()); pg.click('[data-gcphoto]')
     pg.wait_for_selector('#gcCorners .cg-cv', timeout=wait); after_photo(pg); pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades')
     s.check(re.search(r'\d+[,.]?\d*/\d', pg.inner_text('.gc-face >> nth=1')) is not None, 'camera: verso pris par la caméra guidée → mesuré')
+    # 13 déc. (étape 3b) : chaque face affiche sa fourchette, celle qui est enregistrée (« ± 0,8 », virgule en français, point en anglais)
+    pm = pg.evaluate("[GC.f.u,GC.b.u].map(u=>gcPm(u))"); txt = [pg.inner_text(f'.gc-face >> nth={i}') for i in (0, 1)]
+    saved = pg.evaluate('gcCurrent()'); en = pg.evaluate("(()=>{const l=settings.lang;settings.lang='en';const a=gcPm(0.8);settings.lang=l;return a})()")
+    s.check(all(p in x for p, x in zip(pm, txt)) and re.match(r'± \d,\d$', pm[0]) and en == '± 0.8'
+            and [saved['f'].get('u'), saved['b'].get('u')] == pg.evaluate('[GC.f.u,GC.b.u].map(u=>Math.round(u*10))'),
+            f'camera: résultat « {pm} » sur chaque face, marge enregistrée en dixièmes, « ± 0.8 » en anglais ({txt}, {saved["f"]}, {en})')
     pg.evaluate('closeModal()'); s.errors(pg, 'camera recto verso')
     # reflet au milieu de l'illustration (le scan prendrait la photo) : pour la gradation, pas de photo, consigne dédiée
     open_check(s, pg, 'u1'); cam_set(pg, photo(card_img(glare=True)[0])); pg.click('[data-gcphoto]'); pg.wait_for_timeout(3500)
@@ -963,6 +969,7 @@ SABOTAGES = {
     'zone verte laxiste': {'js': [('fill:[0.5,0.85],tilt:8}', 'fill:[0.5,0.85],tilt:20}')], 'only': 'zoneverte'},
     'inclinaison fausse': {'js': [('const GC_FOV=66;', 'const GC_FOV=40;')], 'only': 'zoneverte'},
     'zone verte ignorée': {'js': [('if(gcTilt(C,w,h)>GC_GUIDE.tilt||gcSkew(C).bad)', 'if(gcSkew(C).bad)')], 'only': 'zoneverte'},
+    'fourchette cachée':  {'js': [(' <span class="gc-pm">${gcPm(gcU(m))}</span>`:extra}', '`:extra}')], 'only': 'camera'},
     'texte coupé':       {'css': '.gc-fh span{white-space:nowrap;overflow:hidden;max-width:40px;display:inline-block}', 'only': 'ecrans'},
 }
 
