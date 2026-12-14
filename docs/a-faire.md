@@ -4,7 +4,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 
 **Idées qui arrivent en cours de route** : une idée rejoint un lot seulement si elle touche le même écran ou le même code **et** ne change pas le critère de fin du lot. Sinon elle va dans « 8. Plus tard ». Vérifie les deux conditions à chaque ajout.
 
-**Statut au 14 déc. 2026** : v-182 en ligne (gradation en deux modes, lot 7). Lot 1 fait, non publié.
+**Statut au 14 déc. 2026** : v-182 en ligne (gradation en deux modes, lot 7). Lot 1 fait, en v-183 (à publier).
 
 ---
 
