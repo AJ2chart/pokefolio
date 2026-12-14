@@ -303,6 +303,7 @@ async function openSheet(lang,id,opts={}){
     const scroller=document.getElementById('ov'),keep=scroller?scroller.scrollTop:0;
     const tabbed=cs.length>0;st.tab=st.tab||'copy';   // carte non possédée : pas d'onglet « Cet exemplaire », le marché directement
     const mkt=`${priceHero()}
+        ${w?gcWishBlock(w):''}
         ${w?`<div class="sh-wish"><span>${HEART}${t('in_wish')}</span><button type="button" class="linkbtn sh-prio ${w.prio?'on':''}" id="shPrio">${w.prio?'★':'☆'} ${t('prio')}</button><button type="button" class="linkbtn" id="shAlert">🔔 ${w.alert?(settings.hidePrices?t('al_active'):`${w.alert.dir==='below'?'≤':'≥'} ${fmtEur(w.alert.price)}`):t('al_short')}</button></div>`:''}`;
     m.setAttribute('aria-labelledby','shName');   // the window is announced by the card name
     m.innerHTML=`<button class="iconbtn mclose" id="mclose" aria-label="${t('close')}">✕</button>

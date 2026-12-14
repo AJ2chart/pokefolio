@@ -529,6 +529,7 @@ def body(s, only):
     if part('sansbordure') or part('parcours') or part('galerie'): parcours(s, only)
     if part('deuxieme'): deuxieme(s)
     if part('recto'): recto(s)
+    if part('fournie'): fournie(s)
     if part('notes'): notes(s)
     if part('camera'): camera(s)
     if part('donnees'): donnees(s)
@@ -690,6 +691,57 @@ def notes(s):
     pg.select_option('.sh-editor [name="gcs"]', ''); pg.evaluate("document.querySelector('.sh-editor').requestSubmit()"); pg.wait_for_timeout(300)
     s.check('cs' not in pg.evaluate("collection.find(e=>e.uid==='u1').grade"), 'notes: sous-note retirée → plus enregistrée')
     s.errors(pg, 'notes')
+    ctx.close()
+
+SELLER = lambda lr, tb, bc, bg, seed: photo(card_img(lr, tb, border=bc, seed=seed)[0], bg=bg, W=750, H=1000, seed=seed, blur=0.7, noise=6, jpeg=60,
+                                           pts=pose3d(750, 1000, 0.86, 5, 'x', 4, (0.02, 0.01)))   # photo d'annonce recadrée au ras de la carte
+def fournie(s):
+    # 14 déc., étape 10b : Wishlist → « Vérifier avec les photos du vendeur » : import seulement, liste pour le vendeur (copiable),
+    # photo recadrée au ras acceptée, résultat « indicatif », pas de 2ᵉ photo, jamais « Candidate » ; le mode en main ne change pas
+    ctx, pg = s.page(412, 915, coll=[entry(1, status='wish'), entry(2)])
+    try: ctx.grant_permissions(['clipboard-read', 'clipboard-write'])
+    except Exception: pass
+    T = lambda k, **v: pg.evaluate('([k,v])=>t(k,v)', [k, v])
+    pg.evaluate("u=>{closeModal();openEntry(u)}", 'u1'); pg.wait_for_selector('[data-gcgo="u1"]', timeout=15000)
+    s.check(pg.inner_text('[data-gcgo="u1"]').strip().endswith(T('gc_wish_go')) and T('gc_wish_intro') in pg.inner_text('.gc-top'),
+            'fournie: carte de la Wishlist → « Vérifier avec les photos du vendeur » dans sa fiche')
+    pg.click('[data-gcgo="u1"]'); pg.wait_for_selector('#gcBox [data-gcgal]')
+    txt = pg.inner_text('#gcBox')
+    s.check(pg.locator('#gcBox [data-gcphoto]').count() == 0 and pg.locator('#gcFile').count() == 0 and pg.inner_text('[data-gcgal]').strip().endswith(T('gc_imp_f')),
+            'fournie: import seulement (pas d\'appareil photo), « Importer la photo du recto »')
+    s.check(T('gc_seller_t') in txt and all(T(k) in txt for k in ('gc_seller_1', 'gc_seller_2', 'gc_seller_3', 'gc_seller_4')), 'fournie: liste à demander au vendeur affichée')
+    pg.click('[data-gccopy]'); pg.wait_for_timeout(300)
+    clip = pg.evaluate("navigator.clipboard.readText().catch(()=>null)")
+    s.check(clip == pg.evaluate('gcSellerText()') and T('gc_seller_4') in (clip or ''), f'fournie: « Copier la liste » copie la liste ({clip!r})')
+    pg.set_input_files('#gcGal', upload(SELLER(52, 50, (235, 200, 40), (40, 42, 48), 31))); after_photo(pg)
+    s.check(pg.locator('#gcCv').count() == 1, 'fournie: recto recadré au ras de la carte → accepté et mesuré (refusé en main)')
+    pg.click('[data-gcnext]'); pg.wait_for_selector('#gcBox [data-gcgal]')
+    s.check(T('gc_pf_b') in pg.inner_text('#gcBox') and T('gc_seller_t') not in pg.inner_text('#gcBox'), 'fournie: verso → « Importe la photo du verso », liste pas répétée')
+    pg.set_input_files('#gcGal', upload(SELLER(55, 50, (32, 84, 190), (40, 42, 48), 32))); after_photo(pg); pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades')
+    s.check(pg.locator('.gc-ind').count() == 1 and T('gc_ind_d') in pg.inner_text('.gc-ind'), 'fournie: résultat marqué « Indicatif : mesuré sur les photos du vendeur »')
+    pg.evaluate("(()=>{const L=GC.f.L,s=L.il-L.ol+L.or-L.ir;L.il=L.ol+s*0.57;L.ir=L.or-s*0.43;gcDraw()})()")   # recto 57/43 : en limite
+    s.check(pg.evaluate("gcFaceState(gcWorst(gcCurrent().f),GRADE_CENTER.psa.grades[0].f,gcU(gcCurrent().f))") == 'lim' and pg.locator('[data-gc2nd]').count() == 0,
+            'fournie: face en limite → pas de 2ᵉ photo proposée (photo du vendeur)')
+    pg.evaluate("(()=>{const L=GC.f.L,s=L.il-L.ol+L.or-L.ir;L.il=L.ol+s*0.52;L.ir=L.or-s*0.48;gcDraw()})()")
+    for i in range(4): pg.check(f'[data-gcchk="{i}"]')
+    g = pg.evaluate('gcCurrent()'); alone = pg.evaluate('g=>{const x={...g};delete x.p;return gcStatus(x)}', g)
+    s.check(g.get('p') is True and g['st'] == 'check' and alone == 'cand', f'fournie: mesure qui serait « Candidate » carte en main → « À vérifier » ({g["st"]}, sans p : {alone})')
+    pg.click('[data-gcsave]'); pg.wait_for_selector('[data-gcgo="u1"]', timeout=15000)
+    e = pg.evaluate("collection.find(x=>x.uid==='u1')")
+    s.check(e['status'] == 'wish' and e['gc']['p'] is True and e['gc']['st'] == 'check', 'fournie: enregistré sur la carte de la Wishlist, marqué photos du vendeur')
+    top = pg.inner_text('.gc-top')
+    s.check(T('gc_ind') in top and T('gc_redo') in top and T('gc_badge_cand') not in top, f'fournie: fiche → « Indicatif », résumé, « Refaire » ({top!r})')
+    # données : p gardé seulement s'il vaut true ; une carte achetée garde la mesure indicative, « À vérifier »
+    cl = lambda p: pg.evaluate('p=>cleanGc({d:"2026-12-14",f:{lr:520,tb:505},b:{lr:550,tb:520},edges:{b:[]},chk:[true,true,true,true],p})', p)
+    s.check(cl(True)['p'] is True and cl(True)['st'] == 'check' and 'p' not in cl('oui') and 'p' not in cl(1) and cl(None)['st'] == 'cand', 'fournie: p gardé seulement s\'il vaut true')
+    pg.evaluate("(()=>{const e=collection.find(x=>x.uid==='u1');e.status='owned';closeModal();openEntry('u1')})()"); pg.wait_for_selector('[data-gcgo="u1"]')
+    s.check(pg.evaluate("gcSt(collection.find(x=>x.uid==='u1'))") == 'check', 'fournie: carte achetée → mesure indicative gardée, « À vérifier » (à refaire en main)')
+    # le mode en main ne change pas
+    pg.evaluate("u=>{closeModal();openEntry(u)}", 'u2'); pg.wait_for_selector('[data-gcgo="u2"]'); pg.click('[data-gcgo="u2"]'); pg.wait_for_selector('#gcBox [data-gcphoto]')
+    s.check(pg.locator('#gcFile').count() == 1 and pg.locator('.gc-seller').count() == 0, 'fournie: carte possédée → appareil photo et consignes de prise, comme avant')
+    pg.set_input_files('#gcFile', upload(SELLER(52, 50, (235, 200, 40), (40, 42, 48), 31))); after_photo(pg)
+    s.check(pg.locator('.gc-err').count() == 1, 'fournie: en main, la même photo recadrée au ras reste refusée (recule / étui)')
+    pg.evaluate('closeModal()'); s.errors(pg, 'fournie')
     ctx.close()
 
 def recto(s):
@@ -1015,7 +1067,8 @@ def donnees(s):
     s.errors(pg, 'donnees'); ctx.close()
 
 # textes conditionnels de la vérification : chacun doit apparaître au moins une fois dans les écrans ci-dessous
-COND = ['scan_nocard', 'gc_skew_q', 'gc_sk_mark', 'gc_dist', 'gc_cmp_pred', 'gc_cmp_noscale', 'gc_cmp_got', 'gc_cmp_add', 'gc_cmp_d0', 'gc_cmp_up', 'gc_cmp_dn',
+COND = ['scan_nocard', 'gc_skew_q', 'gc_sk_mark', 'gc_dist', 'gc_dist_pf', 'gc_wish_go', 'gc_wish_intro', 'gc_ind', 'gc_ind_d', 'gc_pf_f', 'gc_pf_b', 'gc_imp_f', 'gc_imp_b',
+        'gc_seller_t', 'gc_seller_1', 'gc_seller_2', 'gc_seller_3', 'gc_seller_4', 'gc_copy', 'gc_cmp_pred', 'gc_cmp_noscale', 'gc_cmp_got', 'gc_cmp_add', 'gc_cmp_d0', 'gc_cmp_up', 'gc_cmp_dn',
         'gc_cmp_avg', 'gc_cmp_s_up', 'gc_cmp_s_dn', 'gc_cmp_s_0', 'gc_cmp_few', 'gc_white_ok_f', 'gc_white_nv', 'gc_2nd', 'gc_2nd_d', 'gc_2nd_tip', 'gc_2nd_done', 'gc_2nd_unstable',
         'gc_sk_short', 'gc_sum', 'gc_sum_need_b', 'gc_live_leg', 'gc_nb_f', 'gc_nb_b', 'gc_need_b', 'gc_by_f', 'gc_by_b', 'gc_by_fb', 'gc_lim',
         'gc_below', 'gc_fna', 'gc_bgs_sub', 'gc_white_ok', 'gc_white_ko',
@@ -1045,7 +1098,8 @@ def ecrans(s):
                 'chk': [True] * 4, 'nb': False, 'st': 'cand'}), entry(3, gc={'d': '2026-11-30', 'f': None, 'b': None, 'edges': {'b': []}, 'chk': [False] * 4, 'nb': True}),
                 entry(4, gc={'d': '2026-12-06', 'f': {'lr': 560, 'tb': 505, 'sk': True}, 'b': {'lr': 600, 'tb': 550}, 'edges': {'b': []}, 'chk': [True] * 4, 'nb': False}),
                 entry(5, grade={'co': 'BGS', 'g': '9.5', 'cert': ''}, gc=GMEAS(520)), entry(6, grade={'co': 'PSA', 'g': '9', 'cert': '', 'cs': '9'}, gc=GMEAS(580)),
-                entry(7, grade={'co': 'Collect Aura', 'g': '10', 'cert': '', 'cs': '9.5'}, gc=GMEAS(520)), entry(8, grade={'co': 'CGC', 'g': '10', 'cert': '', 'cs': '10'}, gc=GMEAS(520))]
+                entry(7, grade={'co': 'Collect Aura', 'g': '10', 'cert': '', 'cs': '9.5'}, gc=GMEAS(520)), entry(8, grade={'co': 'CGC', 'g': '10', 'cert': '', 'cs': '10'}, gc=GMEAS(520)),
+                entry(9, name=long, status='wish'), entry(10, status='wish', gc={**GMEAS(520), 'p': True})]
         ctx, pg = s.page(vw, vh, coll=coll, settings={'lang': lang, 'theme': theme, 'hidePrices': safe})
         texts = []
         def look(label):
@@ -1062,6 +1116,12 @@ def ecrans(s):
             for uid, js in (('u5', ''), ('u6', ''), ('u7', ''), ('u8', ''), ('u5', "u5.grade.cs='10'"), ('u6', "u6.grade.cs='10'"), ('u8', "u5.grade.cs='9.5'")):
                 pg.evaluate(f"()=>{{const u5=collection.find(e=>e.uid==='u5'),u6=collection.find(e=>e.uid==='u6');{js}}}")
                 pg.evaluate('u=>{closeModal();openEntry(u)}', uid); pg.wait_for_selector('.gc-cmp'); look(f'fiche gradée {uid} {js}')
+            # 14 déc., étape 10b : Wishlist, photos du vendeur (fiche, recto avec la liste, verso, résultat indicatif)
+            pg.evaluate("u=>{closeModal();openEntry(u)}", 'u10'); pg.wait_for_selector('[data-gcgo="u10"]'); look('fiche wishlist vérifiée')
+            pg.evaluate("u=>{closeModal();openEntry(u)}", 'u9'); pg.wait_for_selector('[data-gcgo="u9"]'); look('fiche wishlist')
+            pg.click('[data-gcgo="u9"]'); pg.wait_for_selector('#gcBox [data-gcgal]'); look('photos du vendeur : recto')
+            pg.evaluate("GC.step='b';gcDraw()"); look('photos du vendeur : verso'); pg.evaluate("GC.step='r';gcDraw()"); look('photos du vendeur : résultat vide')
+            pg.evaluate("GC.step='b';gcDraw()"); pg.set_input_files('#gcGal', upload(fpng)); after_photo(pg); pg.evaluate("GC.b.dist=true;gcDraw()"); look('photos du vendeur : bords courbés (lignes)')
             for uid in ('u2', 'u3', 'u4', 'u1'):
                 pg.evaluate('u=>{closeModal();openEntry(u)}', uid); pg.wait_for_selector(f'[data-gcgo="{uid}"]'); look(f'fiche {uid}')
             pg.click('[data-gcgo]'); pg.wait_for_selector('#gcBox'); look('recto (consignes)')
@@ -1141,7 +1201,8 @@ SABOTAGES = {
     'fourchette ignorée': {'js': [("return v+u<=a?'ok':v-u>Math.max(a,b)?'ko':'lim';", "return v<=a?'ok':v-u>Math.max(a,b)?'ko':'lim';")], 'only': 'precision'},
     'courbure ignorée':  {'js': [('const GC_DIST={curve:1.0,', 'const GC_DIST={curve:99,')], 'only': 'precision'},
     'bord non mesuré':   {'js': [('k:0.5,outer:true}', 'k:0.5,outer:false}')], 'only': 'precision'},
-    'conseil muet':      {'js': [("${m&&GC[k]?.dist?`<p class=\"small gc-warn\">⚠ ${t('gc_dist')}</p>`:''}", '')], 'only': 'precision'},
+    'conseil muet':      {'js': [("${m&&GC[k]?.dist?`<p class=\"small gc-warn\">⚠ ${t(gcDistK())}</p>`:''}", '')], 'only': 'precision'},
+    'conseil en main':   {'js': [("const gcDistK=()=>GC?.mode==='photo'?'gc_dist_pf':'gc_dist';", "const gcDistK=()=>'gc_dist';")], 'only': 'ecrans'},
     'photo réduite':     {'js': [('const GC_MAXPX=4000;', 'const GC_MAXPX=2000;')], 'only': 'precision'},
     '2e photo partout':  {'js': [("return st==='lim'?`${bad}", "return st!=='na'?`${bad}")], 'only': 'deuxieme'},
     'côtés non remis':   {'js': [("b=sh(B.L).map(x=>100-x)", "b=sh(B.L)")], 'only': 'deuxieme'},
@@ -1159,6 +1220,11 @@ SABOTAGES = {
     'vendeur refusé':    {'js': [("  if(outer&&opt.photo&&Math.abs(cgRatioOf(outer)-63/88)<GC_PRAT)return", "  if(0)return")], 'only': 'etuis'},
     'vendeur grossier':  {'js': [("return{C:cgRefineEdges(o,outer)||outer};", "return{C:outer};")], 'only': 'etuis'},
     'étui fourni':       {'js': [("const GC_PRAT=0.02;", "const GC_PRAT=0.2;")], 'only': 'etuis'},
+    'candidate fournie': {'js': [("  if(g.p)return 'check';", "")], 'only': 'fournie'},
+    'fournie en main':   {'js': [("mode:e.status==='wish'?'photo':'main'", "mode:'main'")], 'only': 'fournie'},
+    'liste absente':     {'js': [("${f==='f'?`<div class=\"gc-seller\">", "${0?`<div class=\"gc-seller\">")], 'only': 'fournie'},
+    'p oublié':          {'js': [("...v.p===true?{p:true}:{}", "")], 'only': 'fournie'},
+    'p laxiste':         {'js': [("...v.p===true?{p:true}:{}", "...v.p?{p:true}:{}")], 'only': 'fournie'},
     'marge fixe':        {'js': [('return Math.round(10*Math.max(F.min,', 'return 0.5;return Math.round(10*Math.max(F.min,')], 'only': 'precision'},
     'marge oubliée':     {'js': [('...Number.isInteger(x.u)&&x.u>=1&&x.u<=50?{u:x.u}:{}', '...{}')], 'only': 'donnees'},
     'barème PSA faux':   {'js': [("grades:[{g:'10',f:[55,60],b:75}", "grades:[{g:'10',f:[55,60],b:80}")], 'only': 'bareme'},

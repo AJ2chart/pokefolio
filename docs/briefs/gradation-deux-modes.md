@@ -87,7 +87,7 @@ Chaque étape doit baisser l'erreur sur le banc sans en faire monter une autre.
 
 **Étape 9 : comparaison avec les vraies notes** : champ facultatif « Centrage indiqué par la société », écart moyen affiché à partir de 3 cartes. Trois cartes gradées réelles servent de premier jeu de validation. → **14 déc. : partie app faite, non publiée ; jeu de validation en attente de cartes mesurables** (RETEX).
 
-**Étape 10 : mode photo fournie** (Wishlist) : section, import, checklist, libellés « indicatif ». → **14 déc. : coupée en 10a (moteur : photos de vendeur recadrées serré, fait, non publié) et 10b (section Wishlist)** (RETEX).
+**Étape 10 : mode photo fournie** (Wishlist) : section, import, checklist, libellés « indicatif ». → **14 déc. : coupée en 10a (moteur : photos de vendeur recadrées serré, fait, non publié) et 10b (section Wishlist, fait, non publié)** (RETEX).
 
 **Étape 11 : CCC en mesure seule** : mesure affichée, mention « CCC ne publie pas de seuil chiffré », aucune pastille « Candidate », libellés CCC intégrés une fois vérifiés (étape 0).
 
@@ -276,3 +276,9 @@ _Référence v-164 et v-167 du banc, puis retours à noter ici (date, ce qui a m
 - Banc, groupe vendeur : 6 → 12 photos mesurées sur 12, erreur moyenne 0,48 → 0,42, maximale 1,0 → 1,1 (dans la tolérance), toutes dans leur fourchette. Références mises à jour (`PREC_REF` : vendeur 0,42 / 1,1 / 0 ; tout 0,33 / 1,3 / 0).
 - Limite : une pochette souple (66 × 91 mm, proportions proches de la carte) qui remplit la photo serait prise pour la carte ; un étui rigide qui remplit la photo est refusé, ou c'est la carte elle-même qui est trouvée et mesurée juste (banc : jamais un chiffre faux).
 - Tests permanents (partie `etuis`) : 3 cartes recadrées au ras, refusées en main, mesurées dans leur fourchette en photo fournie ; 3 étuis qui remplissent la photo, refusés ou mesurés juste ; 3 sabotages.
+
+**14 déc. 2026 — Étape 10b, section Wishlist « photos du vendeur » (non publié)**
+- Fiche d'une carte de la Wishlist : bouton « Vérifier avec les photos du vendeur » (`gcWishBlock`), puis le résumé marqué « Indicatif » et « Refaire la vérification ».
+- Parcours (`GC.mode = 'photo'`) : import seulement (pas d'appareil photo), liste « À demander au vendeur » (recto et verso en pleine définition, à plat et de face, fond uni sans flash ni reflet, carte entière hors de son étui) avec « Copier la liste » ; même analyse, avec l'option photo de l'étape 10a ; pas de 2ᵉ photo à 180° (la photo est celle du vendeur) ; bords courbés → « demande au vendeur une photo prise de plus loin, zoomée » au lieu de « recule et zoome ».
+- Résultat : bandeau « Indicatif · mesuré sur les photos du vendeur, à confirmer carte en main » ; enregistré avec `p: true`, jamais « Candidate » (`gcStatus`) ; pas de pastille dans la Wishlist. Carte achetée ensuite : la mesure indicative reste, « À vérifier » jusqu'à une vérification en main.
+- Tests permanents (partie `fournie`) : bouton dans la fiche, import seulement, liste et copie, photo recadrée au ras acceptée, verso, bandeau, pas de 2ᵉ photo, « À vérifier » même quand la mesure serait « Candidate », enregistrement, données `p`, carte achetée, mode en main inchangé ; `ecrans` : tous les nouveaux textes ; 6 sabotages.

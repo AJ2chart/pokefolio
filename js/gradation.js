@@ -87,6 +87,7 @@ function gcElite(gc){
 // signalé, liste entièrement cochée. Tout le reste : « À vérifier ». Appelé aussi par cleanEntry (données venues d'ailleurs).
 function gcStatus(g){
   if(!g||!g.b||g.f?.sk||g.b.sk)return 'check';   // face mesurée de biais (6 déc.) : jamais « Candidate »
+  if(g.p)return 'check';   // photos du vendeur (14 déc., étape 10) : indicatif, jamais « Candidate »
   const p=GRADE_CENTER.psa.grades[0],c=GRADE_CENTER.cgc.grades[0],fv=gcWorst(g.f),bv=gcWorst(g.b),fu=gcU(g.f),bu=gcU(g.b);
   const okF=fv==null?!!g.nb:gcFaceState(fv,p.f,fu)==='ok'&&gcFaceState(fv,c.f,fu)==='ok';
   const okB=gcFaceState(bv,p.b,bu)==='ok'&&gcFaceState(bv,c.b,bu)==='ok';
@@ -356,8 +357,9 @@ function gcTopBlock(cs){
       esc(c.uid)}">🔍 ${t('gc_go')}</button>${many?'':`<p class="small muted gc-intro">${t('gc_intro')}</p>`}`}</div>`}).join('')}</div>`;
 }
 function gcOpen(uid){
-  const e=collection.find(x=>x.uid===uid);if(!e||e.grade?.co||e.status==='wish')return;
-  GC={uid,step:'f',p:{},f:null,b:null,err:null,busy:false,ask:false,chk:GC_CHK.map((_,i)=>e.gc?.chk?.[i]===true),sel:'il'};
+  const e=collection.find(x=>x.uid===uid);if(!e||e.grade?.co)return;
+  // carte de la Wishlist (14 déc., étape 10) : mode photo fournie, photos de l'annonce importées, résultat indicatif
+  GC={uid,mode:e.status==='wish'?'photo':'main',step:'f',p:{},f:null,b:null,err:null,busy:false,ask:false,chk:GC_CHK.map((_,i)=>e.gc?.chk?.[i]===true),sel:'il'};
   openModal('<div class="mpad gc" id="gcBox"></div>','gcm');
   const root=document.getElementById('modalRoot');
   root.querySelector('#mclose').onclick=()=>{GC=null;closeModal();openEntry(uid)};
@@ -384,8 +386,30 @@ function gcDraw(){
   if(GC.shown!==s){GC.shown=s;const ov=document.getElementById('ov');if(ov)ov.scrollTop=0}   // nouvelle étape : affichée depuis le haut
   gcBind(box);
 }
+// Étape 10 (14 déc.) : photos fournies par le vendeur (Wishlist). Import seulement (pas d'appareil photo), liste de ce qu'il faut
+// demander au vendeur (copiable), même analyse avec l'option photo de gcFind, résultat « indicatif », jamais « Candidate »
+const GC_SELLER=['gc_seller_1','gc_seller_2','gc_seller_3','gc_seller_4'];
+const gcSellerText=()=>[t('gc_seller_t'),...GC_SELLER.map(k=>'- '+t(k))].join('\n');
+function gcSellerStep(f,err){
+  return `${err?`<div class="gc-err" role="alert"><b>⚠ ${t('gc_err_'+err)}</b></div>`:''}<p class="small">${t(f==='f'?'gc_pf_f':'gc_pf_b')}</p>
+    ${f==='f'?`<div class="gc-seller"><b>${t('gc_seller_t')}</b><ul class="small">${GC_SELLER.map(k=>`<li>${t(k)}</li>`).join('')}</ul>
+      <button type="button" class="btn btn-sm" data-gccopy>📋 ${t('gc_copy')}</button></div>`:''}
+    <p class="small muted gc-priv">🔒 ${t('gc_private')}</p>
+    ${GC.busy?`<p class="gc-busy" role="status"><span class="spin"></span> ${t('gc_busy')}</p>`:`<input type="file" accept="image/*" id="gcGal" hidden>
+    <div class="gc-btns"><button type="button" class="btn primary" data-gcgal>🖼️ ${t(f==='f'?'gc_imp_f':'gc_imp_b')}</button>${
+      f==='b'?`<button type="button" class="linkbtn" data-gcskip>${t('gc_skip_b')}</button>`:''}</div>`}`;
+}
+// fiche d'une carte de la Wishlist : « Vérifier avec les photos du vendeur », ou le résumé indicatif s'il est déjà fait
+function gcWishBlock(w){
+  if(!w||w.status!=='wish'||w.grade?.co)return '';const g=w.gc;
+  return `<div class="gc-top" role="group" aria-label="${esc(t('gc_title'))}"><div class="gc-trow">${g?`<div class="gc-tsum"><span class="gcpill ind">${
+    t('gc_ind')}</span> <b>${esc(gcSummary(g))}</b> <span class="muted small">${t('gc_checked_on',{d:fmtDate(g.d)})}</span></div><button type="button" class="btn btn-sm" data-gcgo="${
+    esc(w.uid)}">🔍 ${t('gc_redo')}</button>`:`<button type="button" class="btn gc-go" data-gcgo="${esc(w.uid)}">🔍 ${t('gc_wish_go')}</button><p class="small muted gc-intro">${
+    t('gc_wish_intro')}</p>`}</div></div>`;
+}
 function gcPhotoStep(f){
   const err=GC.err;
+  if(GC.mode==='photo')return gcSellerStep(f,err);
   // caméra guidée du scan, dans cette fenêtre : contour en direct, conseils, photo automatique quand la carte est stable et nette
   if(GC.cam)return `<div id="gcCam" class="gc-cam"></div>`;
   return `${err?`<div class="gc-err" role="alert"><b>⚠ ${t('gc_err_'+err)}</b></div>`:''}
@@ -418,7 +442,7 @@ function gcAdjustStep(f){
   if(f==='f'&&F.nb&&!F.manual)return `${nbMsg}<div class="gc-btns"><button type="button" class="btn primary" data-gcnbskip>${t('gc_nb_skip')}</button>${''
     }<button type="button" class="btn" data-gcmanual>${t('gc_manual')}</button>${back}</div>`;
   return `${nbMsg}${F.sk?`<p class="small gc-warn">⚠ ${t('gc_sk_mark')}</p>`:''}${
-    F.dist?`<p class="small gc-warn">⚠ ${t('gc_dist')}</p>`:''}<p class="small"><b>${t('gc_adjust')}</b> — ${t('gc_adjust_d')}</p>
+    F.dist?`<p class="small gc-warn">⚠ ${t(gcDistK())}</p>`:''}<p class="small"><b>${t('gc_adjust')}</b> — ${t('gc_adjust_d')}</p>
     <div class="gc-ed"><canvas class="gc-cv" id="gcCv" tabindex="0" role="img" aria-label="${esc(t('gc_canvas'))}"></canvas><canvas class="gc-loupe" id="gcLoupe" hidden></canvas></div>
     <div class="cg-bar"><div class="gc-lines" role="group" aria-label="${esc(t('gc_lines'))}">${GC_LINES.map(k=>`<button type="button" class="chip ${
       GC.sel===k?'on':''}" data-gcline="${k}" aria-pressed="${GC.sel===k}">${t('gc_ln_'+k)}</button>`).join('')}</div>
@@ -451,23 +475,27 @@ function gc2ndEnd(){const f=GC.second;if(GC.first)GC[f]=GC.first;if(GC.p0)GC.p[f
 function gcCurrent(){
   const f=GC.f,b=GC.b,face=F=>{const m=F.avg?{lr:F.avg.lr,tb:F.avg.tb}:gcRatio(F.L);
     return m&&{...m,u:Math.round((F.avg?F.avg.u:F.manual&&F.nb?GC_U:F.u??GC_U)*10),...F.sk?{sk:true}:{}}};
-  const g={d:today(),f:f&&(!f.nb||f.manual)?face(f):null,b:b?face(b):null,edges:{b:b?.white||[],...f?.white?.length?{f:f.white}:{}},chk:GC.chk.slice(),nb:!!f?.nb};
+  const g={d:today(),f:f&&(!f.nb||f.manual)?face(f):null,b:b?face(b):null,edges:{b:b?.white||[],...f?.white?.length?{f:f.white}:{}},chk:GC.chk.slice(),nb:!!f?.nb,...GC.mode==='photo'?{p:true}:{}};
   g.st=gcStatus(g);return g;
 }
 // sous une face mesurée : « Affiner avec une 2ᵉ photo » seulement si elle est « en limite » (PSA 10), « moyenne de 2 photos » une fois
 // faite, « mesure instable » si les deux photos ne concordent pas (la 1ʳᵉ mesure est gardée)
 function gc2nd(k,m,st){
-  const F=GC[k];if(!m||!F||(F.nb&&F.manual))return '';
+  const F=GC[k];if(!m||!F||(F.nb&&F.manual)||GC.mode==='photo')return '';   // photos du vendeur : pas de 2ᵉ photo possible
   const bad=GC.err2===k?`<p class="small gc-ko" role="alert">⚠ ${t('gc_2nd_unstable')}</p>`:'';
   if(F.avg)return `<p class="small gc-ok">✓ ${t('gc_2nd_done')}</p>`;
   return st==='lim'?`${bad}<p class="small">${t('gc_2nd_d')}</p><div class="gc-btns"><button type="button" class="btn" data-gc2nd="${k}">🔄 ${
     t('gc_2nd')}</button></div>`:bad;
 }
+// bords courbés : en main « recule et zoome », photos du vendeur « demande une photo prise de plus loin » (14 déc.)
+const gcDistK=()=>GC?.mode==='photo'?'gc_dist_pf':'gc_dist';
+// verso demandé depuis le résultat : photo en main, import en photo fournie
+const gcGobLbl=()=>GC.mode==='photo'?`🖼️ ${t('gc_imp_b')}`:`📷 ${t('gc_photo_b')}`;
 function gcResult(){
   const g=gcCurrent(),fv=gcWorst(g.f),bv=gcWorst(g.b),P=GRADE_CENTER.psa.grades[0];
   const face=(k,m,v,extra)=>{const st=v==null?'na':gcFaceState(v,k==='f'?P.f:P.b,gcU(m));
     return `<div class="gc-face"><div class="gc-fh"><b>${t('gc_face_'+k)}</b><span>${m?`${t('gc_lr')} ${gcPct(m.lr)} · ${t('gc_tb')} ${gcPct(m.tb)} <span class="gc-pm">${gcPm(gcU(m))}</span>`:extra}</span></div>${
-      m?.sk?`<p class="small gc-warn">⚠ ${t('gc_sk_mark')}</p>`:''}${m&&GC[k]?.dist?`<p class="small gc-warn">⚠ ${t('gc_dist')}</p>`:''}${gc2nd(k,m,st)}${
+      m?.sk?`<p class="small gc-warn">⚠ ${t('gc_sk_mark')}</p>`:''}${m&&GC[k]?.dist?`<p class="small gc-warn">⚠ ${t(gcDistK())}</p>`:''}${gc2nd(k,m,st)}${
       v!=null?`<div class="gc-bar ${st}" role="img" aria-label="${esc(t('gc_face_'+k)+' '+gcPct(v*10))}"><i style="width:${Math.max(4,Math.min(100,(v-50)*2))}%"></i><b class="gc-mark" style="left:${
       ((k==='f'?P.f[0]:P.b)-50)*2}%" title="PSA 10"></b></div>`:''}</div>`};
   const grades=gcGrades(g).map(r=>{const S=GRADE_CENTER[r.co];
@@ -486,10 +514,11 @@ function gcResult(){
   const white=wline('f')+wline('b');
   const views=k=>GC[k]?`<div class="gc-zh">${t('gc_face_'+k)}</div><div class="gc-zoom">${GC_ZONES.map(z=>`<canvas class="gc-z" data-gcz="${k}${z}" width="96" height="96" role="img" aria-label="${
       esc(t('gc_face_'+k)+' · '+t('gc_z_'+z))}"></canvas>`).join('')}</div>`:'';
-  return `${GC.ask?`<div class="gc-err" role="alert"><b>${t('gc_noback_q')}</b><div class="gc-btns"><button type="button" class="btn primary" data-gcgob>📷 ${
-      t('gc_photo_b')}</button><button type="button" class="btn" data-gcforce>${t('gc_save_anyway')}</button></div></div>`:''}
+  return `${GC.mode==='photo'?`<p class="gc-ind" role="note"><b>${t('gc_ind')}</b> · ${t('gc_ind_d')}</p>`:''}${
+    GC.ask?`<div class="gc-err" role="alert"><b>${t('gc_noback_q')}</b><div class="gc-btns"><button type="button" class="btn primary" data-gcgob>${
+      gcGobLbl()}</button><button type="button" class="btn" data-gcforce>${t('gc_save_anyway')}</button></div></div>`:''}
     ${face('f',g.f,fv,g.nb?t('gc_nb_short'):t('gc_not_measured'))}${face('b',g.b,bv,t('gc_not_measured'))}
-    ${!g.b?`<p class="small gc-warn">${t('gc_remind_b')} — <button type="button" class="linkbtn" data-gcgob>📷 ${t('gc_photo_b')}</button></p>`:''}
+    ${!g.b?`<p class="small gc-warn">${t('gc_remind_b')} — <button type="button" class="linkbtn" data-gcgob>${gcGobLbl()}</button></p>`:''}
     <h3 class="gc-sh">${t('gc_max')}</h3><ul class="gc-grades">${grades}</ul>
     <p class="small muted">${t('gc_approx')}</p>
     <details class="gc-elite"><summary>${t('gc_elite')}</summary><ul>${elite}</ul></details>
@@ -510,6 +539,7 @@ function gcBind(box){
     anyGlare:true,guide:gcGuide,title:step==='f'?'gc_photo_f':'gc_photo_b',onImport:()=>{GC.cam=false;gcDraw();document.getElementById('gcGal')?.click()},onCancel:()=>{GC.cam=false;gcDraw()}})}
   const gal=q('#gcGal'),gb=q('[data-gcgal]');
   if(gb&&gal){gb.onclick=()=>gal.click();gal.onchange=()=>{const fl=gal.files?.[0];if(fl)gcPhoto(GC.step,fl)}}
+  const cp=q('[data-gccopy]');if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(gcSellerText());toast(t('gc_copied'))}catch(_){toast(t('gc_copy_ko'))}};
   const sk=q('[data-gcskip]');if(sk)sk.onclick=()=>{GC.err=null;GC.step='r';gcDraw()};
   box.querySelectorAll('[data-gc2nd]').forEach(b=>b.onclick=()=>{const k=b.dataset.gc2nd;GC.second=k;GC.first=null;GC.p0=GC.p[k];
     GC.err2=null;GC.err=null;delete GC.p[k];GC.step=k;gcDraw()});
@@ -536,7 +566,7 @@ async function gcPhoto(step,file,px){
   let o=px||null,r;
   try{if(!o){const url=URL.createObjectURL(file);
     try{const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url});o=cgPixels(img,GC_MAXPX)}finally{URL.revokeObjectURL(url)}}
-    r=gcFind(o)}
+    r=gcFind(o,{photo:GC.mode==='photo'})}
   catch(_){r={err:/hei[cf]/i.test((file&&file.type||'')+' '+(file&&file.name||''))?'heic':'read'}}   // HEIC que ce navigateur ne lit pas : le dire
   if(!GC)return;
   GC.busy=false;

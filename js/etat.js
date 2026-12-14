@@ -106,7 +106,7 @@ function cleanGc(v){
   const Z=['tl','tr','bl','br','t','r','b','l'],zs=a=>Array.isArray(a)?[...new Set(a.filter(z=>Z.includes(z)))]:[];
   // edges.f (13 déc.) : blanchiment repéré au recto, gardé seulement s'il y en a (sinon absent, comme avant)
   const zf=zs(v.edges?.f),g={d:String(v.d),f:face(v.f),b:face(v.b),edges:{b:zs(v.edges?.b),...zf.length?{f:zf}:{}},
-    chk:[0,1,2,3].map(i=>Array.isArray(v.chk)&&v.chk[i]===true),nb:v.nb===true};
+    chk:[0,1,2,3].map(i=>Array.isArray(v.chk)&&v.chk[i]===true),nb:v.nb===true,...v.p===true?{p:true}:{}};   // p (14 déc.) : mesuré sur les photos du vendeur
   g.st=typeof gcStatus==='function'?gcStatus(g):'check';   // gradation.js pas encore chargé : « à vérifier », recalculé à l'affichage
   return g;
 }
