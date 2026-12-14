@@ -615,12 +615,12 @@ def camera(s):
                            ('trop loin', photo(gim, size=0.42, seed=21), 'gc_guide_closer')):
         # attendre le conseil attendu (et non un délai fixe : sur processeur ralenti ×6, l'analyse suivante arrive après 2,5 s
         # et l'ancien conseil restait affiché — alerte du Contrôle béton du 14 déc.) ; un mauvais conseil qui reste finit en échec
+        cam_set(pg, png)
         oks = [T(want)] + ([T('scan_live_closer')] if want == 'gc_guide_closer' else [])
-        try:
-            pg.wait_for_function("ok=>ok.includes(document.querySelector('#gcCam .scl-hint')?.textContent||'')", arg=oks,
-                                 timeout=12000 if SLOW else 2500)
-        except Exception:
-            pass
+        for _ in range(48 if SLOW else 10):   # 12 s en ralenti, 2,5 s sinon
+            pg.wait_for_timeout(250)
+            if pg.evaluate("document.querySelector('#gcCam .scl-hint')?.textContent||''") in oks:
+                break
         hint = pg.evaluate("document.querySelector('#gcCam .scl-hint')?.textContent||''")
         ok = hint in oks
         s.check(ok and pg.locator('#gcCam').count() == 1 and pg.locator('#gcCorners').count() == 0,
