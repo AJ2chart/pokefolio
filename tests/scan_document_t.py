@@ -819,7 +819,7 @@ SABOTAGES = {
     'etui-fond-gris': {'js': [('Math.max(...ring)-Math.min(...ring)>0.15', 'true')], 'only': 'coins'},
     'etui-melange': {'js': [('      if(inner.length){best=bestOf(inner);etui=\'colore\'}', '')], 'only': 'etui'},
     'proportions': {'js': [('const CG_RMIN=0.65,CG_RMAX=0.84;', 'const CG_RMIN=0.5,CG_RMAX=0.84;')], 'only': 'coins'},
-    'marge': {'js': [('c.Q.every(p=>cgInside(p,big))', 'c.Q.every(p=>cgInside(p,best.Q))')], 'only': 'coins'},
+    'marge': {'js': [('0.72&&c.area/best.area<0.96&&c.Q.every(p=>cgInside(p,big))', '0.72&&c.area/best.area<0.96&&c.Q.every(p=>cgInside(p,best.Q))')], 'only': 'coins'},
     'sous-plastique': {'js': [('&&Math.abs(b.n-pn)>12)', ')')], 'only': 'coins'},
     'coupee': {'js': [("return{why:cands.length||cgCut(G,E,L)?'cut':'none',G,ratio};", "return{why:cands.length?'cut':'none',G,ratio};")], 'only': 'direct'},
     'affinage': {'js': [('  if(out.some((p,i)=>Math.hypot(p[0]-C[i][0],p[1]-C[i][1])>size*0.03))return cgSleeve(o,C);', '  out.forEach(p=>{p[0]+=9});')], 'only': 'coins'},

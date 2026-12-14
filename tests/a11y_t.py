@@ -107,7 +107,7 @@ def body(s, only):
     s.check(True, f'audit done: {len(sizes) * len(variants) * len(SCREENS)} screens checked')
 
 SABOTAGES = {
-    'no-name': {'js': [('<button class="iconbtn mclose" id="mclose" aria-label="${t(\'close\')}">✕</button>', '<button class="iconbtn mclose" id="mclose"></button>')], 'only': 'login'},
+    'no-name': {'js': [('tabindex="-1"><button class="iconbtn mclose" id="mclose" aria-label="${t(\'close\')}">✕</button>', 'tabindex="-1"><button class="iconbtn mclose" id="mclose"></button>')], 'only': 'login'},
     'no-dialog': {'js': [('<div class="modal ${cls}" role="dialog" aria-modal="true" tabindex="-1">', '<div class="modal ${cls}" tabindex="-1">')], 'only': 'login'},
     'no-focus': {'js': [("if(h){h.id=h.id||'mtitle';md.setAttribute('aria-labelledby',h.id)}try{md.focus({preventScroll:true})}catch(_){}", "if(h){h.id=h.id||'mtitle';md.setAttribute('aria-labelledby',h.id)}")], 'only': 'login'},
     'contrast': {'css': ':root,[data-theme=light]{--muted:#9aa0ad!important}', 'only': 'settings'},

@@ -55,7 +55,10 @@ class Suite:
         self.patch, self.quiet, self.fails = patch or {}, quiet, []
         code = ''.join(open(f'{ROOT}/{f}', encoding='utf-8').read() for f in ['i18n.js', 'icons.js'] + sorted('js/' + f for f in os.listdir(f'{ROOT}/js') if f.endswith('.js')))
         for x, _ in self.patch.get('js', []):
-            if x not in code: self.fails.append('run: sabotage not found in the code files: ' + x[:70])
+            # the target must exist exactly once in all the code (14 déc. : a target present twice sabotaged the wrong place
+            # or two files at once, and a stale part hidden by another part of the same sabotage was counted as caught)
+            n = code.count(x)
+            if n != 1: self.fails.append(f'run: sabotage not found exactly once in the code files ({n}×): ' + x[:70])
 
     def check(self, ok, what):
         if not self.quiet: print(('OK   ' if ok else 'FAIL ') + what, flush=True)
@@ -131,7 +134,8 @@ def main(title, body, sabotages):
                 try: body(s, sab.get('only'))
                 except Exception as ex: s.fails.append('run: ' + str(ex).split('\n')[0])
                 s.close()
-                hit = [f for f in s.fails if not f.startswith('run: sabotage not found')]
+                stale = [f for f in s.fails if f.startswith('run: sabotage not found')]
+                hit = [] if stale else s.fails
                 print(('caught ' if hit else 'MISSED ') + f'{name:14} ' + (hit[0][:120] if hit else (s.fails[0][:120] if s.fails else '')), flush=True)
                 missed += not hit
             if not ran:   # nothing tried is not a success (« --only prix » used to say « every sabotage was caught »)
