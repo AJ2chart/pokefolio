@@ -70,8 +70,9 @@ function scheduleSync(){if(!user)return;clearTimeout(syncTimer);syncTimer=setTim
 const tsOf=e=>e.upd||e.added||0;
 function mergeEntry(a,b){ // a = winner (newer user edit), b = other copy: keep the freshest price data
   const r={...a};
-  if((b.price?.updated||'')>(a.price?.updated||'')){r.price=b.price;r.tcp=b.tcp}
-  if(b.hist?.length){const m=new Map((a.hist||[]).map(h=>[h.d,h]));for(const h of b.hist)if(!m.has(h.d))m.set(h.d,h);r.hist=[...m.values()].sort((x,y)=>x.d.localeCompare(y.d)).slice(-400)}
+  const sameV=(a.variant||'normal')===(b.variant||'normal');   // une série d'historique par version (lot 1)
+  if(sameV&&(b.price?.updated||'')>(a.price?.updated||'')){r.price=b.price;r.tcp=b.tcp}
+  if(sameV&&b.hist?.length){const m=new Map((a.hist||[]).map(h=>[h.d,h]));for(const h of b.hist)if(!m.has(h.d))m.set(h.d,h);r.hist=[...m.values()].sort((x,y)=>x.d.localeCompare(y.d)).slice(-400)}
   return r;
 }
 function mergeData(local,remote){

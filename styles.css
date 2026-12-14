@@ -509,6 +509,7 @@ html[data-shared] #nav,html[data-shared] #tabbar,html[data-shared] #privBtn,html
 .ev-row .t>div+div{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev-row .r{text-align:right;font-weight:700;font-size:14px;white-space:nowrap}
 .ev-row .r small{display:block;font-size:11.5px;color:var(--muted);font-weight:500}
+.ev-row .r small.ev-chk{color:var(--ko)}
 .ev-empty{margin:10px 2px}
 .ev-more{display:block;width:100%;border:0;border-top:1px solid var(--line);background:none;color:var(--text);font:inherit;font-size:13.5px;padding:11px 0 3px;cursor:pointer}
 .ev-stack{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:6px 0 12px;gap:2px}

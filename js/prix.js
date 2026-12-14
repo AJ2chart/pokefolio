@@ -141,21 +141,35 @@ function takeSnapshot(){
   snapshots.sort((a,b)=>a.d.localeCompare(b.d));
   LS.set('pf_snapshots',snapshots);
 }
+// historique des prix (lot 1, règles du 9 déc.) : prix Cardmarket du jour, jamais un prix jugé suspect ; au plus un point
+// par jour, gardé 1 an ; une série par version (remise à zéro quand la version change : fiche, synchro)
+const histOk=(e,v)=>v>0&&!priceCheck({...e,price:{value:v}});
+const histClean=e=>(Array.isArray(e.hist)?e.hist:[]).filter(h=>h&&histOk(e,h.v));
+const EVO_MIN_EUR=0.5;   // écart minimal pour entrer dans les Hausses / Baisses (choix du 14 déc.)
 function pushHistory(e){
-  if(e.price?.value==null)return;
+  if(!histOk(e,e.price?.value))return;
   e.hist=e.hist||[];const d=today();
   const i=e.hist.findIndex(h=>h.d===d);
   if(i>=0)e.hist[i].v=e.price.value;else e.hist.push({d,v:e.price.value});
-  if(e.hist.length>400)e.hist=e.hist.slice(-400);
+  const old=new Date(Date.now()-365*864e5).toISOString().slice(0,10);
+  e.hist=e.hist.filter(h=>h.d>=old);
 }
-function change7(e){
-  if(!e.hist||e.hist.length<2||e.price?.value==null)return null;
+// variation sur 7 jours de la valeur affichée : la même règle que entryValue (mon prix calé ou non), appliquée au prix
+// d'il y a 7 jours ; points suspects ignorés ; rien si la valeur ne suit pas Cardmarket (valeur manuelle, prix suspect)
+// d : écart en euros d'un exemplaire ; chk : hausse au-delà de × 5, à vérifier
+function move7(e){
+  const v=entryValue(e);
+  if(!(v>0)||!(e.price?.value>0)||e.manual>0||priceCheck(e))return null;
+  const h=histClean(e);if(h.length<2)return null;
   const target=Date.now()-7*864e5;let ref=null;
-  for(const h of e.hist){if(new Date(h.d).getTime()<=target)ref=h}
-  if(!ref)ref=e.hist[0];
-  if(ref.d===today()||!ref.v)return null;
-  return (e.price.value-ref.v)/ref.v*100;
+  for(const x of h){if(new Date(x.d).getTime()<=target)ref=x}
+  if(!ref)ref=h[0];
+  if(ref.d===today())return null;
+  const v0=e.myPrice?.v>0?myValue(e.myPrice,ref.v):ref.v;
+  if(!(v0>0))return null;
+  return {c:(v-v0)/v0*100,d:v-v0,chk:v/v0>5};
 }
+const change7=e=>move7(e)?.c??null;
 
 let refreshing=false;
 async function refreshPrices(silent){

@@ -19,7 +19,7 @@ Scripts classiques (pas de module ni d'outil de build) : les fonctions et variab
 | Fonctionnalité | Fichier |
 |---|---|
 | Sécurité (anti-cadre), journal d'erreurs, constantes, jeux, réglages et stockage (`LS`, `pf_*`), collection dans IndexedDB, index des cartes Pokémon (`loadIndex`), file d'appels Scryfall | `js/etat.js` |
-| Prix (`refreshPrices`, `pickPrice`, `entryValue`), état des cartes et alertes de prix, instantanés de valeur | `js/prix.js` |
+| Prix (`refreshPrices`, `pickPrice`, `entryValue`), historique (`pushHistory` : jamais de prix suspect, 1 an ; `histClean`), variation sur 7 jours de la valeur affichée (`move7`, `change7`, seuil `EVO_MIN_EUR`), état des cartes et alertes de prix, instantanés de valeur | `js/prix.js` |
 | Outils d'affichage : fenêtres (`openModal`), messages (`toast`), retour arrière, images | `js/interface.js` |
 | Comptes et synchro Supabase (`initSupabase`, `syncNow`), notifications de prix appli fermée (Web Push) | `js/compte.js` |
 | Navigation (`route`, `render`, onglets), vue Collection, partage public de la wishlist | `js/collection.js` |

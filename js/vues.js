@@ -60,8 +60,9 @@ function viewEvo(m){
   // top cards
   const top=[...owned].filter(e=>entryValue(e)!=null).sort((a,b)=>entryValue(b)*b.qty-entryValue(a)*a.qty).slice(0,10);
   // movements
-  const ch=owned.map(e=>{const c=change7(e),v=entryValue(e);return{e,c,d:c!=null&&v!=null?(v-v/(1+c/100))*e.qty:null}}).filter(x=>x.c!=null&&Math.abs(x.c)>=0.5);
-  const lists={up:ch.filter(x=>x.c>0).sort((a,b)=>b.c-a.c),down:ch.filter(x=>x.c<0).sort((a,b)=>a.c-b.c),
+  const ch=owned.map(e=>{const m=move7(e);return m&&{e,c:m.c,d:m.d*e.qty,chk:m.chk}})
+    .filter(x=>x&&Math.abs(x.c)>=0.5&&Math.abs(x.d)>=EVO_MIN_EUR);   // lot 1 : écart d'au moins 0,50 €
+  const lists={up:ch.filter(x=>x.c>0).sort((a,b)=>a.chk-b.chk||b.c-a.c),down:ch.filter(x=>x.c<0).sort((a,b)=>a.c-b.c),
     gain:owned.filter(e=>e.buy>0&&entryValue(e)!=null).map(e=>{const v=entryValue(e);return{e,c:(v-e.buy)/e.buy*100,d:(v-e.buy)*e.qty}}).sort((a,b)=>b.d-a.d)};
   const mv=lists[evoMov],shown=evoMore?mv:mv.slice(0,5);
   // breakdown
@@ -96,7 +97,8 @@ function viewEvo(m){
     <div class="ev-sec"><h2>${t('ev_moves')}</h2><span class="muted small">${t(evoMov==='gain'?'ev_vs_buy':'ev_7d')}</span></div>
     <div class="ev-box">
       ${seg('mov',evoMov,[['up','▲ '+t('ev_up')],['down','▼ '+t('ev_down')],['gain',t('ev_gains')]])}
-      ${shown.length?shown.map(x=>`<div class="ev-row" data-open="${x.e.uid}">${thumb(x.e)}<div class="t"><div>${esc(x.e.name)}${x.e.qty>1?` <span class="muted small">×${x.e.qty}</span>`:''}</div><div>${esc(x.e.setName)} · ${esc(numLabel(x.e.localId,x.e.official))}</div></div><div class="r ${x.c>=0?'pos':'neg'}">${fmtPct(x.c)}<small>${x.d>=0?'+':''}${fmtEur(x.d)}</small></div></div>`).join(''):`<p class="muted small ev-empty">${t(evoMov==='gain'?'ev_no_gain':'no_movers')}</p>`}
+      ${shown.length?shown.map(x=>`<div class="ev-row" data-open="${x.e.uid}">${thumb(x.e)}<div class="t"><div>${esc(x.e.name)}${x.e.qty>1?` <span class="muted small">×${x.e.qty}</span>`:''}</div><div>${esc(x.e.setName)} · ${esc(numLabel(x.e.localId,x.e.official))}</div></div><div class="r ${x.c>=0?'pos':'neg'}">${fmtPct(x.c)}<small>${x.d>=0?'+':''}${fmtEur(x.d)}</small>${x.chk?`<small class="ev-chk">⚠ ${
+        t('ev_check')}</small>`:''}</div></div>`).join(''):`<p class="muted small ev-empty">${t(evoMov==='gain'?'ev_no_gain':'no_movers')}</p>`}
       ${mv.length>5?`<button class="ev-more" id="evMore">${evoMore?t('see_less'):t('ev_see_n',{n:mv.length})} ${evoMore?'‹':'›'}</button>`:''}
     </div>
   </div>

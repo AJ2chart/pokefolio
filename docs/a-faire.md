@@ -4,7 +4,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 
 **Idées qui arrivent en cours de route** : une idée rejoint un lot seulement si elle touche le même écran ou le même code **et** ne change pas le critère de fin du lot. Sinon elle va dans « 8. Plus tard ». Vérifie les deux conditions à chaque ajout.
 
-**Statut au 9 déc. 2026** : v-181 en ligne. Fiche carte (étapes 1 à 3) terminée.
+**Statut au 14 déc. 2026** : v-182 en ligne (gradation en deux modes, lot 7). Lot 1 fait, non publié.
 
 ---
 
@@ -20,6 +20,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
   - une hausse au-delà de × 5 en 7 jours est signalée « à vérifier », pas classée en tête ;
   - seuil d'écart minimal en euros pour le classement (valeur à choisir, puis notée dans `docs/decisions.md`).
 - **Fichiers probables** : `js/prix.js` (`change7`, `pushHistory`), `js/vues.js` (`viewEvo`).
+- **Fait le 14 déc.** (non publié) : seuil de 0,50 € ; `pushHistory` n'enregistre plus de prix suspect et garde 1 an ; `move7` calcule variation et écart sur la valeur affichée en ignorant les vieux points suspects ; série remise à zéro au changement de version (fiche et synchro) ; « à vérifier » classé en dernier ; test `tests/prix_t.py` (9 sabotages attrapés). Les 4 cartes sont reproduites avec des données fabriquées : à confirmer sur les vraies cartes de l'utilisateur après publication.
 - **Critère de fin** : les 4 cartes donnent une variation cohérente avec la valeur affichée ; un test permanent par cause ; contrôle complet à 0 point.
 
 ## 2. Produits scellés
@@ -73,7 +74,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 - **Étape 7** (13 déc.) : 2ᵉ photo, carte tournée d'un demi-tour, proposée seulement en « Limite » ; moyenne des deux mesures (marge resserrée d'environ 25 %), « Mesure instable » si elles ne concordent pas ; non publié.
 - **Étape 10a** (14 déc.) : photos de vendeur recadrées serré mesurées en mode photo fournie (12 sur 12 au lieu de 6, erreur moyenne 0,42) ; non publié. 
 - **Étape 11** (14 déc.) : CCC en mesure seule (mention « pas de seuil chiffré », aucune note, jamais « Candidate ») ; non publié. Libellés CCC 8,5 à 1 toujours à relever sur le site officiel.
-- **Contrôle béton** (14 déc.) : toutes les suites (normal et processeur ×6), contrôle complet et GitHub à 0 ; auto-vérifications toutes attrapées. Corrigé : test du guidage caméra trop pressé en ×6, 8 sabotages périmés ou ambigus recalés, et l'outil refuse désormais un sabotage dont la cible manque ou existe en double. Sauvegarde `sauvegarde-2026-12-14`. Reste : version et publication, avec l'accord de l'utilisateur.
+- **Contrôle béton** (14 déc.) : toutes les suites (normal et processeur ×6), contrôle complet et GitHub à 0 ; auto-vérifications toutes attrapées. Corrigé : test du guidage caméra trop pressé en ×6, 8 sabotages périmés ou ambigus recalés, et l'outil refuse désormais un sabotage dont la cible manque ou existe en double. Sauvegarde `sauvegarde-2026-12-14`. **Publié en v-182 le 14 déc.**
 - **Étape 10b** (14 déc.) : Wishlist → « Vérifier avec les photos du vendeur » : import, liste à demander au vendeur (copiable), résultat « Indicatif », jamais « Candidate » ; non publié.
 - **Étape 9** (14 déc.) : sous-note de centrage d'une carte gradée, comparée à la prévision de l'app, écart moyen dès 3 cartes ; non publié. Jeu de validation en attente : cartes à bordure, photographiées dans l'app avant l'envoi.
 - **Étape 8** (13 déc.) : blanchiment repéré au recto aussi (bordures jaune, noire, argentée, rouge) ; bordure claire ou absente → « non vérifiable », jamais « RAS » ; non publié.

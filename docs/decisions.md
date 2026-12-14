@@ -82,6 +82,7 @@ Les décisions qui ne servent plus au quotidien (de plus d'un mois, ou déjà re
 - 13 déc. 2026 — Gradation, étape 4 (brief `gradation-deux-modes.md`) : photo lue jusqu'à 4000 px au lieu de 2000 (erreur moyenne 0,42 → 0,25 point sur le banc, temps presque inchangé) ; redressement à 24 px/mm écarté (petit gain, calcul et mémoire doublés), comme le prévoit le brief quand le gain n'est pas réel. Choix validé par l'utilisateur.
 - 13 déc. 2026 — Gradation, étape 5 (brief `gradation-deux-modes.md`) : bord extérieur mesuré non gardé (sur le banc, gain seulement avec distorsion d'objectif, erreur en hausse ailleurs) ; repris dans l'étape 6, utilisé seulement quand la comparaison haut / milieu / bas montre des bords courbés. Validé par l'utilisateur.
 - 14 déc. 2026 — Gradation, étape 9 : le « centrage indiqué par la société » est la sous-note de centrage (champ facultatif de la carte gradée), comparée à la note maximale que prévoyait la mesure faite avant l'envoi ; les étiquettes sans sous-note (PSA, PCA) ne donnent pas assez d'information sur le centrage, et des captures d'écran de cartes en boîtier ne se mesurent pas (résolution, plastique).
+- 14 déc. 2026 — Lot 1, seuil du classement des Hausses / Baisses : une carte n'y entre que si son écart atteint 0,50 € (pour qu'un écart de quelques centimes sur une petite carte ne passe pas en tête) ; la variation suit la valeur affichée, donc un « mon prix » fixe ne bouge pas ; lot fait sans brief, les règles du 9 déc. suffisant (choix de l'utilisateur).
 
 ## Idées gardées de côté
 - (aucune pour l'instant)

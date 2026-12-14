@@ -169,7 +169,7 @@ function openDealSheet(){
 }
 function wishDeal(e){
   const v=entryValue(e);if(v==null)return null;
-  const h0=e.hist?.find(x=>x.v>0)?.v;const pct=h0&&e.hist.length>1?(v-h0)/h0*100:0;
+  const hc=histClean(e),h0=hc[0]?.v;const pct=h0&&hc.length>1?(v-h0)/h0*100:0;
   const hit=e.alert?.dir==='below'&&v<=e.alert.price;
   return hit||pct<=-(settings.dealPct||5)?{hit,pct}:null;
 }
@@ -177,8 +177,8 @@ function entryTile(e,opts={}){
   const nCopies=opts.wish?1:copiesOf(e),gv=opts.wish?null:groupValue(e);
   const v=entryValue(e);
   // wishlist: change since the card was added (a drop is good news for a buyer → green); collection: gain vs purchase price
-  const h0=e.hist?.find(x=>x.v>0)?.v;
-  const ch=opts.wish?(h0&&v!=null&&e.hist.length>1?(v-h0)/h0*100:null):gv.ch;
+  const hc=opts.wish?histClean(e):[],h0=hc[0]?.v;   // prix suspects ignorés (lot 1)
+  const ch=opts.wish?(h0&&v!=null&&hc.length>1?(v-h0)/h0*100:null):gv.ch;
   const good=opts.wish?ch<=0:ch>=0;
   // exemplaire gradé (Collection) : cadre façon boîtier, drapeau / note / compteur dans une bande au-dessus de l'image (brief du 7 déc.)
   const nG=opts.wish?0:gradedCounts().get(copyKey(e))||0;   // un exemplaire de la carte est gradé : étoile dorée (le boîtier est dans la fiche)

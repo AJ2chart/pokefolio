@@ -45,7 +45,7 @@ function histPanel(e,variant){
     <div class="sh-hbody"><div class="sh-hload muted small">${t('hist_loading')}</div></div></div>`;
 }
 async function histPoints(e){
-  const own=(Array.isArray(e.hist)?e.hist:[]).filter(h=>h&&typeof h.d==='string'&&h.v>0).map(h=>({d:h.d.slice(0,10),v:h.v}));
+  const own=histClean(e).filter(h=>typeof h.d==='string').map(h=>({d:h.d.slice(0,10),v:h.v}));
   let srv=[];const k=histKey(e);
   if(sb&&user&&navigator.onLine!==false){
     const c=histCache[k];
@@ -207,7 +207,7 @@ async function openSheet(lang,id,opts={}){
       <div class="sh-myrow"><span class="muted small">${t('my_q')}</span><button type="button" class="linkbtn acc" id="myEdit">${t('my_cta')}</button></div>
       ${det}</div>`;
     if(!p)return `<div class="sh-price"><div class="sh-plab">${t('est_price')}</div><div class="muted" style="margin:6px 0 2px">${t('no_price')}</div>${sold}<div class="sh-myrow"><span class="muted small">${t('my_q')}</span><button type="button" class="linkbtn acc" id="myEdit">${t('my_cta')}</button></div>${illuDet}</div>`;
-    const hist=own?.hist?.length>=3?own.hist.map(h=>h.v):null;
+    const oh=own?histClean(own):[],hist=oh.length>=3?oh.map(h=>h.v):null;
     const series=hist||[p.avg30,p.avg7,p.avg1,p.trend];
     const sv=series.filter(v=>v>0);const chg=sv.length>=2?(sv[sv.length-1]-sv[0])/sv[0]*100:null;
     const r=priceRange(p);
@@ -484,7 +484,7 @@ async function openSheet(lang,id,opts={}){
         const c=collection.find(x=>x.uid===ed.dataset.ed);if(!c)return;
         const variantChanged=ed.variant.value!==c.variant;
         Object.assign(c,{variant:ed.variant.value,cond:ed.cond.value,qty:Math.max(1,parseInt(ed.qty.value)||1),buy:parseFloat(String(ed.buy.value).replace(',','.'))||0,date:ed.date.value,notes:ed.notes.value.trim(),upd:Date.now(),...readExtra(ed,c)});
-        if(variantChanged){const p=priceFor(c.variant);if(p){c.price=p;pushHistory(c)}}
+        if(variantChanged){c.hist=[];const p=priceFor(c.variant);if(p){c.price=p;pushHistory(c)}}   // nouvelle version : nouvelle série
         saveCollection();render();st.editing=null;draw();
         const hits=checkAlerts(false);toast(hits.length?'🔔 '+t('alert_toast',{n:hits.length}):t('saved'));
       };
