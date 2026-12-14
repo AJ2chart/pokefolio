@@ -613,9 +613,16 @@ def camera(s):
                            ('centrée mais inclinée', photo(gim, pts=pose3d(1500, 1900, 0.7, tilt=22), seed=21), 'gc_guide_tilt'),
                            ('trop près', photo(gim, size=0.9, seed=21), 'gc_guide_back'),
                            ('trop loin', photo(gim, size=0.42, seed=21), 'gc_guide_closer')):
-        cam_set(pg, png); pg.wait_for_timeout(2500)
+        # attendre le conseil attendu (et non un délai fixe : sur processeur ralenti ×6, l'analyse suivante arrive après 2,5 s
+        # et l'ancien conseil restait affiché — alerte du Contrôle béton du 14 déc.) ; un mauvais conseil qui reste finit en échec
+        oks = [T(want)] + ([T('scan_live_closer')] if want == 'gc_guide_closer' else [])
+        try:
+            pg.wait_for_function("ok=>ok.includes(document.querySelector('#gcCam .scl-hint')?.textContent||'')", arg=oks,
+                                 timeout=12000 if SLOW else 2500)
+        except Exception:
+            pass
         hint = pg.evaluate("document.querySelector('#gcCam .scl-hint')?.textContent||''")
-        ok = hint == T(want) or (want == 'gc_guide_closer' and hint == T('scan_live_closer'))
+        ok = hint in oks
         s.check(ok and pg.locator('#gcCam').count() == 1 and pg.locator('#gcCorners').count() == 0,
                 f'camera: guidage, carte {lab} → « {T(want)} », pas de photo automatique ({hint!r})')
     # Annuler : retour aux consignes, caméra arrêtée
