@@ -89,7 +89,7 @@ Chaque étape doit baisser l'erreur sur le banc sans en faire monter une autre.
 
 **Étape 10 : mode photo fournie** (Wishlist) : section, import, checklist, libellés « indicatif ». → **14 déc. : coupée en 10a (moteur : photos de vendeur recadrées serré, fait, non publié) et 10b (section Wishlist, fait, non publié)** (RETEX).
 
-**Étape 11 : CCC en mesure seule** : mesure affichée, mention « CCC ne publie pas de seuil chiffré », aucune pastille « Candidate », libellés CCC intégrés une fois vérifiés (étape 0).
+**Étape 11 : CCC en mesure seule** : mesure affichée, mention « CCC ne publie pas de seuil chiffré », aucune pastille « Candidate », libellés CCC intégrés une fois vérifiés (étape 0). → **14 déc. : fait, non publié ; libellés CCC toujours en attente** (RETEX).
 
 ## 8. Tests et fin de chantier
 
@@ -282,3 +282,9 @@ _Référence v-164 et v-167 du banc, puis retours à noter ici (date, ce qui a m
 - Parcours (`GC.mode = 'photo'`) : import seulement (pas d'appareil photo), liste « À demander au vendeur » (recto et verso en pleine définition, à plat et de face, fond uni sans flash ni reflet, carte entière hors de son étui) avec « Copier la liste » ; même analyse, avec l'option photo de l'étape 10a ; pas de 2ᵉ photo à 180° (la photo est celle du vendeur) ; bords courbés → « demande au vendeur une photo prise de plus loin, zoomée » au lieu de « recule et zoome ».
 - Résultat : bandeau « Indicatif · mesuré sur les photos du vendeur, à confirmer carte en main » ; enregistré avec `p: true`, jamais « Candidate » (`gcStatus`) ; pas de pastille dans la Wishlist. Carte achetée ensuite : la mesure indicative reste, « À vérifier » jusqu'à une vérification en main.
 - Tests permanents (partie `fournie`) : bouton dans la fiche, import seulement, liste et copie, photo recadrée au ras acceptée, verso, bandeau, pas de 2ᵉ photo, « À vérifier » même quand la mesure serait « Candidate », enregistrement, données `p`, carte achetée, mode en main inchangé ; `ecrans` : tous les nouveaux textes ; 6 sabotages.
+
+**14 déc. 2026 — Étape 11, CCC en mesure seule (non publié)**
+- Résultat de « Vérifier pour la gradation » : sous les notes PSA, CGC et BGS, une ligne « CCC · Centrage mesuré seulement : CCC ne publie pas de seuil chiffré (note de centrage de 8 à 10, sans ratio) » (`GC_MEASURE_ONLY`, `gcMeasureOnly`). Le centrage mesuré est celui des faces, affiché au-dessus. Aucune note CCC estimée, et CCC n'entre pas dans le statut : jamais de pastille « Candidate » à cause de CCC.
+- Carte gradée CCC (étape 9) : sous-note de centrage affichée, « CCC ne publie pas de barème de centrage chiffré : pas de prévision », hors de l'écart moyen.
+- Libellés CCC : **pas intégrés**. Ceux du brief (Black Label 10, Gold Label 10, Gem Mint 9,5 et 10, Mint 9, Off-centered sous 8) ne couvrent pas 8,5 à 1, et le site CCC n'est pas joignable d'ici ; à relever par l'utilisateur sur la page officielle (comme pour BGS le 1er déc.).
+- Tests permanents : partie `recto` (ligne CCC présente, sans note, même quand la mesure permet « Candidate » ; CCC absent des notes estimées), `ecrans` (texte affiché) ; 1 sabotage.

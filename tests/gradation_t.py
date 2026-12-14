@@ -765,6 +765,10 @@ def recto(s):
     s.check(nv in txt and T('gc_white_ok_f') not in txt, f'recto: bordure blanche → « {nv} », jamais « RAS »')
     g = saved('u2'); s.check(g['edges'] == {'b': []}, f'recto: non vérifiable → rien enregistré ({g["edges"]})')
     txt = run('u3', FRONT())
+    # 14 déc., étape 11 : CCC en mesure seule, même quand la mesure permet « Candidate » ailleurs : mention, aucune note, aucune pastille
+    ccc = pg.evaluate("[...document.querySelectorAll('.gc-grades li')].filter(l=>l.querySelector('.gc-co')?.textContent==='CCC').map(l=>[l.textContent,!!l.querySelector('.gc-gr')])")
+    s.check(len(ccc) == 1 and T('gc_ccc') in ccc[0][0] and not ccc[0][1] and not any(r['co'] == 'ccc' for r in pg.evaluate('gcGrades(gcCurrent())')),
+            f'recto: CCC → « centrage mesuré seulement, pas de seuil chiffré », aucune note estimée ({ccc})')
     s.check(T('gc_white_ok_f') in txt and T('gc_white_ok') in txt and pg.locator('.gc-z.hit').count() == 0, 'recto: recto et verso propres → RAS sur les deux')
     g = saved('u3'); s.check(g['edges'] == {'b': []} and g['st'] == 'cand', f'recto: propre → format inchangé, « Candidate » ({g["edges"]}, {g["st"]})')
     s.errors(pg, 'recto')
@@ -1067,7 +1071,7 @@ def donnees(s):
     s.errors(pg, 'donnees'); ctx.close()
 
 # textes conditionnels de la vérification : chacun doit apparaître au moins une fois dans les écrans ci-dessous
-COND = ['scan_nocard', 'gc_skew_q', 'gc_sk_mark', 'gc_dist', 'gc_dist_pf', 'gc_wish_go', 'gc_wish_intro', 'gc_ind', 'gc_ind_d', 'gc_pf_f', 'gc_pf_b', 'gc_imp_f', 'gc_imp_b',
+COND = ['scan_nocard', 'gc_skew_q', 'gc_sk_mark', 'gc_dist', 'gc_ccc', 'gc_dist_pf', 'gc_wish_go', 'gc_wish_intro', 'gc_ind', 'gc_ind_d', 'gc_pf_f', 'gc_pf_b', 'gc_imp_f', 'gc_imp_b',
         'gc_seller_t', 'gc_seller_1', 'gc_seller_2', 'gc_seller_3', 'gc_seller_4', 'gc_copy', 'gc_cmp_pred', 'gc_cmp_noscale', 'gc_cmp_got', 'gc_cmp_add', 'gc_cmp_d0', 'gc_cmp_up', 'gc_cmp_dn',
         'gc_cmp_avg', 'gc_cmp_s_up', 'gc_cmp_s_dn', 'gc_cmp_s_0', 'gc_cmp_few', 'gc_white_ok_f', 'gc_white_nv', 'gc_2nd', 'gc_2nd_d', 'gc_2nd_tip', 'gc_2nd_done', 'gc_2nd_unstable',
         'gc_sk_short', 'gc_sum', 'gc_sum_need_b', 'gc_live_leg', 'gc_nb_f', 'gc_nb_b', 'gc_need_b', 'gc_by_f', 'gc_by_b', 'gc_by_fb', 'gc_lim',
@@ -1225,6 +1229,7 @@ SABOTAGES = {
     'liste absente':     {'js': [("${f==='f'?`<div class=\"gc-seller\">", "${0?`<div class=\"gc-seller\">")], 'only': 'fournie'},
     'p oublié':          {'js': [("...v.p===true?{p:true}:{}", "")], 'only': 'fournie'},
     'p laxiste':         {'js': [("...v.p===true?{p:true}:{}", "...v.p?{p:true}:{}")], 'only': 'fournie'},
+    'ccc absent':        {'js': [("const GC_MEASURE_ONLY=['CCC'];", "const GC_MEASURE_ONLY=[];")], 'only': 'recto'},
     'marge fixe':        {'js': [('return Math.round(10*Math.max(F.min,', 'return 0.5;return Math.round(10*Math.max(F.min,')], 'only': 'precision'},
     'marge oubliée':     {'js': [('...Number.isInteger(x.u)&&x.u>=1&&x.u<=50?{u:x.u}:{}', '...{}')], 'only': 'donnees'},
     'barème PSA faux':   {'js': [("grades:[{g:'10',f:[55,60],b:75}", "grades:[{g:'10',f:[55,60],b:80}")], 'only': 'bareme'},

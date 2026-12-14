@@ -491,6 +491,10 @@ function gc2nd(k,m,st){
 const gcDistK=()=>GC?.mode==='photo'?'gc_dist_pf':'gc_dist';
 // verso demandé depuis le résultat : photo en main, import en photo fournie
 const gcGobLbl=()=>GC.mode==='photo'?`🖼️ ${t('gc_imp_b')}`:`📷 ${t('gc_photo_b')}`;
+// sociétés en mesure seule (13 déc., étape 11 du brief gradation-deux-modes) : CCC note le centrage de 8 à 10 sans aucun ratio publié
+// (page « grading-scale » de cccgrading.com) : centrage mesuré affiché au-dessus, aucune note estimée, jamais « Candidate »
+const GC_MEASURE_ONLY=['CCC'];
+const gcMeasureOnly=()=>GC_MEASURE_ONLY.map(n=>`<li class="gc-g na"><span class="gc-co">${n}</span><span class="small muted">${t('gc_ccc')}</span></li>`).join('');
 function gcResult(){
   const g=gcCurrent(),fv=gcWorst(g.f),bv=gcWorst(g.b),P=GRADE_CENTER.psa.grades[0];
   const face=(k,m,v,extra)=>{const st=v==null?'na':gcFaceState(v,k==='f'?P.f:P.b,gcU(m));
@@ -519,7 +523,7 @@ function gcResult(){
       gcGobLbl()}</button><button type="button" class="btn" data-gcforce>${t('gc_save_anyway')}</button></div></div>`:''}
     ${face('f',g.f,fv,g.nb?t('gc_nb_short'):t('gc_not_measured'))}${face('b',g.b,bv,t('gc_not_measured'))}
     ${!g.b?`<p class="small gc-warn">${t('gc_remind_b')} — <button type="button" class="linkbtn" data-gcgob>${gcGobLbl()}</button></p>`:''}
-    <h3 class="gc-sh">${t('gc_max')}</h3><ul class="gc-grades">${grades}</ul>
+    <h3 class="gc-sh">${t('gc_max')}</h3><ul class="gc-grades">${grades}${gcMeasureOnly()}</ul>
     <p class="small muted">${t('gc_approx')}</p>
     <details class="gc-elite"><summary>${t('gc_elite')}</summary><ul>${elite}</ul></details>
     <h3 class="gc-sh">${t('gc_edges')}</h3><p class="small muted">${t('gc_edges_d')}</p>${views('f')}${views('b')}${white}
