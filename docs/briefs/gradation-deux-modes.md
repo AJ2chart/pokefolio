@@ -87,7 +87,7 @@ Chaque étape doit baisser l'erreur sur le banc sans en faire monter une autre.
 
 **Étape 9 : comparaison avec les vraies notes** : champ facultatif « Centrage indiqué par la société », écart moyen affiché à partir de 3 cartes. Trois cartes gradées réelles servent de premier jeu de validation. → **14 déc. : partie app faite, non publiée ; jeu de validation en attente de cartes mesurables** (RETEX).
 
-**Étape 10 : mode photo fournie** (Wishlist) : section, import, checklist, libellés « indicatif ».
+**Étape 10 : mode photo fournie** (Wishlist) : section, import, checklist, libellés « indicatif ». → **14 déc. : coupée en 10a (moteur : photos de vendeur recadrées serré, fait, non publié) et 10b (section Wishlist)** (RETEX).
 
 **Étape 11 : CCC en mesure seule** : mesure affichée, mention « CCC ne publie pas de seuil chiffré », aucune pastille « Candidate », libellés CCC intégrés une fois vérifiés (étape 0).
 
@@ -268,3 +268,11 @@ _Référence v-164 et v-167 du banc, puis retours à noter ici (date, ce qui a m
 - Jeu utile : cartes photographiées par l'utilisateur dans l'app (pleine résolution), à bordure, mesurées **avant l'envoi** puis notées avec sous-note de centrage (BGS, CGC, CCC ; TAG idéal). Mesure à travers un boîtier : petit chantier à part si besoin.
 - Partie app : champ facultatif « Sous-note de centrage » (`grade.cs`, de 10 à 1 par demi-point) dans « Gradation & valeur manuelle » ; sur la fiche d'une carte gradée mesurée avant l'envoi, bloc « Centrage : mesure de l'app et note reçue » : prévision (note maximale du barème de la société, PSA / CGC / BGS ; « pas de barème chiffré » pour les autres), sous-note reçue, écart (« vu juste », « trop sévère », « trop indulgente »), écart moyen et tendance à partir de 3 cartes comparées (`GC_CMP_MIN`).
 - Tests permanents : partie `notes` (nettoyage, formulaire, prévisions des trois barèmes dont « Gem Mint 10 », écart, écart moyen), `ecrans` (tous les textes) ; 4 sabotages. Un bug trouvé par ces tests : le barème CGC nomme sa note « Gem Mint 10 » (lue maintenant par `gcGn`).
+
+**14 déc. 2026 — Étape 10a, photos de vendeur recadrées serré (non publié)**
+- Cause des 6 refus à tort (étape 0) : coin de la carte à 6 px du bord de la photo (750 × 1000), sous le seuil `GC_EDGE` (2 %) ; la règle C1 « contour au bord : ce n'est pas la carte » répond « étui » ou « recule un peu ». Juste en main (on peut reculer), faux pour une photo d'annonce.
+- Retenu, **en mode photo fournie seulement** (`gcFind(o, {photo:true})`, le mode en main et le scan ne changent pas) : un contour au bord aux proportions d'une carte (63/88 à ± `GC_PRAT` = 0,02 ; un étui rigide est à ≈ 0,04) est pris pour la carte, ses coins affinés sur les bords (`cgRefineEdges`).
+- Pourquoi l'affinage : au ras de la photo, l'affinage habituel des coins abandonne ; les coins restent au pixel près, et à cette définition 1 px vaut près de 2 points de centrage (erreur jusqu'à 2,6 points, hors fourchette). Affinés, ils tombent à 0,1 px des vrais coins.
+- Banc, groupe vendeur : 6 → 12 photos mesurées sur 12, erreur moyenne 0,48 → 0,42, maximale 1,0 → 1,1 (dans la tolérance), toutes dans leur fourchette. Références mises à jour (`PREC_REF` : vendeur 0,42 / 1,1 / 0 ; tout 0,33 / 1,3 / 0).
+- Limite : une pochette souple (66 × 91 mm, proportions proches de la carte) qui remplit la photo serait prise pour la carte ; un étui rigide qui remplit la photo est refusé, ou c'est la carte elle-même qui est trouvée et mesurée juste (banc : jamais un chiffre faux).
+- Tests permanents (partie `etuis`) : 3 cartes recadrées au ras, refusées en main, mesurées dans leur fourchette en photo fournie ; 3 étuis qui remplissent la photo, refusés ou mesurés juste ; 3 sabotages.

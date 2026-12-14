@@ -71,6 +71,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 - **Étape 5** (13 déc.) : bord extérieur mesuré essayé : gain seulement avec distorsion, perte ailleurs ; non gardé tel quel (validé), repris dans l'étape 6 pour les seules photos aux bords courbés.
 - **Étape 6** (13 déc.) : bords courbés détectés (`gcCurve`), fourchette élargie, bord extérieur mesuré dans ce cas seulement, conseil « recule un peu et zoome ×2 » ; non publié.
 - **Étape 7** (13 déc.) : 2ᵉ photo, carte tournée d'un demi-tour, proposée seulement en « Limite » ; moyenne des deux mesures (marge resserrée d'environ 25 %), « Mesure instable » si elles ne concordent pas ; non publié.
+- **Étape 10a** (14 déc.) : photos de vendeur recadrées serré mesurées en mode photo fournie (12 sur 12 au lieu de 6, erreur moyenne 0,42) ; non publié. Reste **10b** : section Wishlist, import, liste pour le vendeur, « indicatif ».
 - **Étape 9** (14 déc.) : sous-note de centrage d'une carte gradée, comparée à la prévision de l'app, écart moyen dès 3 cartes ; non publié. Jeu de validation en attente : cartes à bordure, photographiées dans l'app avant l'envoi.
 - **Étape 8** (13 déc.) : blanchiment repéré au recto aussi (bordures jaune, noire, argentée, rouge) ; bordure claire ou absente → « non vérifiable », jamais « RAS » ; non publié.
 - **Contraintes** : aucune photo gardée ni vidéo, rien d'envoyé ; CSP inchangée, aucun `on…=` ; textes FR et EN ; barèmes `GRADE_CENTER` changés seulement avec une source officielle datée.

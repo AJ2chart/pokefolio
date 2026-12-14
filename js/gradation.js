@@ -199,7 +199,7 @@ function gcWhitening(w,auto){
 // carte redressée. gcFind : photo → {C (coins proposés), nocard (rien trouvé : rectangle par défaut à placer)} ou {err} ;
 // err : 'cut' (carte coupée), 'small', 'etui' (carte dans un étui : mesure incertaine), 'recule' (contour au bord de la photo).
 // Principe (3 déc.) : mieux vaut aucune mesure qu'une mesure fausse.
-function gcFind(o){
+function gcFind(o,opt={}){
   let f=cgFindCard(o),d=null;
   // fond en bois ou à motifs (retour du 3 déc. : « Carte coupée ou introuvable ») : la tache de couleur touche le bord de la photo ; la
   // détection par les bords du scan prend alors le relais, précisée sur la photo entière. Carte dans un étui transparent : le plastique
@@ -214,6 +214,10 @@ function gcFind(o){
   // → elle est dans un étui ; sinon → reculer
   const near=C=>!!C&&C.some(([x,y])=>Math.min(x,y,o.w-x,o.h-y)<Math.min(o.w,o.h)*GC_EDGE);
   const outer=near(d?.corners)?d.corners:near(f.corners)?f.corners:null;
+  // photo fournie (vendeur, 14 déc., étape 10) : on ne peut pas reculer, et l'annonce est souvent recadrée au ras de la carte ; un contour
+  // au bord qui a les proportions d'une carte (63 × 88 mm) est la carte (un étui rigide, plus large, garde son refus) ; ses coins sont
+  // affinés sur les bords (au ras de la photo, le premier affinage abandonne, et 1 px y vaut près de 2 points de centrage)
+  if(outer&&opt.photo&&Math.abs(cgRatioOf(outer)-63/88)<GC_PRAT)return{C:cgRefineEdges(o,outer)||outer};
   if(outer)return{err:gcInner(d,outer,near)?'etui':'recule'};
   // aucune tache assez grande (fond uni sans carte…) : rectangle par défaut et « Carte non trouvée sur la photo : place ses 4 coins. »
   if(f.err==='cut'&&f.area==null)return{C:cgDefault(o.w,o.h),nocard:true};
@@ -240,8 +244,9 @@ function gcUncert(auto,q,tilt){
   return Math.round(10*Math.max(F.min,F.a+F.iqr*i+F.sharp*Math.max(0,F.s0-q.sharp)+F.tilt*Math.max(0,tilt-GC_GUIDE.tilt)))/10;
 }
 // tout automatique (tests et mesures) : coins trouvés puis mesure ; carte introuvable → 'nocard'
-function gcAnalyze(o){
-  const f=gcFind(o);if(f.err)return f;if(f.nocard)return{err:'nocard'};
+const GC_PRAT=0.02;   // écart toléré aux proportions 63/88 d'un contour au bord, en mode photo fournie (étui rigide 76/101 : 0,04)
+function gcAnalyze(o,opt){
+  const f=gcFind(o,opt);if(f.err)return f;if(f.nocard)return{err:'nocard'};
   return gcMeasure(o,f.C);
 }
 // photo prise de biais : un angle du quadrilatère hors de 90° ± GC_ANG, ou deux côtés opposés dans un rapport au-delà de GC_SIDE.

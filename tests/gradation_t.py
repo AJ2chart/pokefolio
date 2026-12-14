@@ -125,11 +125,11 @@ def empty_photo(bg=(38, 40, 46), W=1500, H=1900, noise=5, seed=7):
 
 def upload(data, name='photo.png'): return {'name': name, 'mimeType': 'image/png', 'buffer': data}
 
-MEASURE = """async b64=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+MEASURE = """async([b64,photo])=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
   const url=URL.createObjectURL(new Blob([u],{type:'image/png'})),img=new Image();await new Promise((a,b)=>{img.onload=a;img.onerror=b;img.src=url});
-  const r=gcAnalyze(cgPixels(img,GC_MAXPX));URL.revokeObjectURL(url);if(r.err)return{err:r.err};const m=gcRatio(r.auto.L);
+  const r=gcAnalyze(cgPixels(img,GC_MAXPX),{photo});URL.revokeObjectURL(url);if(r.err)return{err:r.err};const m=gcRatio(r.auto.L);
   return{nb:r.auto.nb,lr:m?m.lr/10:null,tb:m?m.tb/10:null,u:r.u,dist:r.dist,white:r.auto.nb?[]:gcWhitening(r.w,r.auto)}}"""
-def measure(pg, png): return pg.evaluate(MEASURE, base64.b64encode(png).decode())
+def measure(pg, png, photo=False): return pg.evaluate(MEASURE, [base64.b64encode(png).decode(), photo])   # photo : mode photo fournie (étape 10)
 # temps 1 puis 2, comme dans l'app : coins trouvés, biais, redressement par ces coins, lignes automatiques
 SKEWM = """async b64=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
   const url=URL.createObjectURL(new Blob([u],{type:'image/png'})),img=new Image();await new Promise((a,b)=>{img.onload=a;img.onerror=b;img.src=url});
@@ -176,9 +176,10 @@ PCENTERS = [(50, 50), (53, 48), (55, 45), (57, 52), (60, 44), (45, 62), (65, 50)
 # Référence (erreurs en points de centrage, sur G/D et H/B) relevée le 13 déc. 2026 avec le code de mesure de la v-167 (identique en v-181).
 # Une étape du chantier ne doit faire monter aucune de ces valeurs (tolérance : PREC_TOL), ni le nombre de mesures impossibles.
 PREC_REF = {'net': (0.26, 0.7, 0), 'inclinaison': (0.27, 0.8, 0), 'distorsion': (0.31, 0.8, 0), 'téléphone haut': (0.27, 0.6, 0),
-            'téléphone milieu': (0.36, 1.0, 0), 'téléphone entrée': (0.37, 1.0, 0), 'vendeur': (0.48, 1.0, 6),
-            'haute définition': (0.18, 0.5, 0), 'barillet fort': (0.57, 1.3, 0), 'tout': (0.33, 1.3, 6)}
+            'téléphone milieu': (0.36, 1.0, 0), 'téléphone entrée': (0.37, 1.0, 0), 'vendeur': (0.42, 1.1, 0),
+            'haute définition': (0.18, 0.5, 0), 'barillet fort': (0.57, 1.3, 0), 'tout': (0.33, 1.3, 0)}
 # 13 déc. : haute définition (étape 4, photo lue jusqu'à 4000 px) ; distorsion, vendeur, barillet fort et « tout » (étape 6, bords courbés)
+# 14 déc. : vendeur et « tout » (étape 10 : photos de vendeur lues en mode photo fournie, les 6 recadrées serré mesurées)
 PREC_TOL = (0.15, 0.3)   # (erreur moyenne, erreur maximale)
 PREC_GOAL = {'net': 0.5, 'distorsion': 1.0}   # objectif de fin du chantier (erreur maximale), affiché pour information
 
@@ -225,7 +226,7 @@ def precision(s, pg):
     """Erreur moyenne et maximale par groupe ; une mesure impossible (raison, recto sans bordure) compte à part."""
     st = {}
     for grp, lab, png, tl, tt in precision_set():
-        r = measure(pg, png); d = st.setdefault(grp, {'e': [], 'ko': []})
+        r = measure(pg, png, grp == 'vendeur'); d = st.setdefault(grp, {'e': [], 'ko': []})   # photos de vendeur : mode photo fournie (14 déc.)
         if r.get('err') or r.get('nb') or r.get('lr') is None: d['ko'].append(f'{lab} ({r.get("err") or "sans bordure"})'); continue
         d['e'] += [abs(r['lr'] - tl), abs(r['tb'] - tt)]; d.setdefault('u', []).append(r['u']); d['dist'] = d.get('dist', 0) + bool(r['dist'])
         if max(abs(r['lr'] - tl), abs(r['tb'] - tt)) > r['u']: d.setdefault('out', []).append(f'{lab} (erreur {max(abs(r["lr"] - tl), abs(r["tb"] - tt)):.1f} > ± {r["u"]})')
@@ -415,6 +416,20 @@ def body(s, only):
         for k, (lab, bc, bg) in enumerate([('Pokémon', (235, 200, 40), (40, 42, 48)), ('Magic', (18, 18, 20), (225, 225, 220))]):
             r = measure(pg, photo(card_img(55, 50, border=bc, seed=95 + k)[0], bg=bg, size=0.975, seed=95 + k))
             s.check(r.get('err') == 'recule', f'etuis: carte {lab} qui touche presque le bord de la photo → « Recule un peu », aucun centrage ({r})')
+        # 14 déc., étape 10 : en mode photo fournie (vendeur), la carte recadrée au ras de la photo est mesurée, en main elle reste refusée ;
+        # étui rigide qui remplit la photo, mode photo fournie : refusé, ou la carte elle-même mesurée juste ; jamais un chiffre faux
+        for k, (lab, bc, bg) in enumerate([('Pokémon', (235, 200, 40), (40, 42, 48)), ('Magic', (18, 18, 20), (225, 225, 220)), ('verso bleu', (32, 84, 190), (40, 42, 48))]):
+            im, tl, tt = card_img(55, 52, border=bc, seed=97 + k)
+            png = photo(im, bg=bg, W=750, H=1000, pts=pose3d(750, 1000, 0.86, 5, 'x', 4, (0.02, 0.01)), seed=97 + k, blur=0.7, noise=6, jpeg=60)
+            r0, r = measure(pg, png), measure(pg, png, True)
+            s.check(r0.get('err') in ('etui', 'recule'), f'etuis: carte {lab} recadrée au ras de la photo, en main → refusée ({r0})')
+            s.check(r.get('lr') is not None and abs(r['lr'] - tl) <= r['u'] and abs(r['tb'] - tt) <= r['u'],
+                    f'etuis: même photo en mode photo fournie → mesurée dans sa fourchette (vrai {tl}/{tt}) ({r})')
+        for k, (bg, tp, size, rot) in enumerate([('boisclair', 'epais', 0.9, 3), ('sombre', True, 0.9, 2), ('clair', 'epais', 0.88, -2)]):
+            im, tl, tt = card_img(55, 50, border=(196, 198, 204), seed=90 + k)
+            r = measure(pg, cs.photo(im, bg=bg, toploader=tp, seed=90 + k, size=size, rot=rot)[0], True)
+            ok = r.get('err') == 'etui' or (r.get('lr') is not None and abs(r['lr'] - tl) <= r['u'] and abs(r['tb'] - tt) <= r['u'])
+            s.check(ok, f'etuis: étui qui remplit la photo ({bg}, {size}), mode photo fournie → refusé ou mesuré juste (vrai {tl}/{tt}) ({r})')
         # C2 : étui au rebord clair sur fond sombre → reconnu (recto jaune, argent, verso bleu)
         for k, pose in enumerate([dict(rot=0, size=0.7), dict(rot=6, persp=0.04, size=0.66), dict(rot=-10, size=0.72), dict(rot=2, persp=0.02, size=0.74)]):
             for nm, bd in (('jaune', (235, 200, 40)), ('verso bleu', (32, 84, 190)), ('argent', (196, 198, 204))):
@@ -1141,6 +1156,9 @@ SABOTAGES = {
     'sous-note perdue':  {'js': [("...f.gcs.value?{cs:f.gcs.value}:{}", "")], 'only': 'notes'},
     'sous-note sale':    {'js': [("if(/^(10|[1-9](\\.5)?)$/.test(String(e.grade.cs)))", "if(1)")], 'only': 'notes'},
     'moyenne trop tôt':  {'js': [("const GC_CMP_MIN=3;", "const GC_CMP_MIN=2;")], 'only': 'notes'},
+    'vendeur refusé':    {'js': [("  if(outer&&opt.photo&&Math.abs(cgRatioOf(outer)-63/88)<GC_PRAT)return", "  if(0)return")], 'only': 'etuis'},
+    'vendeur grossier':  {'js': [("return{C:cgRefineEdges(o,outer)||outer};", "return{C:outer};")], 'only': 'etuis'},
+    'étui fourni':       {'js': [("const GC_PRAT=0.02;", "const GC_PRAT=0.2;")], 'only': 'etuis'},
     'marge fixe':        {'js': [('return Math.round(10*Math.max(F.min,', 'return 0.5;return Math.round(10*Math.max(F.min,')], 'only': 'precision'},
     'marge oubliée':     {'js': [('...Number.isInteger(x.u)&&x.u>=1&&x.u<=50?{u:x.u}:{}', '...{}')], 'only': 'donnees'},
     'barème PSA faux':   {'js': [("grades:[{g:'10',f:[55,60],b:75}", "grades:[{g:'10',f:[55,60],b:80}")], 'only': 'bareme'},
