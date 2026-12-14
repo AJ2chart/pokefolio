@@ -307,6 +307,38 @@ function gcSummary(g){
   const S=GRADE_CENTER.psa;
   return t('gc_sum',{g:r.g?`PSA ${r.g}`:t('gc_below',{g:`PSA ${S.grades[S.grades.length-1].g}`})})+(r.st==='lim'?` (${t('gc_lim')})`:'');
 }
+// Étape 9 (14 déc., brief gradation-deux-modes) : carte mesurée avant l'envoi puis gradée ; la sous-note de centrage reçue (grade.cs)
+// est comparée à la note maximale que permettait la mesure, sur le barème de la société (PSA, CGC, BGS ; les autres n'en publient pas)
+// → {co, cs, pred (note prévue, null si en dessous du barème), d (reçue − prévue), scale (barème connu), need (face manquante)}
+function gcVsGrade(e){
+  const co=e?.grade?.co,cs=e?.grade?.cs;if(!e?.gc||!co||e.status==='wish')return null;
+  const k=String(co).toLowerCase(),S=GRADE_CENTER[k],r=S?.ok?gcGrades(e.gc).find(x=>x.co===k):null;
+  if(!r)return{co,cs,scale:false};
+  if(r.need)return{co,cs,scale:true,need:r.need};
+  return{co,cs,scale:true,pred:r.g,lim:r.st==='lim',d:cs&&r.g!=null?Math.round((+cs-gcGn(r.g))*10)/10:null};
+}
+const GC_CMP_MIN=3;   // écart moyen affiché à partir de 3 cartes comparées (brief, étape 9)
+function gcCmpStats(){
+  const ds=collection.map(gcVsGrade).filter(x=>x&&x.d!=null).map(x=>x.d),n=ds.length;
+  return{n,abs:n?ds.reduce((a,d)=>a+Math.abs(d),0)/n:0,mean:n?ds.reduce((a,d)=>a+d,0)/n:0};
+}
+const gcNum=x=>String(Math.round(x*10)/10).replace('.',settings.lang==='fr'?',':'.');
+const gcGn=g=>+String(g).match(/\d+(\.\d+)?$/)[0];   // « Gem Mint 10 » (CGC) → 10
+const gcGt=g=>String(g).replace(/(\d)\.(\d)/,settings.lang==='fr'?'$1,$2':'$1.$2');
+// fiche d'une carte gradée mesurée avant l'envoi : prévision de l'app, sous-note reçue, écart, écart moyen
+function gcGradedBlock(c){
+  const v=gcVsGrade(c);if(!v)return '';
+  const S=GRADE_CENTER[String(v.co).toLowerCase()],last=S?.grades?.[S.grades.length-1]?.g;
+  const pred=!v.scale?t('gc_cmp_noscale',{co:esc(v.co)}):v.need?t(v.need==='b'?'gc_sum_need_b':'gc_sum_need_f'):t('gc_cmp_pred',{g:v.pred!=null?
+    `${S.name} ${gcGt(v.pred)}`:t('gc_below',{g:`${S.name} ${gcGt(last)}`})})+(v.lim?` (${t('gc_lim')})`:'');
+  const got=v.cs?t('gc_cmp_got',{g:gcNum(+v.cs)}):t('gc_cmp_add',{e:t('edit'),o:t('more_opts')});
+  const gap=v.d==null?'':v.d===0?t('gc_cmp_d0'):t(v.d>0?'gc_cmp_up':'gc_cmp_dn',{n:gcNum(Math.abs(v.d))});
+  const st=gcCmpStats(),avg=st.n>=GC_CMP_MIN?t('gc_cmp_avg',{n:st.n,a:gcNum(st.abs),s:t(st.mean>0.05?'gc_cmp_s_up':st.mean<-0.05?'gc_cmp_s_dn':'gc_cmp_s_0')})
+    :v.d!=null?t('gc_cmp_few',{n:st.n,m:GC_CMP_MIN}):'';
+  return `<div class="gc-top gc-cmp" role="group" aria-label="${esc(t('gc_cmp_t'))}"><b>📐 ${t('gc_cmp_t')}</b><span class="small">${
+    t('gc_checked_on',{d:fmtDate(c.gc.d)})} · ${pred}</span><span class="small">${got}${gap?` <b class="${v.d===0?'gc-ok':'gc-lim'}">${gap}</b>`:''}</span>${
+    avg?`<span class="small muted">${avg}</span>`:''}</div>`;
+}
 // en haut de la fiche (6 déc.) : un bouton bien visible par exemplaire possédé et non gradé ; résumé s'il est déjà vérifié
 function gcTopBlock(cs){
   const el=cs.filter(c=>!c.grade?.co&&c.status!=='wish');if(!el.length)return '';

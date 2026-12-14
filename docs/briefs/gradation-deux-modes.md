@@ -85,7 +85,7 @@ Chaque étape doit baisser l'erreur sur le banc sans en faire monter une autre.
 
 **Étape 8 : blanchiment au recto** (même méthode que le verso, `gcWhitening`). → **13 déc. : fait, non publié** (RETEX).
 
-**Étape 9 : comparaison avec les vraies notes** : champ facultatif « Centrage indiqué par la société », écart moyen affiché à partir de 3 cartes. Trois cartes gradées réelles servent de premier jeu de validation.
+**Étape 9 : comparaison avec les vraies notes** : champ facultatif « Centrage indiqué par la société », écart moyen affiché à partir de 3 cartes. Trois cartes gradées réelles servent de premier jeu de validation. → **14 déc. : partie app faite, non publiée ; jeu de validation en attente de cartes mesurables** (RETEX).
 
 **Étape 10 : mode photo fournie** (Wishlist) : section, import, checklist, libellés « indicatif ».
 
@@ -262,3 +262,9 @@ _Référence v-164 et v-167 du banc, puis retours à noter ici (date, ce qui a m
 - Données : `edges.f` (zones du recto) enregistré seulement s'il y en a ; sinon le format ne change pas (`edges: {b}`). Une ancienne version de l'app l'ignore sans erreur.
 - Limite : banc aux bordures nettes et unies ; sur de vrais rectos (holo, bordure argentée brillante, reflets près des bords), fausses alertes possibles, à revoir avec les vraies notes (étape 9).
 - Tests permanents : parties `blanchiment` (12 rectos), `recto` (parcours : repéré, non vérifiable, propre), `bareme`, `donnees`, `ecrans`, test d'intrusion ; 4 sabotages.
+
+**14 déc. 2026 — Étape 9, comparaison avec les vraies notes (partie app faite, non publiée)**
+- Premier jeu proposé : le même Mew ex 152/128 (illustration pleine) noté PSA 9, PCA 9,5 et CCC 10 (sous-note de centrage 9,5), en captures d'écran d'annonces. **Inutilisable** : carte à 400–600 px de large (moins de la moitié des 12 px/mm de l'app ; un point de centrage ≈ 0,06 mm, moins d'un demi-pixel), boîtier refusé comme prévu (« étui », « recule ») et ses reflets faussent les bords même avec les coins placés à la main, recto sans bordure (non mesurable), et seule CCC donne une sous-note de centrage (sans barème chiffré publié). Enseignement : la même carte reçoit 9, 9,5 et 10 selon la société.
+- Jeu utile : cartes photographiées par l'utilisateur dans l'app (pleine résolution), à bordure, mesurées **avant l'envoi** puis notées avec sous-note de centrage (BGS, CGC, CCC ; TAG idéal). Mesure à travers un boîtier : petit chantier à part si besoin.
+- Partie app : champ facultatif « Sous-note de centrage » (`grade.cs`, de 10 à 1 par demi-point) dans « Gradation & valeur manuelle » ; sur la fiche d'une carte gradée mesurée avant l'envoi, bloc « Centrage : mesure de l'app et note reçue » : prévision (note maximale du barème de la société, PSA / CGC / BGS ; « pas de barème chiffré » pour les autres), sous-note reçue, écart (« vu juste », « trop sévère », « trop indulgente »), écart moyen et tendance à partir de 3 cartes comparées (`GC_CMP_MIN`).
+- Tests permanents : partie `notes` (nettoyage, formulaire, prévisions des trois barèmes dont « Gem Mint 10 », écart, écart moyen), `ecrans` (tous les textes) ; 4 sabotages. Un bug trouvé par ces tests : le barème CGC nomme sa note « Gem Mint 10 » (lue maintenant par `gcGn`).

@@ -236,7 +236,7 @@ async function openSheet(lang,id,opts={}){
       <dl class="sh-facts">${fact(t('ex_value'),v!=null?fmtEur(v*q):'—')}${c.buy>0?fact(t('ex_paid'),fmtEur(c.buy*q)):''}${
         gain!=null?fact(t('ex_gain'),`${gain>=0?'+':'−'}${fmtEur(Math.abs(gain))} <small>${fmtPct(gain/(c.buy*q)*100)}</small>`,gain>=0?'pos':'neg'):''}</dl>
       ${sub?`<div class="sh-ex-sub">${sub}</div>`:''}
-    </div>${c.grade?.co?'':gcTopBlock([c])}${st.editing===c.uid?editor(c):''}`;
+    </div>${c.grade?.co?gcGradedBlock(c):gcTopBlock([c])}${st.editing===c.uid?editor(c):''}`;
   }
   function editor(c){
     const vs=[...new Set([...variants,c.variant])];

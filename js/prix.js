@@ -73,6 +73,7 @@ function extraFields(e={}){
   return `<details class="full extra" ${g.co||e.manual?'open':''}><summary>🏅 ${t('more_opts')}</summary><div class="form" style="margin-top:4px">
     <label>${t('grader')}<select name="gco"><option value="">${t('raw')}</option>${GRADERS.map(x=>`<option ${g.co===x?'selected':''}>${x}</option>`).join('')}</select></label>
     <label>${t('grade')}<select name="gg">${GRADES.map(x=>`<option ${(g.g||'10')===x?'selected':''}>${x}</option>`).join('')}</select></label>
+    <label>${t('gc_cs')}<select name="gcs"><option value="">${t('gc_cs_none')}</option>${GRADES.map(x=>`<option ${g.cs===x?'selected':''}>${x}</option>`).join('')}</select></label>
     <label>${t('cert')}<input maxlength="40" type="text" name="gcert" value="${esc(g.cert||'')}"></label>
     <label>${t('manual_value')}<input max="10000000" type="number" name="manual" min="0" step="0.01" value="${e.manual||''}" placeholder="${t('auto')}"></label>
     <p class="full small muted" style="margin:0">${t('extra_hint')}</p>
@@ -87,7 +88,8 @@ function readExtra(f,prev){
   const num=v=>parseFloat(String(v).replace(',','.'))||0;
   const co=f.gco.value,ap=num(f.aprice.value),dir=f.adir.value;
   const keepHit=prev?.alert&&prev.alert.dir===dir&&prev.alert.price===ap?prev.alert.hit:null;
-  return{grade:co?{co,g:f.gg.value,cert:f.gcert.value.trim()}:null,manual:num(f.manual.value),alert:dir&&ap?{dir,price:ap,hit:keepHit}:null};
+  // cs (14 déc.) : sous-note de centrage indiquée par la société, facultative ; comparée à la mesure de « Vérifier pour la gradation »
+  return{grade:co?{co,g:f.gg.value,cert:f.gcert.value.trim(),...f.gcs.value?{cs:f.gcs.value}:{}}:null,manual:num(f.manual.value),alert:dir&&ap?{dir,price:ap,hit:keepHit}:null};
 }
 // local notification: through the service worker when there is one (Chrome on Android refuses new Notification())
 function notifyLocal(title,body,url){

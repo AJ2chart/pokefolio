@@ -117,6 +117,8 @@ function cleanEntry(e){
   if(e.price){if(e.price.value!=null&&!(typeof e.price.value==='number'&&isFinite(e.price.value)&&e.price.value>=0))delete e.price.value;else if(e.price.value!=null)e.price.value=money(e.price.value)}
   if(e.alert){e.alert.price=money(e.alert.price);if(!['above','below'].includes(e.alert.dir))e.alert=null}
   if(e.manual!=null)e.manual=money(e.manual);
+  // sous-note de centrage (14 déc.) : texte de 1 à 10, par demi-point ; sinon oubliée
+  if(e.grade&&'cs' in e.grade){if(/^(10|[1-9](\.5)?)$/.test(String(e.grade.cs)))e.grade.cs=String(e.grade.cs);else delete e.grade.cs}
   if(e.gc!=null)e.gc=cleanGc(e.gc);
   for(const k of ['date','added','keptSince','keepSince','nameEn'])if(e[k]!=null&&typeof e[k]!=='number')e[k]=String(e[k]).slice(0,k==='nameEn'?300:40);
   if(e.prio!=null)e.prio=!!e.prio;

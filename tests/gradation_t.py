@@ -514,6 +514,7 @@ def body(s, only):
     if part('sansbordure') or part('parcours') or part('galerie'): parcours(s, only)
     if part('deuxieme'): deuxieme(s)
     if part('recto'): recto(s)
+    if part('notes'): notes(s)
     if part('camera'): camera(s)
     if part('donnees'): donnees(s)
     if part('ecrans'): ecrans(s)
@@ -635,6 +636,46 @@ def camera(s):
           return r.width<24||r.height<24||r.left<0||r.right>innerWidth+0.5||r.top<0||r.bottom>innerHeight+0.5?(e.textContent||e.className).trim().slice(0,30)+' '+Math.round(r.width)+'×'+Math.round(r.height):null}).filter(Boolean)""")
         s.check(not side and not bad, f'camera {vw}: rien ne déborde, conseil et boutons visibles ({bad})')
         pg.evaluate('closeModal()'); s.errors(pg, f'camera {vw}'); ctx.close()
+
+GMEAS = lambda lr: {'d': '2026-12-01', 'f': {'lr': lr, 'tb': 505, 'u': 8}, 'b': {'lr': 550, 'tb': 520, 'u': 8}, 'edges': {'b': []}, 'chk': [True] * 4, 'nb': False}
+def notes(s):
+    # 14 déc., étape 9 : sous-note de centrage (grade.cs) d'une carte mesurée avant l'envoi, comparée à la note maximale prévue par l'app ;
+    # écart moyen à partir de 3 cartes comparées. Prévisions (marge ± 0,8) : BGS 52/48 → 9,5 ; PSA 58/42 → 10 (limite) ; CGC 52/48 → 10.
+    coll = [entry(1, grade={'co': 'BGS', 'g': '9.5', 'cert': '1'}, gc=GMEAS(520)), entry(2, grade={'co': 'PSA', 'g': '9', 'cert': '2', 'cs': '9'}, gc=GMEAS(580)),
+            entry(3, grade={'co': 'CCC', 'g': '10', 'cert': '', 'cs': '9.5'}, gc=GMEAS(520)), entry(4, grade={'co': 'CGC', 'g': '10', 'cert': '', 'cs': '10'}, gc=GMEAS(520)),
+            entry(5, grade={'co': 'PSA', 'g': '10', 'cert': '', 'cs': 'x'}), entry(6)]
+    ctx, pg = s.page(412, 915, coll=coll)
+    T = lambda k, **v: pg.evaluate('([k,v])=>t(k,v)', [k, v])
+    clean = lambda cs: pg.evaluate('c=>cleanEntry({uid:"z1",cardId:"sv01-001",name:"x",grade:{co:"BGS",g:"9.5",cs:c}}).grade.cs??null', cs)
+    for cs, want in (('9.5', '9.5'), ('10', '10'), (9.5, '9.5'), ('1', '1'), ('0', None), ('10.5', None), ('9.25', None), ('<b>', None), (None, None)):
+        s.check(clean(cs) == want, f'notes: sous-note {cs!r} → {want!r} ({clean(cs)!r})')
+    s.check('cs' not in pg.evaluate("collection.find(e=>e.uid==='u5').grade"), 'notes: sous-note invalide oubliée au chargement')
+    def fiche(uid):
+        pg.evaluate('u=>{closeModal();openEntry(u)}', uid); pg.wait_for_selector(f'[data-edit="{uid}"]', timeout=15000); pg.wait_for_timeout(150)
+        return pg.inner_text('.gc-cmp') if pg.locator('.gc-cmp').count() else None
+    few = lambda n: T('gc_cmp_few', n=n, m=3)
+    txt = fiche('u1')
+    s.check(txt and T('gc_cmp_pred', g='BGS 9,5') in txt and T('gc_cmp_add', e=T('edit'), o=T('more_opts')) in txt and few(2) not in txt,
+            f'notes: BGS sans sous-note → prévision « BGS 9,5 », invitation à l\'ajouter ({txt!r})')
+    txt = fiche('u2')
+    s.check(txt and T('gc_cmp_got', g='9') in txt and T('gc_cmp_dn', n='1') in txt and few(2) in txt,
+            f'notes: PSA, sous-note 9 pour une prévision de 10 → « plus basse de 1 », écart moyen pas encore (2 sur 3) ({txt!r})')
+    txt = fiche('u3'); s.check(txt and T('gc_cmp_noscale', co='CCC') in txt and T('gc_cmp_got', g='9,5') in txt, f'notes: CCC → pas de barème, sous-note montrée ({txt!r})')
+    txt = fiche('u4'); s.check(txt and T('gc_cmp_d0') in txt and T('gc_cmp_pred', g='CGC Gem Mint 10') in txt, f'notes: CGC 10 prévu, 10 reçu → « vu juste » ({txt!r})')
+    s.check(fiche('u5') is None and fiche('u6') is None, 'notes: carte gradée non mesurée, carte non gradée → pas de comparaison')
+    # la sous-note s'ajoute dans le formulaire de l'exemplaire ; elle déclenche l'écart moyen (3 cartes comparées)
+    fiche('u1'); pg.click('[data-edit="u1"]'); pg.wait_for_selector('.sh-editor [name="gcs"]')
+    opts = pg.evaluate("[...document.querySelectorAll('.sh-editor [name=gcs] option')].map(o=>o.value)")
+    s.check(opts == [''] + pg.evaluate('GRADES') and pg.input_value('.sh-editor [name="gcs"]') == '', f'notes: champ « Sous-note de centrage » facultatif, de 10 à 1 ({opts})')
+    pg.select_option('.sh-editor [name="gcs"]', '9.5'); pg.evaluate("document.querySelector('.sh-editor').requestSubmit()"); pg.wait_for_timeout(300)
+    s.check(pg.evaluate("collection.find(e=>e.uid==='u1').grade") == {'co': 'BGS', 'g': '9.5', 'cert': '1', 'cs': '9.5'}, 'notes: sous-note enregistrée avec la note')
+    txt = fiche('u1'); avg = T('gc_cmp_avg', n=3, a='0,3', s=T('gc_cmp_s_dn'))
+    s.check(txt and T('gc_cmp_d0') in txt and avg in txt, f'notes: 3 cartes comparées (écarts 0, −1, 0) → « {avg} » ({txt!r})')
+    pg.click('[data-edit="u1"]'); pg.wait_for_selector('.sh-editor [name="gcs"]'); s.check(pg.input_value('.sh-editor [name="gcs"]') == '9.5', 'notes: sous-note reprise à la modification')
+    pg.select_option('.sh-editor [name="gcs"]', ''); pg.evaluate("document.querySelector('.sh-editor').requestSubmit()"); pg.wait_for_timeout(300)
+    s.check('cs' not in pg.evaluate("collection.find(e=>e.uid==='u1').grade"), 'notes: sous-note retirée → plus enregistrée')
+    s.errors(pg, 'notes')
+    ctx.close()
 
 def recto(s):
     # 13 déc., étape 8 : blanchiment au recto, même méthode que le verso ; repéré → signalé, entouré, enregistré, « À vérifier » ;
@@ -959,7 +1000,8 @@ def donnees(s):
     s.errors(pg, 'donnees'); ctx.close()
 
 # textes conditionnels de la vérification : chacun doit apparaître au moins une fois dans les écrans ci-dessous
-COND = ['scan_nocard', 'gc_skew_q', 'gc_sk_mark', 'gc_dist', 'gc_white_ok_f', 'gc_white_nv', 'gc_2nd', 'gc_2nd_d', 'gc_2nd_tip', 'gc_2nd_done', 'gc_2nd_unstable',
+COND = ['scan_nocard', 'gc_skew_q', 'gc_sk_mark', 'gc_dist', 'gc_cmp_pred', 'gc_cmp_noscale', 'gc_cmp_got', 'gc_cmp_add', 'gc_cmp_d0', 'gc_cmp_up', 'gc_cmp_dn',
+        'gc_cmp_avg', 'gc_cmp_s_up', 'gc_cmp_s_dn', 'gc_cmp_s_0', 'gc_cmp_few', 'gc_white_ok_f', 'gc_white_nv', 'gc_2nd', 'gc_2nd_d', 'gc_2nd_tip', 'gc_2nd_done', 'gc_2nd_unstable',
         'gc_sk_short', 'gc_sum', 'gc_sum_need_b', 'gc_live_leg', 'gc_nb_f', 'gc_nb_b', 'gc_need_b', 'gc_by_f', 'gc_by_b', 'gc_by_fb', 'gc_lim',
         'gc_below', 'gc_fna', 'gc_bgs_sub', 'gc_white_ok', 'gc_white_ko',
         'gc_white_na', 'gc_yes', 'gc_miss', 'gc_na', 'gc_unk', 'gc_remind_b', 'gc_noback_q', 'gc_err_blur', 'gc_err_glare', 'gc_err_cut', 'gc_err_small',
@@ -986,7 +1028,9 @@ def ecrans(s):
         where = f'ecrans {vw} {theme} {lang}{" safe" if safe else ""}'
         coll = [entry(1, name=long, setName=long), entry(2, gc={'d': '2026-12-01', 'f': {'lr': 520, 'tb': 505}, 'b': {'lr': 600, 'tb': 550}, 'edges': {'b': []},
                 'chk': [True] * 4, 'nb': False, 'st': 'cand'}), entry(3, gc={'d': '2026-11-30', 'f': None, 'b': None, 'edges': {'b': []}, 'chk': [False] * 4, 'nb': True}),
-                entry(4, gc={'d': '2026-12-06', 'f': {'lr': 560, 'tb': 505, 'sk': True}, 'b': {'lr': 600, 'tb': 550}, 'edges': {'b': []}, 'chk': [True] * 4, 'nb': False})]
+                entry(4, gc={'d': '2026-12-06', 'f': {'lr': 560, 'tb': 505, 'sk': True}, 'b': {'lr': 600, 'tb': 550}, 'edges': {'b': []}, 'chk': [True] * 4, 'nb': False}),
+                entry(5, grade={'co': 'BGS', 'g': '9.5', 'cert': ''}, gc=GMEAS(520)), entry(6, grade={'co': 'PSA', 'g': '9', 'cert': '', 'cs': '9'}, gc=GMEAS(580)),
+                entry(7, grade={'co': 'Collect Aura', 'g': '10', 'cert': '', 'cs': '9.5'}, gc=GMEAS(520)), entry(8, grade={'co': 'CGC', 'g': '10', 'cert': '', 'cs': '10'}, gc=GMEAS(520))]
         ctx, pg = s.page(vw, vh, coll=coll, settings={'lang': lang, 'theme': theme, 'hidePrices': safe})
         texts = []
         def look(label):
@@ -999,6 +1043,10 @@ def ecrans(s):
             nm = pg.evaluate(NAMES); s.check(not nm, f'{where} | {label}: chaque bouton et case a un nom {nm}')
         try:
             look('collection (pastilles)')
+            # 14 déc., étape 9 : comparaison de la sous-note de centrage (prévision, sous-note, écart, écart moyen et tendance)
+            for uid, js in (('u5', ''), ('u6', ''), ('u7', ''), ('u8', ''), ('u5', "u5.grade.cs='10'"), ('u6', "u6.grade.cs='10'"), ('u8', "u5.grade.cs='9.5'")):
+                pg.evaluate(f"()=>{{const u5=collection.find(e=>e.uid==='u5'),u6=collection.find(e=>e.uid==='u6');{js}}}")
+                pg.evaluate('u=>{closeModal();openEntry(u)}', uid); pg.wait_for_selector('.gc-cmp'); look(f'fiche gradée {uid} {js}')
             for uid in ('u2', 'u3', 'u4', 'u1'):
                 pg.evaluate('u=>{closeModal();openEntry(u)}', uid); pg.wait_for_selector(f'[data-gcgo="{uid}"]'); look(f'fiche {uid}')
             pg.click('[data-gcgo]'); pg.wait_for_selector('#gcBox'); look('recto (consignes)')
@@ -1040,7 +1088,7 @@ def ecrans(s):
             pg.evaluate("GC.f.white=['tl','b'];gcDraw()"); look('blanchiment au recto'); pg.evaluate("GC.f.white=null;gcDraw()"); look('recto non vérifiable')
             s.errors(pg, where)
         except Exception as ex: s.check(False, f'{where}: ' + str(ex).split('\n')[0][:200])
-        T = lambda k: pg.evaluate('k=>t(k,{n:2,d:"§",z:"§",g:"§",f:"§"})', k)
+        T = lambda k: pg.evaluate('k=>t(k,{n:k.startsWith("gc_cmp")?"§":2,d:"§",z:"§",g:"§",f:"§",co:"§",e:"§",o:"§",a:"§",s:"§",m:"§"})', k)
         for k in COND:
             parts = [p for p in re.split(r'§|\(s\)', T(k)) if len(p.strip()) > 3]
             if parts and all(any(p in x for x in texts) for p in parts): shown.add(k)
@@ -1089,6 +1137,10 @@ SABOTAGES = {
     'bordure claire RAS': {'js': [("  if(Object.values(B).some(b=>lum(b)>GC_WLIGHT))return null;\n", "")], 'only': 'blanchiment'},
     'recto hors statut': {'js': [("const clean=!(g.edges?.b?.length||g.edges?.f?.length)", "const clean=!(g.edges?.b?.length)")], 'only': 'bareme'},
     'recto oublié':      {'js': [("...zf.length?{f:zf}:{}}", "}")], 'only': 'donnees'},
+    'écart à l\'envers': {'js': [("Math.round((+cs-gcGn(r.g))*10)/10", "Math.round((gcGn(r.g)-cs)*10)/10")], 'only': 'notes'},
+    'sous-note perdue':  {'js': [("...f.gcs.value?{cs:f.gcs.value}:{}", "")], 'only': 'notes'},
+    'sous-note sale':    {'js': [("if(/^(10|[1-9](\\.5)?)$/.test(String(e.grade.cs)))", "if(1)")], 'only': 'notes'},
+    'moyenne trop tôt':  {'js': [("const GC_CMP_MIN=3;", "const GC_CMP_MIN=2;")], 'only': 'notes'},
     'marge fixe':        {'js': [('return Math.round(10*Math.max(F.min,', 'return 0.5;return Math.round(10*Math.max(F.min,')], 'only': 'precision'},
     'marge oubliée':     {'js': [('...Number.isInteger(x.u)&&x.u>=1&&x.u<=50?{u:x.u}:{}', '...{}')], 'only': 'donnees'},
     'barème PSA faux':   {'js': [("grades:[{g:'10',f:[55,60],b:75}", "grades:[{g:'10',f:[55,60],b:80}")], 'only': 'bareme'},
