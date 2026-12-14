@@ -714,7 +714,8 @@ def fournie(s):
             'fournie: carte de la Wishlist → « Vérifier avec les photos du vendeur » dans sa fiche')
     pg.click('[data-gcgo="u1"]'); pg.wait_for_selector('#gcBox [data-gcgal]')
     txt = pg.inner_text('#gcBox')
-    s.check(pg.locator('#gcBox [data-gcphoto]').count() == 0 and pg.locator('#gcFile').count() == 0 and pg.inner_text('[data-gcgal]').strip().endswith(T('gc_imp_f')),
+    s.check(pg.locator('#gcBox [data-gcphoto]').count() == 0 and pg.locator('#gcFile').count() == 0 and pg.inner_text('[data-gcgal]').strip().endswith(T('gc_imp_f'))
+            and pg.evaluate("!document.getElementById('gcGal').hasAttribute('capture')"),
             'fournie: import seulement (pas d\'appareil photo), « Importer la photo du recto »')
     s.check(T('gc_seller_t') in txt and all(T(k) in txt for k in ('gc_seller_1', 'gc_seller_2', 'gc_seller_3', 'gc_seller_4')), 'fournie: liste à demander au vendeur affichée')
     pg.click('[data-gccopy]'); pg.wait_for_timeout(300)
@@ -1190,7 +1191,11 @@ SABOTAGES = {
     'camera allumee':    {'js': [("const cancel=m.querySelector('[data-sclcancel]');if(cancel)cancel.onclick=()=>{stop();", "const cancel=m.querySelector('[data-sclcancel]');if(cancel)cancel.onclick=()=>{"),
                                  ("{childList:true,subtree:!!opt.host}", "{childList:true}")], 'only': 'camera'},
     'galerie absente':   {'js': [("}<button type=\"button\" class=\"btn\" data-gcgal>", "}<button type=\"button\" class=\"btn\" style=\"display:none\" data-gcgal>")], 'only': 'galerie'},
-    'galerie camera':    {'js': [('<input type="file" accept="image/*" id="gcGal" hidden>', '<input type="file" accept="image/*" capture="environment" id="gcGal" hidden>')], 'only': 'galerie'},
+    # (14 déc.) l'étape des photos du vendeur a aussi une entrée gcGal : le sabotage vise celle de la vérification en main
+    'galerie camera':    {'js': [('id="gcFile" hidden><input type="file" accept="image/*" id="gcGal" hidden>',
+                                  'id="gcFile" hidden><input type="file" accept="image/*" capture="environment" id="gcGal" hidden>')], 'only': 'galerie'},
+    'vendeur camera':    {'js': [("${t('gc_busy')}</p>`:`<input type=\"file\" accept=\"image/*\" id=\"gcGal\" hidden>",
+                                  "${t('gc_busy')}</p>`:`<input type=\"file\" accept=\"image/*\" capture=\"environment\" id=\"gcGal\" hidden>")], 'only': 'fournie'},
     'galerie muette':    {'js': [("gal.onchange=()=>{const fl=gal.files?.[0];if(fl)gcPhoto(GC.step,fl)}", "gal.onchange=()=>{}")], 'only': 'galerie'},
     'galerie heic':      {'js': [("r={err:/hei[cf]/i.test(", "r={err:0&&/hei[cf]/i.test(")], 'only': 'galerie'},
     'bois introuvable':  {'js': [("    if(f.err==='cut')f={corners:cgRefineEdges(o,d.corners)||d.corners}}else d=null}", "    }else d=null}")], 'only': 'bois'},
@@ -1207,7 +1212,7 @@ SABOTAGES = {
     'précision perdue':  {'js': [('return{lr:Math.round(Math.max(l,r)/(l+r)*1000)', 'return{lr:Math.round(Math.max(l,r)/(l+r)*1012)')], 'only': 'precision'},
     'ratio faux':        {'js': [('return{lr:Math.round(Math.max(l,r)/(l+r)*1000)', 'return{lr:Math.round(Math.max(l,r)/(l+r)*1040)')], 'only': 'mesure'},
     'bords grossiers':   {'js': [('  C=cgOrder(cgRefine(o,C,bg,S,thr)||C);', '  C=cgOrder(C);')], 'only': 'mesure'},
-    'verso ignoré':      {'js': [('const sf=fv==null?\'na\':gcFaceState(fv,gr.f),sb=gcFaceState(bv,gr.b);', "const sf=fv==null?'na':gcFaceState(fv,gr.f),sb='ok';")], 'only': 'faces'},
+    'verso ignoré':      {'js': [('const sf=fv==null?\'na\':gcFaceState(fv,gr.f,fu),sb=gcFaceState(bv,gr.b,bu);', "const sf=fv==null?'na':gcFaceState(fv,gr.f,fu),sb='ok';")], 'only': 'faces'},
     'pas de limite':     {'js': [("return v+u<=a?'ok':v-u>Math.max(a,b)?'ko':'lim';", "return v<=b?'ok':'ko';")], 'only': 'faces'},
     'fourchette ignorée': {'js': [("return v+u<=a?'ok':v-u>Math.max(a,b)?'ko':'lim';", "return v<=a?'ok':v-u>Math.max(a,b)?'ko':'lim';")], 'only': 'precision'},
     'courbure ignorée':  {'js': [('const GC_DIST={curve:1.0,', 'const GC_DIST={curve:99,')], 'only': 'precision'},
