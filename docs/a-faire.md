@@ -4,7 +4,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 
 **Idées qui arrivent en cours de route** : une idée rejoint un lot seulement si elle touche le même écran ou le même code **et** ne change pas le critère de fin du lot. Sinon elle va dans « 8. Plus tard ». Vérifie les deux conditions à chaque ajout.
 
-**Statut au 14 déc. 2026** : v-183 en ligne (lot 1, prix plus fiables). Lot 2 : étape 0 faite, en attente de la décision de l'utilisateur.
+**Statut au 14 déc. 2026** : v-183 en ligne (lot 1, prix plus fiables). Lot 2 : étape 1a faite (données du scellé, chaque nuit) ; reste 1b à 1d.
 
 ---
 
@@ -29,7 +29,12 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 - **Brief** : `docs/briefs/scelle-pokemon-fr.md`. S'il n'est pas encore dans le dépôt, le demander à l'utilisateur avant de commencer.
 - **Étape 0** (fait par Claude, sans action de l'utilisateur) : un script dans `tools/` récupère les fichiers publics de Cardmarket (sans compte), compte le scellé Pokémon et voit si le FR est séparé. Compte rendu dans le RETEX du brief, puis arrêt : l'utilisateur décide avant l'étape 1. Seul cas où l'utilisateur intervient : si la source n'est pas accessible depuis l'environnement de Claude Code.
 - **Fait le 14 déc.** : étape 0 (`tools/scelle-etape0.mjs`, compte rendu dans le RETEX du brief) : source téléchargeable sans compte, 5 289 produits, **le FR n'est pas séparé** (prix toutes langues), CGU à lire par l'utilisateur (page anti-robots).
-- **Critère de fin** : compte rendu de l'étape 0 écrit, puis décision de l'utilisateur avant l'étape 1.
+- **Étape 1 (accord du 14 déc., quatre adaptations, voir `docs/decisions.md`)**, en 4 morceaux d'une heure, dans l'ordre :
+  - **1a. Données** — fait le 14 déc. : `tools/scelle-pk.mjs` écrit `data/scelle-pk.json` chaque nuit (tâche « Produits scellés »), 4 561 produits dont 1 817 reliés à 144 extensions FR ; test `tests/scelle_t.mjs` (11 cas, sabotages attrapés).
+  - **1b. Ajouter** : sélecteur Cartes / Produits scellés (Pokémon), recherche FR et EN, filtres type / extension, tri par date, pictogrammes par type (`icons.js`), ajout rapide et Annuler ; nouveau type d'exemplaire `kind:'sealed'` validé à l'import et à la synchro (anciennes versions vérifiées, `MIN_VERSION` seulement avec accord) ; `sw.js` pour le fichier.
+  - **1c. Collection, fiche simplifiée, Valeur (« dont scellé »), export (colonne « type »)**, pastille « i » toutes langues.
+  - **1d. Wishlist et alertes, hors ligne, données extrêmes (1 500 cartes + 200 scellés)**, 320 / 412 / 1366, Mode Safe, puis contrôle béton et accord avant `git push`.
+- **Critère de fin** : celui de la section « Fin » du brief.
 
 ## 3. Formulaire « Ajouter un exemplaire » et « Modifier »
 

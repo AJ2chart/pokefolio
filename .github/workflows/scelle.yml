@@ -1,0 +1,27 @@
+# Produits scellés Pokémon (voir tools/scelle-pk.mjs) : data/scelle-pk.json mis à jour chaque nuit, commité seulement s'il a changé.
+name: Produits scellés
+on:
+  schedule: [{ cron: '43 4 * * *' }]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: scelle, cancel-in-progress: false }
+jobs:
+  scelle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tests/scelle_t.mjs
+      - run: node tools/scelle-pk.mjs
+      - name: Enregistrer le fichier
+        run: |
+          git config user.name "gleamvault-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/scelle-pk.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Produits scellés (mise à jour automatique)"
+          for i in 1 2 3; do git pull --rebase -q && git push && exit 0; sleep 5; done
+          exit 1

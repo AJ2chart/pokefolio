@@ -9,6 +9,7 @@
 - `icons.js` : les dessins SVG (drapeaux, onglets, icônes des Réglages, mot de passe, roue des bonnes affaires, logo de partage), chargé avant `js/`.
 - `js/*.js` : l'application, en 13 fichiers (voir « Carte du code »), ex-`app.js` découpé le 1er déc. 2026 sans rien réécrire (+ `js/gradation.js` le même jour, `js/cardgeom.js` le 2 déc.). `boot.js` : démarrage (police, écran de lancement). `sw.js` : service worker (cache `gleamvault-vNN`, à incrémenter si `sw.js`, les icônes, le manifeste ou la liste des fichiers changent ; il garde les fichiers versionnés `?v=` de la page, `.js` et `.css`).
 - `supabase/*.sql` : tables et règles d'accès (lancées à la main par l'utilisateur dans Supabase). `supabase/functions/notify-prices/` : éditer `src/`, puis `node tools/build-push.mjs` génère `index.ts` (à coller dans Supabase par l'utilisateur).
+- `data/scelle-pk.json` : produits scellés Pokémon (Cardmarket + extensions TCGdex), écrit chaque nuit par `tools/scelle-pk.mjs` (tâche `.github/workflows/scelle.yml`, test `tests/scelle_t.mjs`) ; une ligne = [id Cardmarket, nom EN, type, extension TCGdex, date d'ajout, tendance €] ; `x` : extension → [nom FR, nom EN, date de sortie]. `tools/scelle-etape0.mjs` : vérification de la source (étape 0). Pas encore lu par l'app.
 
 Lignes de plus de ~200 caractères tolérées (règle d'écriture de `CLAUDE.md`) : Restent plus longues : des textes de `i18n.js`, quelques règles de `styles.css`, deux tracés de `icons.js`, et ≈ 250 lignes anciennes de `js/` (toutes sous 500).
 

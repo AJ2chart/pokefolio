@@ -51,4 +51,11 @@ Script : `node tools/scelle-etape0.mjs [dossier]` (rapport à l'écran, rien d'�
 - **Conditions d'utilisation : non lues.** Les pages de `www.cardmarket.com` (fichiers et CGU) renvoient la page anti-robots (Cloudflare) : à lire par l'utilisateur, en particulier sur la réutilisation et l'affichage des prix dans une autre app.
 - **Recommandation** : continuer avec cette source, en adaptant : (1) pastille « i » « prix Cardmarket, toutes langues confondues » ; (2) noms des produits en anglais, donc nom FR de l'extension à relier (piste : les cartes de l'extension, que le fichier des singles relie au même id, à vérifier à l'étape 1), sinon recherche en anglais seulement ; (3) tri par date d'ajout plutôt que par date de sortie, ou date de sortie reprise de l'extension reliée ; (4) écarter les pièces (Coins) et les lots, qui ne sont pas du scellé à suivre, si l'utilisateur est d'accord.
 
+### Étape 1a — données (14 déc. 2026)
+- `tools/scelle-pk.mjs`, chaque nuit à 4 h 43 UTC (`.github/workflows/scelle.yml`, qui lance d'abord `tests/scelle_t.mjs`). Fichier `data/scelle-pk.json` : 374 Ko, 4 561 produits (pièces et lots écartés).
+- Liaison aux extensions : nom de l'extension TCGdex (EN) au début du nom du produit, décidée par la majorité des produits d'une même extension Cardmarket. 1 817 produits reliés à 144 extensions, avec nom FR et date de sortie (une requête TCGdex par extension reliée). Le reste (tins, collections génériques, éditions asiatiques) n'a pas d'extension : recherche sur le nom anglais.
+- Garde-fous : noms d'extension de 3 lettres ou moins ignorés (« XY », « 151 ») ; éditions asiatiques (JP, chinois, coréen, ID/TH) jamais reliées ; un produit ajouté depuis 2023 plus de 5 ans après la sortie de l'extension est un homonyme (ex. « Generations Start Decks » 2025). Une première règle à 3 ans écartait à tort les anciennes extensions : Cardmarket a ajouté en masse ses anciens produits entre 2015 et 2022.
+- Jamais de fichier cassé : source illisible, trop courte, chute de plus de 20 % du nombre de produits ou fichier de plus de 3 Mo → fichier de la veille gardé ; TCGdex en panne → liens de la veille repris.
+- Point à surveiller : le `fetch` de Node ne passe pas par le proxy de Claude Code sans `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt` (inutile sur GitHub).
+
 _Retours à noter ici._
