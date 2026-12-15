@@ -41,6 +41,7 @@ def typing(pg, q):
     pg.fill('#slq', q); pg.wait_for_timeout(350)
 
 def ajouter(s):
+    CALLS.clear()
     ctx, pg = sealed_view(s)
     pg.wait_for_selector('#slgrid .tile')
     s.check(pg.locator('.kindseg [data-kind="sealed"].on').count() == 1, 'ajouter : sélecteur « Produits scellés » actif')
