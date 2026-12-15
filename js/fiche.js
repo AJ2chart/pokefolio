@@ -28,6 +28,7 @@ async function openCard(lang,id){
 }
 function openEntry(uid){
   const e=collection.find(x=>x.uid===uid);if(!e)return;
+  if(isSealed(e))return openSealedSheet(e);   // fiche simplifiée du scellé (js/scelle.js)
   openSheet(e.lang,e.cardId,{focus:uid});
 }
 

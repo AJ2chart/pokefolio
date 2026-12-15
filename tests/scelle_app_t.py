@@ -1,10 +1,12 @@
 # Produits scellés dans l'app, étape 1b (brief docs/briefs/scelle-pokemon-fr.md) : Ajouter → « Produits scellés ».
-#   python3 tests/scelle_app_t.py [--slow] [--selftest] [--only ajouter|donnees|ancienne]
+#   python3 tests/scelle_app_t.py [--slow] [--selftest] [--only ajouter|donnees|collection|ancienne]
 # ajouter  : sélecteur Cartes / Produits scellés (Pokémon seulement), recherche FR et EN (mots au début d'un mot), filtres type
 #            et extension, tri par date, ajout rapide + Annuler, ajout détaillé (quantité, prix d'achat, date), wishlist,
 #            320 et 412 px sans débordement, champ de recherche jamais sous le clavier, FR / EN
 # donnees  : exemplaire `kind:'sealed'` validé (champs inconnus rejetés, id piégé refusé), prix pris dans le fichier de la nuit,
 #            jamais demandé à TCGdex ; fichier absent hors ligne → message clair, fichier gardé → liste hors ligne
+# collection : vignette (pictogramme), filtre Tout / Cartes / Scellé, fiche simplifiée (tendance et date, achat, plus-value, « i »,
+#            lien Cardmarket, historique, Modifier, Supprimer + Annuler, « Je l'ai »), Valeur « dont scellé », export « type », Mode Safe, EN
 # ancienne : la version publiée juste avant le scellé reçoit ces exemplaires (synchro) : aucune erreur, exemplaires gardés tels quels
 import functools, http.server, json, os, subprocess, tempfile, threading
 from commun import Suite, main, entry, tcgdex, card_pictures, ROOT
@@ -192,7 +194,82 @@ def ancienne(s):
     s.check(not errs, 'ancienne : aucune erreur de script' + ('' if not errs else ' — ' + ' | '.join(errs)[:300]))
     ctx.close(); srv.shutdown()
 
+SEALED = {'uid': 's1', 'kind': 'sealed', 'cardId': 'cm:798930', 'lang': 'fr', 'name': 'Prismatic Evolutions Elite Trainer Box', 'setId': 'sv08.5',
+          'setName': 'Évolutions Prismatiques', 'ptype': 'etb', 'status': 'owned', 'qty': 2, 'buy': 100, 'date': '2026-11-02', 'added': 5, 'upd': 5,
+          'price': {'value': 144.81, 'updated': '2026-12-12'}, 'hist': [{'d': '2026-12-01', 'v': 130}, {'d': '2026-12-12', 'v': 144.81}]}
+SEALED_W = {**SEALED, 'uid': 's2', 'cardId': 'cm:271900', 'name': 'Jungle Booster Box', 'setId': 'base2', 'setName': 'Jungle', 'ptype': 'display',
+            'status': 'wish', 'qty': 1, 'buy': 0, 'price': {'value': 9000, 'updated': '2026-12-12'}}
+
+def collection_(s):
+    coll = [entry(1), entry(2), SEALED, SEALED_W]
+    for vw in (320, 412):
+        ctx, pg = s.page(vw=vw, coll=coll, fakes={'api.tcgdex.net': tcgdex_no_cm})
+        tile = pg.locator('[data-uid="s1"]')
+        s.check(tile.locator('.sl-ic').count() == 1 and 'ETB' in tile.inner_text() and 'Évolutions Prismatiques' in tile.inner_text(),
+                f'collection {vw} px : vignette du scellé avec pictogramme, type et extension')
+        out = pg.evaluate("""(t=>{const r=t.getBoundingClientRect();return [...t.querySelectorAll('.nm,.meta,.sl-set')].filter(x=>{const q=x.getBoundingClientRect();
+          return q.right>r.right+1})})(document.querySelector('[data-uid="s1"]')).length""")
+        s.check(out == 0 and pg.evaluate('document.documentElement.scrollWidth-innerWidth') <= 0, f'collection {vw} px : rien ne déborde')
+        s.errors(pg, f'collection {vw} px'); ctx.close()
+    ctx, pg = s.page(coll=coll, fakes={'api.tcgdex.net': tcgdex_no_cm})
+    n = lambda: pg.locator('#cgrid [data-uid]').count()
+    s.check(n() == 3, f'collection : 2 cartes + 1 scellé ({n()})')
+    pg.click('[data-ckf="sealed"]')
+    s.check(n() == 1, f'collection : filtre « Scellé » ({n()})')
+    pg.click('[data-ckf="cards"]')
+    s.check(n() == 2 and pg.locator('[data-uid="s1"]').count() == 0, f'collection : filtre « Cartes » ({n()})')
+    pg.click('[data-ckf=""]')
+    s.check(pg.locator('[data-cgf="none"]').count() == 1, 'collection : filtre de gradation toujours là pour les cartes')
+    pg.click('[data-cgf="none"]')
+    s.check(pg.locator('[data-uid="s1"]').count() == 0, 'collection : le scellé n\'est jamais « pas encore vérifié » pour la gradation')
+    pg.click('[data-cgf=""]')
+    # fiche simplifiée
+    pg.click('[data-uid="s1"] .nm')
+    pg.wait_for_selector('.sl-sheet')
+    txt = pg.inner_text('.sl-sheet')
+    s.check('144,81' in txt and '12 déc' in txt and '100,00' in txt and '+89,62' in txt, f'collection : fiche avec tendance, date, achat et plus-value ({txt[:160]!r})')
+    s.check('toutes langues' in txt and pg.locator('.sl-sheet .sl-i').count() == 1, 'collection : pastille « i » toutes langues confondues')
+    s.check(pg.locator('.sl-sheet .gc-top, .sl-sheet [data-gc], .sl-sheet .slab-f').count() == 0 and 'v_undefined' not in txt and 'gradation' not in txt.lower(),
+            'collection : ni version, ni gradation dans la fiche du scellé')
+    href = pg.get_attribute('.sl-sheet a[href*="cardmarket"]', 'href')
+    s.check(href and 'Pokemon/Products/Search' in href and 'Prismatic' in href, f'collection : lien Cardmarket du produit ({href})')
+    pg.wait_for_selector('.sl-sheet .sh-hchart, .sl-sheet .sh-hempty, .sl-sheet .muted', timeout=10000)
+    s.check(pg.locator('.sl-sheet .sh-hist').count() == 1, 'collection : historique des prix dans la fiche')
+    pg.click('#slEdit'); pg.wait_for_selector('#slEditF')
+    pg.fill('#slEditF [name=qty]', '4'); pg.fill('#slEditF [name=buy]', '110'); pg.fill('#slEditF [name=notes]', 'Sous blister')
+    pg.click('#slEditF [type=submit]')
+    r = pg.evaluate("(e=>[e.qty,e.buy,e.notes])(collection.find(x=>x.uid==='s1'))")
+    s.check(r == [4, 110, 'Sous blister'], f'collection : Modifier quantité, achat et notes ({r})')
+    pg.wait_for_selector('.sl-sheet'); pg.click('#slDel')
+    s.check(pg.evaluate("collection.some(x=>x.uid==='s1')") is False, 'collection : Supprimer')
+    pg.locator('.toast button').last.click()
+    s.check(pg.evaluate("collection.some(x=>x.uid==='s1')") is True, 'collection : Annuler remet le produit')
+    # wishlist : la fiche propose « Je l'ai »
+    pg.evaluate("openEntry('s2')"); pg.wait_for_selector('#slGot'); pg.click('#slGot')
+    s.check(pg.evaluate("collection.find(x=>x.uid==='s2').status") == 'owned', 'collection : « Je l\'ai » passe le produit de la wishlist à la collection')
+    pg.evaluate("collection.find(x=>x.uid==='s2').status='wish';saveCollection()")
+    # Valeur
+    pg.evaluate("location.hash='#evolution'"); pg.wait_for_selector('.ev-cost')
+    cost = pg.inner_text('.ev-cost')
+    s.check('dont scellé' in cost and '579,24' in cost, f'collection : Valeur « dont scellé » ({cost!r})')
+    s.check(pg.locator('.ev-car .sl-ic').count() >= 1, 'collection : pictogramme du scellé dans les meilleures valeurs')
+    # export tableur
+    with pg.expect_download() as dl:
+        pg.evaluate("location.hash='#data'"); pg.wait_for_selector('#exCsv'); pg.click('#exCsv')
+    csv = open(dl.value.path(), encoding='utf-8-sig').read().splitlines()
+    head = csv[0].split(';'); ti = head.index('type')
+    types = sorted(l.split(';')[ti].strip('"') for l in csv[1:])
+    s.check(types == ['Carte', 'Carte', 'Scellé · Display', 'Scellé · ETB'], f'collection : colonne « type » de l\'export ({types})')
+    s.errors(pg, 'collection'); ctx.close()
+    # anglais, Mode Safe (prix masqués)
+    ctx, pg = s.page(coll=coll, settings={'lang': 'en', 'hidePrices': True}, fakes={'api.tcgdex.net': tcgdex_no_cm})
+    pg.click('[data-uid="s1"] .nm'); pg.wait_for_selector('.sl-sheet')
+    txt = pg.inner_text('.sl-sheet')
+    s.check('144' not in txt and '89' not in txt and 'Total' not in txt and 'Cardmarket trend' in txt, f'collection : Mode Safe, aucun prix dans la fiche, textes anglais ({txt[:120]!r})')
+    s.errors(pg, 'collection Mode Safe'); ctx.close()
+
 def body(s, only):
+    if only in (None, 'collection'): collection_(s)
     if only in (None, 'ajouter'): ajouter(s)
     if only in (None, 'donnees'): donnees(s)
     if only in (None, 'ancienne'): ancienne(s)
@@ -208,6 +285,13 @@ SABOTAGES = {
     'id-libre': {'js': [("if(!/^cm:\\d{1,9}$/.test(String(e.cardId??'')))return null;", "")], 'only': 'donnees'},
     'via-tcgdex': {'js': [("collection.filter(e=>!e.manualCard&&!isSealed(e))", "collection.filter(e=>!e.manualCard)")], 'only': 'donnees'},
     'sans-cache': {'js': [("idb.set('sealed_pk',{ts:Date.now(),raw});", "")], 'only': 'donnees'},
+    'fiche-carte': {'js': [("  if(isSealed(e))return openSealedSheet(e);", "")], 'only': 'collection'},
+    'filtre-type': {'js': [("const kindOk=(e,k)=>!k||(k==='sealed')===isSealed(e);", "const kindOk=(e,k)=>true;")], 'only': 'collection'},
+    'sans-dont-scelle': {'js': [("owned.some(isSealed)?` · <span class=\"ev-sealed\">", "false?` · <span class=\"ev-sealed\">")], 'only': 'collection'},
+    'sans-type-csv': {'js': [("'manual','notes','type'];", "'manual','notes'];")], 'only': 'collection'},
+    'plus-value': {'js': [("gain=own&&buy&&v!=null?(v-buy)*q:null", "gain=own&&buy&&v!=null?(v-buy):null")], 'only': 'collection'},
+    'safe-total': {'js': [("q>1&&v!=null&&!settings.hidePrices?", "q>1&&v!=null?")], 'only': 'collection'},
+    'vignette-carte': {'js': [("${isSealed(e)?sealedIcon(e.ptype)+`<span class=\"sl-set\">", "${false?sealedIcon(e.ptype)+`<span class=\"sl-set\">")], 'only': 'collection'},
     'debordement': {'css': '.sl-tile .nm{white-space:nowrap;overflow:visible;display:block;width:900px}', 'only': 'ajouter'},
 }
 

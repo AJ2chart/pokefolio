@@ -64,14 +64,21 @@ function render(){
 }
 
 /* ============ view: collection ============ */
-const cfilter={q:'',set:'',lang:'',gc:''};let cfOpen=false;
+const cfilter={q:'',set:'',lang:'',gc:'',kind:''};let cfOpen=false;
 // filtre « Gradation » : '' toutes, 'cand' candidates, 'check' à vérifier, 'none' pas encore vérifiées (cartes gradées exclues)
-const gcFilterOk=(e,k)=>k==='none'?!e.gc&&!e.grade?.co:gcSt(e)===k;
+const gcFilterOk=(e,k)=>!isSealed(e)&&(k==='none'?!e.gc&&!e.grade?.co:gcSt(e)===k);
 function gcFilterRow(owned){
-  if(!owned.some(e=>!e.grade?.co))return '';
+  if(!owned.some(e=>!e.grade?.co&&!isSealed(e)))return '';
   return `<div class="cf-gc" role="group" aria-label="${esc(t('gc_filter'))}"><span class="cf-gcl">🔍 ${t('gc_filter')}</span>${['','cand','check','none'].map(k=>
     `<button type="button" class="chip ${cfilter.gc===k?'on':''}" data-cgf="${k}" aria-pressed="${cfilter.gc===k}">${t(k?'gc_fc_'+k:'gc_fc_all')}</button>`).join('')}</div>`;
 }
+// filtre « Tout / Cartes / Scellé » : seulement quand la collection contient du scellé (produits scellés, 15 déc.)
+function kindFilterRow(owned){
+  if(!owned.some(isSealed))return '';
+  return `<div class="cf-gc" role="group" aria-label="${esc(t('kind_filter'))}">${['','cards','sealed'].map(k=>
+    `<button type="button" class="chip ${cfilter.kind===k?'on':''}" data-ckf="${k}" aria-pressed="${cfilter.kind===k}">${t('kind_f_'+(k||'all'))}</button>`).join('')}</div>`;
+}
+const kindOk=(e,k)=>!k||(k==='sealed')===isSealed(e);
 function viewCollection(m){
   const owned=collection.filter(e=>e.status!=='wish'&&inView(e));
   const tt=totals(owned);
@@ -96,7 +103,7 @@ function viewCollection(m){
       <label class="searchbox"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input maxlength="100" type="text" id="cq" aria-label="${t('filter_collection')}" placeholder="${t('filter_collection')}" value="${esc(cfilter.q)}"></label>
       <button type="button" class="btn cf-toggle ${cfOpen?'on':''}" id="cfToggle" aria-expanded="${cfOpen}" aria-label="${t('filters')}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="cf-lbl">${t('filters')}</span><span class="cf-count" id="cfCount"></span></button>
     </div>
-    ${gcFilterRow(owned)}
+    ${kindFilterRow(owned)}${gcFilterRow(owned)}
     <div class="cf-panel ${cfOpen?'open':''}" id="cfPanel">
       <select id="cset" aria-label="${t('set')}"><option value="">${t('all_sets')}</option>${sets.sort((a,b)=>a.n.localeCompare(b.n)).map(s=>`<option value="${esc(s.k)}" ${cfilter.set===s.k?'selected':''}>${esc(s.n)}</option>`).join('')}</select>
       <select id="clang" aria-label="${t('card_lang')}"><option value="">${t('all_langs')}</option><option value="fr" ${cfilter.lang==='fr'?'selected':''}>Français</option><option value="en" ${cfilter.lang==='en'?'selected':''}>English</option><option value="ja" ${cfilter.lang==='ja'?'selected':''}>日本語</option></select>
@@ -112,10 +119,11 @@ function viewCollection(m){
   m.querySelectorAll('details.fold').forEach(d=>d.addEventListener('toggle',()=>{settings.fold={...(settings.fold||{}),[d.dataset.k]:d.open};saveSettings()}));
   m.querySelectorAll('.alerts [data-open]').forEach(el=>el.onclick=()=>openEntry(el.dataset.open));
   if(!owned.length)return;
-  if(!gcFilterRow(owned))cfilter.gc='';   // filtre caché (aucune carte à vérifier) : il ne doit rien masquer
+  if(!gcFilterRow(owned))cfilter.gc='';
+  if(!kindFilterRow(owned))cfilter.kind='';   // filtre caché (aucune carte à vérifier) : il ne doit rien masquer
   const draw=()=>{
     const q=norm(cfilter.q);
-    let list=owned.filter(e=>(!q||norm(e.name+' '+e.setName+' '+e.localId).includes(q))&&(!cfilter.set||e.setId===cfilter.set)&&(!cfilter.lang||e.lang===cfilter.lang)&&(!cfilter.gc||gcFilterOk(e,cfilter.gc)));
+    let list=owned.filter(e=>(!q||norm(e.name+' '+e.setName+' '+(e.localId||'')+(isSealed(e)?' '+sealedType(e.ptype):'')).includes(q))&&kindOk(e,cfilter.kind)&&(!cfilter.set||e.setId===cfilter.set)&&(!cfilter.lang||e.lang===cfilter.lang)&&(!cfilter.gc||gcFilterOk(e,cfilter.gc)));
     const s=settings.sort;
     list.sort((a,b)=>s==='name'?a.name.localeCompare(b.name):s==='added'?b.added-a.added:s==='set'?(a.setName.localeCompare(b.setName)||(parseInt(a.localId)||0)-(parseInt(b.localId)||0)):s==='gain'?gainOf(b)-gainOf(a):(entryValue(b)||0)*b.qty-(entryValue(a)||0)*a.qty);
     // une seule vignette par carte (même carte, même langue), placée selon le tri ; elle montre le dessus du paquet de la fiche (8 déc.)
@@ -141,6 +149,8 @@ function viewCollection(m){
   m.querySelector('#cset').onchange=e=>{cfilter.set=e.target.value;cgShown=0;updCount();draw()};
   m.querySelector('#clang').onchange=e=>{cfilter.lang=e.target.value;cgShown=0;updCount();draw()};
   // filtre « Gradation » (6 déc.) : pastilles toujours visibles sous la recherche
+  m.querySelectorAll('[data-ckf]').forEach(b=>b.onclick=()=>{cfilter.kind=b.dataset.ckf;cgShown=0;
+    m.querySelectorAll('[data-ckf]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});draw()});
   m.querySelectorAll('[data-cgf]').forEach(b=>b.onclick=()=>{cfilter.gc=b.dataset.cgf;cgShown=0;
     m.querySelectorAll('[data-cgf]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});draw()});
   m.querySelector('#csort').onchange=e=>{settings.sort=e.target.value;cgShown=0;saveSettings();updCount();draw()};
@@ -188,11 +198,12 @@ function entryTile(e,opts={}){
         e.alert?.hit?'hit':''}" data-bell="${e.uid}" aria-label="${esc(t('alert_cfg'))}" title="${
         esc(e.alert?(e.alert.dir==='below'?'≤ ':'≥ ')+fmtEur(e.alert.price):t('alert_cfg'))}">${BELL}</button>`:''}${
         opts.remove?`<button class="wbtn xbtn" data-x="${e.uid}" aria-label="${esc(t('wish_remove'))}" title="${esc(t('wish_remove'))}">${XICON}</button>`:''}
-    <div class="img">${imgTag(e.image,e.setId,e.localId,e.name,'low','',e.lang)}${
+    <div class="img${isSealed(e)?' sl-img':''}">${isSealed(e)?sealedIcon(e.ptype)+`<span class="sl-set">${esc(e.setName||sealedType(e.ptype))}</span>`:
+        imgTag(e.image,e.setId,e.localId,e.name,'low','',e.lang)}${
         nG?`<span class="gstar" role="img" aria-label="${esc(t('graded_n',{n:nG}))}" title="${esc(t('graded_n',{n:nG}))}"><i>${nG>9?'9+':nG>1?nG:''}</i></span>`:
         e.grade?.co?`<span class="gbadge">${esc(gradeStr(e))}</span>`:!opts.wish&&gcSt(e)?gcBadge(e.gc):''}</div>
     <div class="nm" title="${esc(e.name)}">${opts.wish?`<button class="prio ${e.prio?'on':''}" data-prio="${e.uid}" aria-pressed="${!!e.prio}" aria-label="${esc(t('prio'))}" title="${esc(t('prio'))}">${e.prio?'★':'☆'}</button>`:''}${e.alert&&!opts.bell?`<span title="${t('alert')}">🔔 </span>`:''}${esc(e.name)}</div>
-    <div class="meta">${e.manualCard?`<span class="man-tag">${t('man_tag')}</span> `:''}${esc(e.setName||'')}${e.setName?' · ':''}${esc(numLabel(e.localId,e.official))}${e.variant&&e.variant!=='normal'?' · '+t('v_'+e.variant):''}</div>
+    <div class="meta">${isSealed(e)?esc(sealedType(e.ptype))+(e.setName?' · '+esc(e.setName):''):`${e.manualCard?`<span class="man-tag">${t('man_tag')}</span> `:''}${esc(e.setName||'')}${e.setName?' · ':''}${esc(numLabel(e.localId,e.official))}${e.variant&&e.variant!=='normal'?' · '+t('v_'+e.variant):''}`}</div>
     <div class="row"><span class="price">${
         (()=>{const ck=!(e.manual>0)&&!(e.myPrice?.v>0)&&priceCheck(e);return ck&&!ck.alt?`<span class="pchk" title="${esc(t('chk_tip'))}">⚠ ${
         t('chk_short')}</span>`:(opts.wish?v:gv.v)!=null?fmtEur(opts.wish?v:gv.v)+(nCopies>1&&!settings.hidePrices?` <span class="muted small">· ×${

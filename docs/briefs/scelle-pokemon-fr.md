@@ -65,4 +65,11 @@ Script : `node tools/scelle-etape0.mjs [dossier]` (rapport à l'écran, rien d'�
 - **Anciennes versions** (test avec la v-183) : elles gardent ces exemplaires tels quels, à l'affichage, à l'actualisation et à la synchro, sans erreur. Seul effet : leur actualisation demande en vain le prix à TCGdex (le dernier prix reste). `MIN_VERSION` inchangée.
 - À publier avec 1c : jusque-là, un produit ajouté s'affiche dans la Collection comme une carte sans image, et sa fiche est celle d'une carte (version « v_undefined », gradation), sans erreur de script.
 
+### Étape 1c — Collection, fiche, Valeur, export (15 déc. 2026, non publiée)
+- Collection : vignette avec pictogramme, type et extension ; filtre « Tout / Cartes / Scellé », affiché seulement s'il y a du scellé ; le filtre de gradation ignore le scellé.
+- Fiche simplifiée (`openSealedSheet`, ouverte par `openEntry`) : tendance et sa date, prix d'achat et date, plus-value (et total si plusieurs), pastille « i » toutes langues, historique des prix (même graphique que les cartes), lien « Voir sur Cardmarket » (recherche par le nom : l'adresse d'un produit par son id n'a pas pu être vérifiée d'ici), Modifier (quantité, achat, date, notes), Supprimer avec Annuler, « Je l'ai » pour un produit de la wishlist.
+- Valeur : « dont scellé » à côté du nombre d'exemplaires ; pictogramme dans les classements (`eImg`, `eMeta`). Le compteur dit encore « N cartes » en comptant le scellé.
+- Export tableur : colonne « type » en dernier (« Carte » ou « Scellé · ETB ») pour ne pas décaler les colonnes existantes.
+- Mode Safe : le « Total » de la fiche est caché (il restait « Total : » vide).
+
 _Retours à noter ici._

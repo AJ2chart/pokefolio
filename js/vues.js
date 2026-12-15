@@ -12,7 +12,7 @@ function viewWish(m){
       t('deals_title',{n:deals.length})}<button class="deals-cfg" id="dealCfg" aria-label="${
       esc(t('deal_cfg')+' · '+t('deal_rule',{p:settings.dealPct||5}))}" title="${esc(t('deal_rule',{p:settings.dealPct||5}))}">${
       GEAR}</button></span></div><div class="deals-row">${deals.map(({e,d})=>`<button class="deal" data-open="${e.uid}"><span class="deal-im">${
-      imgTag(e.image,e.setId,e.localId,'','low','',e.lang)}</span><span class="deal-t"><b>${e.prio?'★ ':''}${esc(e.name)}</b><span>${
+      eImg(e)}</span><span class="deal-t"><b>${e.prio?'★ ':''}${esc(e.name)}</b><span>${
       fmtEur(entryValue(e))} · <em class="pos">${
       d.hit?t('deal_hit'):fmtPct(d.pct)}</em></span></span></button>`).join('')}</div></div>`:''}<div class="grid">${list.map(e=>entryTile(e,{remove:true,
       bell:true,wish:true})).join('')}</div>`:`<div class="empty">${t('wish_empty')}</div>`}`;
@@ -75,13 +75,14 @@ function viewEvo(m){
   // wishlist summary
   const wl=collection.filter(e=>e.status==='wish'&&inView(e));const wBudget=wl.reduce((a,e)=>a+(entryValue(e)||0)*(e.qty||1),0);const wDeals=wl.filter(wishDeal).length;
   const seg=(name,cur,opts)=>`<div class="ev-seg" role="tablist">${opts.map(([k,l])=>`<button type="button" data-${name}="${k}" class="${k===cur?'on':''}" role="tab" aria-selected="${k===cur}">${l}</button>`).join('')}</div>`;
-  const thumb=e=>`<span class="ev-th">${imgTag(e.image,e.setId,e.localId,'','low','',e.lang)}</span>`;
+  const thumb=e=>`<span class="ev-th">${eImg(e)}</span>`;
   m.innerHTML=`${gameChip()}
   <div class="ev-hero">
     <div class="ev-lbl">${t('ev_value')}${evInfoBtn('val')} <button class="iconbtn ev-ref hide-m" id="refreshBtn" title="${esc(t('refresh'))}" aria-label="${esc(t('refresh'))}">↻</button></div>
     <div class="ev-big">${fmtEur(tt.value)}</div>${pricesAgeTag(false)}
     ${tt.withCost?`<div class="ev-gain ${tt.gain>=0?'pos':'neg'}">${tt.gain>=0?'▲ +':'▼ '}${fmtEur(tt.gain)} <span>(${fmtPct(tt.gainPct)})</span></div>`:''}
-    <div class="ev-cost">${tt.withCost?`${t('stat_cost')} ${fmtEur(tt.cost)}${evInfoBtn('cost')} · `:''}${t('n_cards',{n:tt.count})}</div>
+    <div class="ev-cost">${tt.withCost?`${t('stat_cost')} ${fmtEur(tt.cost)}${evInfoBtn('cost')} · `:''}${t('n_cards',{n:tt.count})}${
+      owned.some(isSealed)?` · <span class="ev-sealed">${t('ev_sealed',{v:fmtEur(owned.filter(isSealed).reduce((a,e)=>a+(entryValue(e)||0)*(e.qty||1),0))})}</span>`:''}</div>
     ${evInfoBox('val')}${tt.withCost?evInfoBox('cost'):''}
     ${(()=>{const sp=priceSuspects(owned),n=sp.filter(e=>!priceCheck(e).alt).length,a=sp.length-n;return sp.length?`<button class="ev-chk" id="evChk">⚠ ${n?t('chk_val',{n}):''}${n&&a?' · ':''}${a?t('chk_val_alt',{n:a}):''} <span>${t('see_all')} ›</span></button>`:''})()}
   </div>
@@ -90,14 +91,14 @@ function viewEvo(m){
   ${pd!=null?`<div class="ev-perchg">${since?t('ev_since',{d:fmtDay(since)}):t('ev_over',{p:t('pl_'+evoPer)})} <b class="${pd>=0?'pos':'neg'}">${pd>=0?'+':''}${fmtEur(pd)} (${fmtPct(pp)})</b></div>`:''}
 
   <div class="ev-sec"><h2>${t('ev_best')}</h2><a href="#collection" id="evAll">${t('see_all')} ›</a></div>
-  <div class="ev-car">${top.map((e,i)=>`<button class="ev-cc" data-open="${e.uid}"><span class="ev-im">${imgTag(e.image,e.setId,e.localId,e.name,'low','',e.lang)}<span class="ev-rk">${i+1}</span></span><span class="ev-n">${esc(e.name)}${e.qty>1?` <span class="muted">×${e.qty}</span>`:''}</span><span class="ev-v">${fmtEur(entryValue(e)*e.qty)}</span></button>`).join('')}</div>
+  <div class="ev-car">${top.map((e,i)=>`<button class="ev-cc" data-open="${e.uid}"><span class="ev-im">${eImg(e,e.name)}<span class="ev-rk">${i+1}</span></span><span class="ev-n">${esc(e.name)}${e.qty>1?` <span class="muted">×${e.qty}</span>`:''}</span><span class="ev-v">${fmtEur(entryValue(e)*e.qty)}</span></button>`).join('')}</div>
 
   <div class="ev-two">
   <div>
     <div class="ev-sec"><h2>${t('ev_moves')}</h2><span class="muted small">${t(evoMov==='gain'?'ev_vs_buy':'ev_7d')}</span></div>
     <div class="ev-box">
       ${seg('mov',evoMov,[['up','▲ '+t('ev_up')],['down','▼ '+t('ev_down')],['gain',t('ev_gains')]])}
-      ${shown.length?shown.map(x=>`<div class="ev-row" data-open="${x.e.uid}">${thumb(x.e)}<div class="t"><div>${esc(x.e.name)}${x.e.qty>1?` <span class="muted small">×${x.e.qty}</span>`:''}</div><div>${esc(x.e.setName)} · ${esc(numLabel(x.e.localId,x.e.official))}</div></div><div class="r ${x.c>=0?'pos':'neg'}">${fmtPct(x.c)}<small>${x.d>=0?'+':''}${fmtEur(x.d)}</small>${x.chk?`<small class="ev-chk">⚠ ${
+      ${shown.length?shown.map(x=>`<div class="ev-row" data-open="${x.e.uid}">${thumb(x.e)}<div class="t"><div>${esc(x.e.name)}${x.e.qty>1?` <span class="muted small">×${x.e.qty}</span>`:''}</div><div>${esc(eMeta(x.e))}</div></div><div class="r ${x.c>=0?'pos':'neg'}">${fmtPct(x.c)}<small>${x.d>=0?'+':''}${fmtEur(x.d)}</small>${x.chk?`<small class="ev-chk">⚠ ${
         t('ev_check')}</small>`:''}</div></div>`).join(''):`<p class="muted small ev-empty">${t(evoMov==='gain'?'ev_no_gain':'no_movers')}</p>`}
       ${mv.length>5?`<button class="ev-more" id="evMore">${evoMore?t('see_less'):t('ev_see_n',{n:mv.length})} ${evoMore?'‹':'›'}</button>`:''}
     </div>
@@ -230,8 +231,8 @@ function viewData(m){
   };
   q('#exJson').onclick=exportBackup;
   q('#exCsv').onclick=()=>{
-    const cols=['name','setName','localId','official','lang','variant','cond','grade','cert','qty','status','buy','date','value','manual','notes'];
-    const rows=collection.map(e=>cols.map(c=>{const v=c==='value'?(entryValue(e)??''):c==='grade'?gradeStr(e):c==='cert'?(e.grade?.cert||''):e[c]??'';let x=String(v);if(typeof v==='string'&&/^[=+\-@\t\r]/.test(x))x="'"+x;   // a text starting like a formula (=, +, -, @) would be run by Excel / Sheets (CSV injection)
+    const cols=['name','setName','localId','official','lang','variant','cond','grade','cert','qty','status','buy','date','value','manual','notes','type'];   // type : carte ou scellé (15 déc.)
+    const rows=collection.map(e=>cols.map(c=>{const v=c==='type'?(isSealed(e)?t('csv_sealed')+' · '+sealedType(e.ptype):t('csv_card')):c==='value'?(entryValue(e)??''):c==='grade'?gradeStr(e):c==='cert'?(e.grade?.cert||''):e[c]??'';let x=String(v);if(typeof v==='string'&&/^[=+\-@\t\r]/.test(x))x="'"+x;   // a text starting like a formula (=, +, -, @) would be run by Excel / Sheets (CSV injection)
       return '"'+x.replace(/"/g,'""')+'"'}).join(';'));
     download(`gleamvault-${today()}.csv`,'﻿'+cols.join(';')+'\n'+rows.join('\n'),'text/csv');
   };

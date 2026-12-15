@@ -184,3 +184,53 @@ function viewAddSealed(m){
     draw();
   }).catch(()=>{if(m.isConnected)res.innerHTML=`<div class="empty small"><p>${t(navigator.onLine===false?'sl_offline':'err_net')}</p></div>`});
 }
+// fiche simplifiée d'un produit scellé (étape 1c) : tendance Cardmarket et sa date, prix d'achat, plus-value, lien Cardmarket,
+// historique des prix (même graphique que les cartes) ; Modifier (quantité, prix d'achat, date, notes), Supprimer avec Annuler
+const sealedCmUrl=e=>`https://www.cardmarket.com/${settings.lang==='fr'?'fr':'en'}/Pokemon/Products/Search?searchString=${encodeURIComponent(e.name)}`;
+function openSealedSheet(e){
+  const v=entryValue(e),q=e.qty||1,own=e.status!=='wish',buy=e.buy>0?e.buy:0,gain=own&&buy&&v!=null?(v-buy)*q:null;
+  const m=openModal(`<div class="mpad sl-sheet"><div class="sl-head">${sealedIcon(e.ptype,'big')}<div><h2 style="margin:0 40px 2px 0">${esc(e.name)}</h2>
+    <p class="muted small" style="margin:0">${esc(sealedType(e.ptype))}${e.setName?' · '+esc(e.setName):''}${own?' · '+esc(t('sl_copies',{n:q})):''}</p></div></div>
+    <div class="sl-stats">
+      <div class="sl-stat"><span class="muted small">${t('sl_trend')}</span><b class="money">${v!=null?fmtEur(v):esc(t('price_unavailable'))}</b>${
+        e.price?.updated?`<span class="muted small">${esc(t('price_upd',{d:fmtDate(e.price.updated)}))}</span>`:''}</div>
+      ${own?`<div class="sl-stat"><span class="muted small">${t('buy_price')}</span><b class="money">${buy?fmtEur(buy):'—'}</b>${
+        e.date?`<span class="muted small">${esc(fmtDate(e.date))}</span>`:''}</div>
+      <div class="sl-stat"><span class="muted small">${t('gain')}</span><b class="money ${gain==null?'':gain>=0?'pos':'neg'}">${
+        gain==null?'—':(gain>=0&&!settings.hidePrices?'+':'')+fmtEur(gain)}</b>${q>1&&v!=null&&!settings.hidePrices?`<span class="muted small">${esc(t('sl_total',{v:fmtEur(v*q)}))}</span>`:''}</div>`:''}
+    </div>
+    <p class="muted small sl-info"><span class="sl-i" aria-hidden="true">i</span>${esc(t('sl_lang_note'))}</p>
+    ${histPanel(e,'normal')}
+    ${e.notes?`<p class="small sl-notes">${esc(e.notes)}</p>`:''}
+    <div class="sl-acts">
+      <a class="btn" href="${esc(sealedCmUrl(e))}" target="_blank" rel="noopener noreferrer">${t('sl_cm')} ↗</a>
+      <span class="sl-acts-r">${own?'':`<button type="button" class="btn primary" id="slGot">${t('sl_got')}</button>`}<button type="button" class="btn" id="slEdit">${
+        t('edit')}</button><button type="button" class="btn danger" id="slDel">${t('delete')}</button></span>
+    </div></div>`,'sm');
+  bindHistPanel(m.querySelector('.sh-hist'),e,'normal');
+  m.querySelector('#slDel').onclick=()=>{
+    deleted[e.uid]=Date.now();LS.set('pf_deleted',deleted);collection=collection.filter(x=>x!==e);saveCollection();closeModal();render();
+    toast(t(own?'sl_deleted':'sl_wish_removed',{n:e.name}),{label:t('undo'),fn:()=>{delete deleted[e.uid];LS.set('pf_deleted',deleted);e.upd=Date.now();collection.push(e);saveCollection();render()}})};
+  const got=m.querySelector('#slGot');
+  if(got)got.onclick=()=>{e.status='owned';e.date=today();e.upd=Date.now();saveCollection();closeModal();render();toast(t('sl_added',{n:e.name}))};
+  m.querySelector('#slEdit').onclick=()=>openSealedEdit(e);
+}
+function openSealedEdit(e){
+  const m=openModal(`<div class="mpad"><h2 style="margin:0 40px 12px 0">${esc(e.name)}</h2>
+    <form class="form" id="slEditF">
+      <label>${t('qty')}<input type="number" name="qty" min="1" max="9999" step="1" inputmode="numeric" value="${e.qty||1}"></label>
+      <label>${t('buy_price')}<input type="number" name="buy" min="0" max="10000000" step="0.01" inputmode="decimal" value="${e.buy>0?e.buy:''}" placeholder="${esc(t('sl_optional'))}"></label>
+      <label>${t('buy_date')}<input type="date" name="date" value="${esc(e.date||'')}"></label>
+      <label>${t('notes')}<textarea name="notes" maxlength="2000" rows="3">${esc(e.notes||'')}</textarea></label>
+      <div class="sl-acts"><span></span><button type="submit" class="btn primary">${t('save')}</button></div>
+    </form></div>`,'sm');
+  const f=m.querySelector('#slEditF');
+  f.onsubmit=ev=>{ev.preventDefault();const b=parseFloat(String(f.buy.value).replace(',','.'));
+    e.qty=Math.min(9999,Math.max(1,parseInt(f.qty.value)||1));e.buy=b>0?Math.round(b*100)/100:0;
+    e.date=/^\d{4}-\d\d-\d\d$/.test(f.date.value)?f.date.value:'';e.notes=String(f.notes.value).slice(0,2000);e.upd=Date.now();
+    saveCollection();closeModal();render();openSealedSheet(e)};
+}
+// image d'un exemplaire dans les listes (Valeur, Wishlist) : pictogramme pour le scellé, sinon l'image de la carte
+const eImg=(e,alt='')=>isSealed(e)?sealedIcon(e.ptype):imgTag(e.image,e.setId,e.localId,alt,'low','',e.lang);
+// « type · extension » du scellé, « extension · numéro » d'une carte
+const eMeta=e=>isSealed(e)?sealedType(e.ptype)+(e.setName?' · '+e.setName:''):(e.setName||'')+' · '+numLabel(e.localId,e.official);
