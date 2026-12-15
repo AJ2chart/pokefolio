@@ -72,4 +72,10 @@ Script : `node tools/scelle-etape0.mjs [dossier]` (rapport à l'écran, rien d'�
 - Export tableur : colonne « type » en dernier (« Carte » ou « Scellé · ETB ») pour ne pas décaler les colonnes existantes.
 - Mode Safe : le « Total » de la fiche est caché (il restait « Total : » vide).
 
+### Étape 1d — alertes, extrêmes, contrôle béton (15 déc. 2026, non publiée)
+- Alerte de prix depuis la fiche du scellé (bouton 🔔, même fenêtre que les cartes), vérifiée à chaque actualisation ; wishlist : vignette avec pictogramme et cloche.
+- Serveur des notifications (appli fermée) : un id `cm:` lit une fois le fichier de la nuit sur le site de l'app, jamais TCGdex (`sealedDetails`, test dans `push_t.mjs`). **À coller dans Supabase par l'utilisateur** (`index.ts` régénéré) pour que les notifications du scellé partent ; sans cela, l'app vérifie quand même les alertes à l'ouverture.
+- Données extrêmes : 1 500 cartes + 200 produits, nom très long, ×999 ; recherche dans 5 005 produits en 0,24 s (0,47 s avec un processeur ×6).
+- Contrôle béton, détecteur « combinaisons » (320 / 412 / 1366, sombre / clair, FR / EN, Mode Safe) : textes cassés, texte qui sort de l'écran ou coupé en silence, panneau qui défile de côté, prix visible en Mode Safe. Il a trouvé : (1) dans Valeur → Mouvements, la quantité « ×999 » cachée derrière les points de suspension d'un nom long (déjà vrai pour les cartes) ; (2) à 1 366 px, les 9 types de produits poussaient la ligne des filtres hors de l'écran ; (3) le titre « Ajouter une carte » dans la vue du scellé. Tous corrigés, chacun avec un test permanent.
+
 _Retours à noter ici._
