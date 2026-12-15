@@ -53,6 +53,19 @@ def ajouter(s):
     s.check(len(names(pg)) == 5, f'ajouter : les 5 produits listés sans recherche ({len(names(pg))})')
     s.check(names(pg)[0] == 'Prismatic Evolutions Elite Trainer Box' and names(pg)[2] == 'Jungle Booster Box' and names(pg)[3].startswith('Mystery'),
             f'ajouter : tri par date, plus récent en tête, produits reliés à une extension d\'abord ({names(pg)})')
+    # avant toute recherche : dernières extensions (la plus récente d'abord), un appui filtre sur l'extension (15 déc.)
+    sets = pg.eval_on_selector_all('[data-slset]', 'l=>l.map(x=>x.dataset.slset)')
+    s.check(sets == ['sv08.5', 'base2'] and '2 produits' in pg.inner_text('[data-slset="sv08.5"]'),
+            f'ajouter : « Dernières extensions » avant toute recherche, nombre de produits ({sets})')
+    s.check(pg.is_hidden('#slNote'), 'ajouter : note « toutes langues confondues » repliée derrière la pastille « i »')
+    pg.click('#slNoteI')
+    s.check(pg.is_visible('#slNote') and 'toutes langues' in pg.inner_text('#slNote'), 'ajouter : la pastille « i » des résultats ouvre la note')
+    pg.click('[data-slset="base2"]'); pg.wait_for_timeout(200)
+    s.check(names(pg) == ['Jungle Booster Box'] and pg.input_value('#slset') == 'base2' and pg.locator('[data-slset]').count() == 0,
+            f'ajouter : une extension touchée → ses produits, filtre rempli, tuiles d\'extensions cachées ({names(pg)})')
+    pg.evaluate("document.querySelector('#slReset').click()"); pg.wait_for_selector('[data-slset]')   # téléphone : filtres repliés
+    typing(pg, 'jung')
+    s.check(pg.locator('[data-slset]').count() == 0, 'ajouter : plus de « Dernières extensions » pendant une recherche')
     typing(pg, 'ETB Évolutions Prismatiques')
     s.check(names(pg) == ['Prismatic Evolutions Elite Trainer Box'], f'ajouter : recherche par le nom FR de l\'extension ({names(pg)})')
     typing(pg, 'prismatic surp')
@@ -78,7 +91,7 @@ def ajouter(s):
     s.check(pg.evaluate("collection.find(isSealed).qty") == 2, 'ajouter : second appui → quantité 2')
     pg.locator('.toast button').last.click()
     s.check(pg.evaluate("collection.find(isSealed).qty") == 1, 'ajouter : Annuler retire le dernier ajout')
-    # langue de l'exemplaire (16 déc.) : même sélecteur que les cartes ; un ajout rapide dans une autre langue = un autre exemplaire
+    # langue de l'exemplaire (15 déc.) : même sélecteur que les cartes ; un ajout rapide dans une autre langue = un autre exemplaire
     s.check(pg.locator('#slLangSeg [data-sll="fr"].on').count() == 1, 'ajouter : sélecteur de langue, FR par défaut')
     s.check(pg.evaluate("collection.find(isSealed).lang") == 'fr', 'ajouter : ajout rapide dans la langue choisie (FR)')
     pg.click('#slLangSeg [data-sll="ja"]'); pg.wait_for_selector('#slLangSeg [data-sll="ja"].on')
@@ -131,7 +144,13 @@ def ajouter(s):
           return [...t.querySelectorAll('.nm,.meta,.sl-set,.img')].filter(x=>{const q=x.getBoundingClientRect();return q.left<r.left-1||q.right>r.right+1})
           .map(x=>x.className)})""")
         s.check(not out, f'ajouter {vw} px : nom, type et extension restent dans leur vignette ({out[:3]})')
+        pg.click('#slNoteI')
         s.check('Sealed products' in pg.inner_text('.kindseg') and 'all languages' in pg.inner_text('#main'), f'ajouter {vw} px : textes anglais')
+        hw = pg.eval_on_selector('#slgrid .sl-img', 'e=>{const r=e.getBoundingClientRect();return r.height/r.width}')
+        s.check(hw <= 1.05, f'ajouter {vw} px : tuiles du scellé moins hautes que le format carte ({hw:.2f})')
+        if vw == 1366:   # grand écran : extension et tri sur la ligne de la recherche, types juste dessous
+            y = pg.evaluate("['#slq','#slset','#slsort','.sl-types'].map(x=>Math.round(document.querySelector(x).getBoundingClientRect().top))")
+            s.check(abs(y[0] - y[1]) < 8 and abs(y[0] - y[2]) < 8 and y[3] > y[0] + 20, f'ajouter {vw} px : filtres sur la ligne de recherche, types dessous ({y})')
         if vw == 1366: s.check(pg.inner_text('#main h1') == 'Add a sealed product', f'ajouter {vw} px : titre de la vue ({pg.inner_text("#main h1")})')
         box = pg.locator('#slq').bounding_box()
         s.check(box and box['y'] + box['height'] < 915 * 0.45, f'ajouter {vw} px : champ de recherche en haut, jamais sous le clavier ({box and int(box["y"])})')
@@ -147,7 +166,7 @@ def donnees(s):
       return [Object.keys(ok).sort(),ok.ptype,ok.lang,bad,bad2&&bad2.cardId,'kind' in other,de.lang,en.lang]})()""")
     s.check(r[0] == sorted(['uid', 'kind', 'cardId', 'lang', 'name', 'setName', 'ptype', 'status', 'qty', 'hist']), f'donnees : champs inconnus rejetés ({r[0]})')
     s.check(r[1] == 'coffret', f'donnees : type inconnu → coffret ({r[1]})')
-    # langue de l'exemplaire (16 déc.) : FR / EN / JA gardées, toute autre → FR
+    # langue de l'exemplaire (15 déc.) : FR / EN / JA gardées, toute autre → FR
     s.check(r[2] == 'ja' and r[7] == 'en' and r[6] == 'fr', f'donnees : langue gardée (ja, en), langue inconnue → FR ({r[2]}, {r[7]}, {r[6]})')
     s.check(r[3] is None and r[4] in (None, 'cm:12script'), f'donnees : id qui n\'est pas « cm:<nombre> » → refusé ({r[3]}, {r[4]})')
     s.check(r[4] is None, f'donnees : id piégé refusé ({r[4]})')
@@ -254,7 +273,7 @@ def collection_(s):
     pg.click('[data-cgf="none"]')
     s.check(pg.locator('[data-uid="s1"]').count() == 0, 'collection : le scellé n\'est jamais « pas encore vérifié » pour la gradation')
     pg.click('[data-cgf=""]')
-    # fiche du produit (16 déc. : comme la fiche d'une carte)
+    # fiche du produit (15 déc. : comme la fiche d'une carte)
     pg.click('[data-uid="s1"] .nm')
     pg.wait_for_selector('.sl-page')
     s.check(pg.locator('.sl-page #shTab_copy[aria-selected="true"]').count() == 1, 'collection : produit possédé → onglets, « Cet exemplaire » ouvert')
@@ -470,12 +489,17 @@ SABOTAGES = {
     'alerte-sans-prix': {'js': [("  if(collection.some(isSealed))await loadSealed().then(sealedPrices).catch(()=>{});", "")], 'only': 'alertes'},
     'page-entiere': {'js': [("const list=sealedFind(d,S),shown=list.slice(0,S.page*SEALED_PAGE);", "const list=sealedFind(d,S),shown=list;")], 'only': 'extremes'},
     'qte-cachee': {'js': [('<div class="ev-nm"><span>${esc(x.e.name)}</span>', '<div><span>${esc(x.e.name)}</span>')], 'only': 'combinaisons'},
-    'filtres-larges': {'css': '.cf-panel:has(.sl-types){flex:none!important;flex-wrap:nowrap!important}', 'only': 'combinaisons'},
+    'filtres-larges': {'css': '.cfilters:has(.sl-types){flex-wrap:nowrap!important}', 'only': 'ajouter'},
     'texte-undefined': {'js': [("const sealedType=ty=>t('st_'+ty);", "const sealedType=ty=>String(undefined);")], 'only': 'combinaisons'},
     'texte-coupe': {'css': '.sl-copy .sh-fact dd{white-space:nowrap;overflow:hidden;max-width:20px}', 'only': 'combinaisons'},
     'safe-visible': {'js': [("    if(settings.hidePrices)return `<div class=\"sh-price safe\">🛡 ${t('safe_prices')}</div>`;\n", ""),
                             ("<div class=\"sh-pval\">${fmtEur(v)}${info}</div>", "<div class=\"sh-pval\">${v.toFixed(2)+' €'}${info}</div>")], 'only': 'combinaisons'},
     'titre-carte': {'js': [("<h1 class=\"hide-m\">${t('sl_add_title')}</h1>", "<h1 class=\"hide-m\">${t('add_title')}</h1>")], 'only': 'ajouter'},
+    'sans-extensions': {'js': [("${fresh?latest():''}", "")], 'only': 'ajouter'},
+    'extension-ignoree': {'js': [("b.onclick=()=>{S.set=b.dataset.slset;", "b.onclick=()=>{")], 'only': 'ajouter'},
+    'note-toujours-la': {'js': [("<p class=\"muted small\" id=\"slNote\" ${slNote?'':'hidden'}>", "<p class=\"muted small\" id=\"slNote\">")], 'only': 'ajouter'},
+    'tuile-haute': {'css': '.sl-tile .sl-img{aspect-ratio:63/88!important}', 'only': 'ajouter'},
+    'filtres-dessous': {'css': '.cf-panel:has(.sl-types){display:flex!important}', 'only': 'ajouter'},
     'debordement': {'css': '.sl-tile .nm{white-space:nowrap;overflow:visible;display:block;width:900px}', 'only': 'ajouter'},
 }
 

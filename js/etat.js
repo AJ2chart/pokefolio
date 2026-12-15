@@ -115,7 +115,7 @@ function cleanGc(v){
 const SEALED_TYPES=['display','etb','coffret','booster','tin','blister','deck','kit'];
 const SEALED_KEYS=['uid','kind','cardId','lang','name','setId','setName','ptype','status','qty','buy','date','added','upd','notes','price','hist','alert','prio','ord','keptSince','myPrice'];
 const isSealed=e=>e?.kind==='sealed';
-const SEALED_LANGS=['fr','en','ja'];   // langue de l'exemplaire (16 déc.) : le prix reste celui de toutes les langues
+const SEALED_LANGS=['fr','en','ja'];   // langue de l'exemplaire (15 déc.) : le prix reste celui de toutes les langues
 function cleanEntry(e){
   if(!obj(e))return null;
   for(const k of BAD_KEYS)if(Object.prototype.hasOwnProperty.call(e,k))delete e[k];

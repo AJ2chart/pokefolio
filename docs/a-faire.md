@@ -35,6 +35,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
   - **1c. Collection, fiche simplifiée, Valeur (« dont scellé »), export (colonne « type »)**, pastille « i » toutes langues — fait le 15 déc., non publié (même test, partie `collection`).
   - **1d. Wishlist et alertes, hors ligne, données extrêmes (1 500 cartes + 200 scellés)**, 320 / 412 / 1366, Mode Safe, puis contrôle béton et accord avant `git push` — fait le 15 déc. (alerte depuis la fiche, serveur des notifications qui lit le fichier de la nuit, parties `alertes`, `extremes`, `combinaisons` du test).
 - **1e. Langue de l'exemplaire** (demande de l'utilisateur du 15 déc., même écran et même code, critère de fin inchangé) — fait le 15 déc., non publié : FR / EN / JA par exemplaire, même sélecteur que les cartes, choix dans l'ajout détaillé et Modifier, drapeau dans la fiche et la vignette ; prix toujours toutes langues (partie `ajouter`, `donnees`, `collection` du test, 7 sabotages).
+- **1f. Fiche du produit comme une carte, écran Ajouter aligné** (demande de l'utilisateur du 15 déc.) — fait le 15 déc., non publié : `openSealedPage` (`js/scelle.js`) remplace le petit formulaire et l'ancienne fiche ; Ajouter : filtres sur la ligne de recherche (PC), « Dernières extensions », tuiles carrées, note derrière le « i » (test `scelle_app_t`, 12 nouveaux sabotages).
 - **Critère de fin** : celui de la section « Fin » du brief.
 
 ## 3. Formulaire « Ajouter un exemplaire » et « Modifier »

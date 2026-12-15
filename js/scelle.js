@@ -6,7 +6,7 @@
 const SEALED_URL='data/scelle-pk.json',SEALED_TTL=24*3600e3,SEALED_PAGE=60;
 let sealedIdx=null,sealedLoading=null;
 const sealedSearch={q:'',type:'',set:'',sort:'new',page:1};
-let slOpen=false;
+let slOpen=false,slNote=false;
 
 // fichier brut → liste prête pour la recherche ; un fichier mal formé est refusé (null)
 function sealedPrep(raw){
@@ -135,7 +135,6 @@ function viewAddSealed(m){
       <button type="button" class="linkbtn af-reset" id="slReset">↺ ${t('f_reset')}</button>
     </div>
   </div>
-  <p class="muted small" style="margin:0 0 10px">ⓘ ${esc(t('sl_lang_note'))}</p>
   <div id="slres"><p class="muted small"><span class="spin"></span> ${t('sl_loading')}</p></div>`;
   bindGamePicker(m);bindKindSeg(m);
   m.querySelectorAll('[data-sll]').forEach(b=>b.onclick=()=>{if(b.dataset.sll===slLang())return;settings.cardLang=b.dataset.sll;saveSettings();render()});
@@ -144,14 +143,26 @@ function viewAddSealed(m){
   const updCount=()=>{const n=nF(),c=m.querySelector('#slCount');c.textContent=n||'';c.style.display=n?'':'none';m.querySelector('#slReset').style.display=n?'':'none'};updCount();
   m.querySelector('#slToggle').onclick=e=>{slOpen=!slOpen;m.querySelector('#slPanel').classList.toggle('open',slOpen);e.currentTarget.classList.toggle('on',slOpen);e.currentTarget.setAttribute('aria-expanded',slOpen)};
   let d=null;
+  // avant toute recherche : les 8 dernières extensions qui ont du scellé ; un appui montre leurs produits (comme les cartes)
+  const latest=()=>{
+    const n={};for(const p of d.list)if(p.s)n[p.s]=(n[p.s]||0)+1;
+    const sets=Object.keys(n).sort((a,b)=>(d.x[b][2]||'').localeCompare(d.x[a][2]||'')).slice(0,8);
+    return sets.length?`<h3 class="ah-t">${t('ah_sets')}</h3><div class="ah-sets sl-sets">${sets.map(id=>`<button type="button" class="ah-set" data-slset="${esc(id)}"><span>${
+      esc(sealedSetName(d,id))}</span><small class="muted">${t('sl_n_prod',{n:n[id]})}</small></button>`).join('')}</div>`:'';
+  };
   const draw=()=>{
     if(!d)return;
     const list=sealedFind(d,S),shown=list.slice(0,S.page*SEALED_PAGE);
     if(!list.length){res.innerHTML=`<div class="empty small"><p>${t('sl_none')}</p>${nF()?`<button class="btn" id="slNoF">${t('nr_clear')}</button>`:''}</div>`;
       const nf=res.querySelector('#slNoF');if(nf)nf.onclick=()=>{S.type='';S.set='';S.sort='new';S.page=1;render()};return}
-    res.innerHTML=`<p class="muted small">${t('results',{n:list.length})}</p><div class="grid" id="slgrid">${shown.map(p=>sealedTile(d,p)).join('')}</div>${
+    const fresh=!S.q.trim()&&!nF();
+    res.innerHTML=`${fresh?latest():''}<p class="muted small sl-count">${t('results',{n:list.length})}<button type="button" class="info-i" id="slNoteI" aria-expanded="${
+      slNote}" aria-label="${esc(t('sl_lang_note'))}" title="${esc(t('sl_lang_note'))}">i</button></p><p class="muted small" id="slNote" ${slNote?'':'hidden'}>${
+      esc(t('sl_lang_note'))}</p><div class="grid" id="slgrid">${shown.map(p=>sealedTile(d,p)).join('')}</div>${
       list.length>shown.length?`<button class="btn" id="slMore" style="display:block;margin:14px auto">${t('mg_more')}</button>`:''}`;
-    const g=res.querySelector('#slgrid');
+    const g=res.querySelector('#slgrid'),ni=res.querySelector('#slNoteI');
+    ni.onclick=()=>{slNote=!slNote;ni.setAttribute('aria-expanded',slNote);res.querySelector('#slNote').hidden=!slNote};
+    res.querySelectorAll('[data-slset]').forEach(b=>b.onclick=()=>{S.set=b.dataset.slset;S.page=1;sel.value=S.set;updCount();draw()});
     g.querySelectorAll('[data-slid]').forEach(el=>el.onclick=()=>{const p=sealedById(d,+el.dataset.slid);if(p)openSealedPage(sealedProd(d,p),slLang())});
     g.querySelectorAll('[data-sladd]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const p=sealedById(d,+b.dataset.sladd);if(p)sealedQuickAdd(d,p,b)});
     g.querySelectorAll('[data-slwish]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const p=sealedById(d,+b.dataset.slwish);if(p)sealedQuickWish(d,p,b)});
@@ -170,7 +181,7 @@ function viewAddSealed(m){
     draw();
   }).catch(()=>{if(m.isConnected)res.innerHTML=`<div class="empty small"><p>${t(navigator.onLine===false?'sl_offline':'err_net')}</p></div>`});
 }
-// fiche d'un produit scellé (16 déc., demande de l'utilisateur) : même présentation que la fiche d'une carte (nom et drapeau, grand
+// fiche d'un produit scellé (15 déc., demande de l'utilisateur) : même présentation que la fiche d'une carte (nom et drapeau, grand
 // pictogramme à la place de l'image, encadré du prix avec la pastille « i », ventes eBay, barre ♡ / Ajouter en bas) ; produit possédé :
 // onglets « Cet exemplaire » / « Marché ». Une fiche = un produit dans une langue (comme les cartes).
 const sealedCmUrl=e=>`https://www.cardmarket.com/${settings.lang==='fr'?'fr':'en'}/Pokemon/Products/Search?searchString=${encodeURIComponent(e.name)}`;

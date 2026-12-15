@@ -1153,7 +1153,7 @@ canvas{max-width:100%}
 /* produits scellés (Collection, fiche simplifiée, Valeur) */
 .ev-th .sl-ic,.deal-im .sl-ic,.ev-im .sl-ic{width:70%;height:auto;color:var(--accent-ink);display:block;margin:auto}
 .ev-im>.sl-ic{position:absolute;inset:0;margin:auto;width:56%;max-width:80px}
-/* fiche d'un produit scellé : comme la fiche d'une carte, pictogramme à la place de l'image (16 déc.) */
+/* fiche d'un produit scellé : comme la fiche d'une carte, pictogramme à la place de l'image (15 déc.) */
 .sl-hero{aspect-ratio:63/88;width:min(56vw,250px);max-height:42vh;margin:0 auto;border-radius:14px;background:var(--card2)}
 .sl-hero{display:grid;align-content:center;justify-items:center;gap:10px;padding:14px;color:var(--accent-ink);text-align:center}
 .sl-hero .sl-ic{width:48%;max-width:120px}
@@ -1166,3 +1166,13 @@ canvas{max-width:100%}
 /* grand écran : les 9 types du scellé passent sous la recherche au lieu de pousser la ligne hors de l'écran (contrôle béton du 15 déc.) */
 .cfilters:has(.sl-types){flex-wrap:wrap}
 .cf-panel:has(.sl-types){flex:1 1 100%;flex-wrap:wrap;min-width:0}
+/* grand écran : extension et tri sur la ligne de la recherche, types juste en dessous (15 déc.) */
+@media (min-width:721px){
+  .cf-panel:has(.sl-types){display:contents}
+  .cfilters .sl-types{order:1}
+  .cfilters:has(.sl-types) .cf-row{flex:1 1 260px}
+}
+/* tuiles du scellé moins hautes que celles des cartes : un pictogramme n'a pas besoin du format carte (15 déc.) */
+.sl-tile .sl-img{aspect-ratio:1/1}
+.sl-count{display:flex;align-items:center}
+.sl-sets{margin-bottom:14px}
