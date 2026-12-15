@@ -110,29 +110,6 @@ const slLangField=l=>`<div class="sl-langf"><span>${t('sl_lang')}</span><div cla
   SEALED_LANGS.map(x=>`<button type="button" data-fl="${x}" class="${x===l?'on':''}" aria-pressed="${x===l}">${FLAGS[x]} ${LANG_NAMES[x]}</button>`).join('')}</div></div>`;
 function bindSlLang(f){f.querySelectorAll('[data-fl]').forEach(b=>b.onclick=()=>f.querySelectorAll('[data-fl]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)}))}
 const slFormLang=f=>{const l=f.querySelector('[data-fl].on')?.dataset.fl;return SEALED_LANGS.includes(l)?l:'fr'};
-// ajout détaillé : langue, quantité, prix d'achat et date (facultatifs) ; ni version, ni état, ni gradation
-function openSealedAdd(d,p){
-  const sn=sealedSetName(d,p.s);
-  const m=openModal(`<div class="mpad"><div class="sl-head">${sealedIcon(p.t,'big')}<div><h2 style="margin:0 40px 2px 0">${esc(p.n)}</h2>
-    <p class="muted small" style="margin:0">${esc(sealedType(p.t))}${sn?' · '+esc(sn):''}</p>
-    <p class="small" style="margin:6px 0 0">${p.p!=null?`<span class="money">${t('sl_trend')} : <b>${fmtEur(p.p)}</b></span>`:esc(t('sl_noprice'))}${
-      p.p!=null&&d.d?` <span class="muted">· ${esc(t('price_upd',{d:fmtDate(d.d)}))}</span>`:''}</p>
-    <p class="muted small" style="margin:4px 0 0">ⓘ ${esc(t('sl_lang_note'))}</p></div></div>
-    <form class="form" id="slForm">
-      ${slLangField(slLang())}
-      <label>${t('qty')}<input type="number" name="qty" min="1" max="999" step="1" inputmode="numeric" value="1"></label>
-      <label>${t('buy_price')}<input type="number" name="buy" min="0" max="10000000" step="0.01" inputmode="decimal" placeholder="${esc(t('sl_optional'))}"></label>
-      <label>${t('buy_date')}<input type="date" name="date" value="${today()}"></label>
-      <div class="sl-acts"><button type="button" class="btn" id="slWish">♡ ${t('add_wish_btn')}</button><button type="submit" class="btn primary">${t('add_btn')}</button></div>
-    </form></div>`,'sm');
-  const f=m.querySelector('#slForm');bindSlLang(f);
-  f.onsubmit=ev=>{ev.preventDefault();
-    const q=Math.min(999,Math.max(1,parseInt(f.qty.value)||1)),b=parseFloat(String(f.buy.value).replace(',','.'));
-    const e=sealedEntry(d,p,{lang:slFormLang(f),qty:q,buy:b>0?Math.round(b*100)/100:0,date:/^\d{4}-\d\d-\d\d$/.test(f.date.value)?f.date.value:today()});
-    collection.push(e);saveCollection();closeModal();
-    toast(t('sl_added',{n:p.n}),{label:t('undo'),fn:()=>{deleted[e.uid]=Date.now();LS.set('pf_deleted',deleted);collection=collection.filter(x=>x!==e);saveCollection();render()}});render()};
-  m.querySelector('#slWish').onclick=()=>{if(!sealedWished(p.id)){collection.push(sealedEntry(d,p,{status:'wish',lang:slFormLang(f)}));saveCollection()}closeModal();toast(t('sl_wish_added',{n:p.n}));render()};
-}
 // sélecteur « Cartes / Produits scellés » (Pokémon seulement)
 function kindSeg(){const k=settings.addKind==='sealed'?'sealed':'cards';
   return `<div class="seg kindseg" role="group" aria-label="${esc(t('add_kind'))}">${['cards','sealed'].map(x=>`<button type="button" data-kind="${x}" class="${x===k?'on':''}" aria-pressed="${x===k}">${t('add_k_'+x)}</button>`).join('')}</div>`}
@@ -175,7 +152,7 @@ function viewAddSealed(m){
     res.innerHTML=`<p class="muted small">${t('results',{n:list.length})}</p><div class="grid" id="slgrid">${shown.map(p=>sealedTile(d,p)).join('')}</div>${
       list.length>shown.length?`<button class="btn" id="slMore" style="display:block;margin:14px auto">${t('mg_more')}</button>`:''}`;
     const g=res.querySelector('#slgrid');
-    g.querySelectorAll('[data-slid]').forEach(el=>el.onclick=()=>{const p=sealedById(d,+el.dataset.slid);if(p)openSealedAdd(d,p)});
+    g.querySelectorAll('[data-slid]').forEach(el=>el.onclick=()=>{const p=sealedById(d,+el.dataset.slid);if(p)openSealedPage(sealedProd(d,p),slLang())});
     g.querySelectorAll('[data-sladd]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const p=sealedById(d,+b.dataset.sladd);if(p)sealedQuickAdd(d,p,b)});
     g.querySelectorAll('[data-slwish]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const p=sealedById(d,+b.dataset.slwish);if(p)sealedQuickWish(d,p,b)});
     const mo=res.querySelector('#slMore');if(mo)mo.onclick=()=>{S.page++;draw()};
@@ -193,38 +170,129 @@ function viewAddSealed(m){
     draw();
   }).catch(()=>{if(m.isConnected)res.innerHTML=`<div class="empty small"><p>${t(navigator.onLine===false?'sl_offline':'err_net')}</p></div>`});
 }
-// fiche simplifiée d'un produit scellé (étape 1c) : tendance Cardmarket et sa date, prix d'achat, plus-value, lien Cardmarket,
-// historique des prix (même graphique que les cartes) ; Modifier (quantité, prix d'achat, date, notes), Supprimer avec Annuler
+// fiche d'un produit scellé (16 déc., demande de l'utilisateur) : même présentation que la fiche d'une carte (nom et drapeau, grand
+// pictogramme à la place de l'image, encadré du prix avec la pastille « i », ventes eBay, barre ♡ / Ajouter en bas) ; produit possédé :
+// onglets « Cet exemplaire » / « Marché ». Une fiche = un produit dans une langue (comme les cartes).
 const sealedCmUrl=e=>`https://www.cardmarket.com/${settings.lang==='fr'?'fr':'en'}/Pokemon/Products/Search?searchString=${encodeURIComponent(e.name)}`;
-function openSealedSheet(e){
-  const v=entryValue(e),q=e.qty||1,own=e.status!=='wish',buy=e.buy>0?e.buy:0,gain=own&&buy&&v!=null?(v-buy)*q:null;
-  const m=openModal(`<div class="mpad sl-sheet"><div class="sl-head">${sealedIcon(e.ptype,'big')}<div><h2 style="margin:0 40px 2px 0">${esc(e.name)} <span class="sh-flag">${FLAGS[e.lang]||''}</span></h2>
-    <p class="muted small" style="margin:0">${esc(sealedType(e.ptype))}${e.setName?' · '+esc(e.setName):''}${own?' · '+esc(t('sl_copies',{n:q})):''}</p></div></div>
-    <div class="sl-stats">
-      <div class="sl-stat"><span class="muted small">${t('sl_trend')}</span><b class="money">${v!=null?fmtEur(v):esc(t('price_unavailable'))}</b>${
-        e.price?.updated?`<span class="muted small">${esc(t('price_upd',{d:fmtDate(e.price.updated)}))}</span>`:''}</div>
-      ${own?`<div class="sl-stat"><span class="muted small">${t('buy_price')}</span><b class="money">${buy?fmtEur(buy):'—'}</b>${
-        e.date?`<span class="muted small">${esc(fmtDate(e.date))}</span>`:''}</div>
-      <div class="sl-stat"><span class="muted small">${t('gain')}</span><b class="money ${gain==null?'':gain>=0?'pos':'neg'}">${
-        gain==null?'—':(gain>=0&&!settings.hidePrices?'+':'')+fmtEur(gain)}</b>${q>1&&v!=null&&!settings.hidePrices?`<span class="muted small">${esc(t('sl_total',{v:fmtEur(v*q)}))}</span>`:''}</div>`:''}
+// ventes eBay : nom FR de l'extension + type pour un produit FR, nom anglais sinon ; les autres langues et les lots exclus
+function sealedEbayUrl(P,lang,sold=true){
+  const host=settings.lang==='fr'?'www.ebay.fr':'www.ebay.com',X='-proxy -replica -vide -empty -lot';
+  const q=lang==='ja'?['pokemon japanese',P.n,X]:lang==='fr'&&P.sn?['pokemon',sealedType(P.t),P.sn,'-english -anglais -japanese -japonais',X]
+    :['pokemon',P.n,'-francais -français -french -japanese -japonais',X];
+  return `https://${host}/sch/i.html?_nkw=${encodeURIComponent(q.join(' '))}${sold?'&LH_Sold=1&LH_Complete=1':'&_sop=15'}`;
+}
+const sealedProd=(d,p)=>({id:p.id,n:p.n,t:p.t,s:p.s||'',sn:sealedSetName(d,p.s),v:p.p,upd:d.d});
+const sealedProdOf=e=>({id:+e.cardId.slice(3),n:e.name,t:e.ptype,s:e.setId||'',sn:e.setName||'',v:e.price?.value??null,upd:e.price?.updated||''});
+function openSealedSheet(e){openSealedPage(sealedProdOf(e),e.lang,e)}
+function openSealedPage(P,lang,focus){
+  const cid='cm:'+P.id,m=openModal('');
+  const st={lang:SEALED_LANGS.includes(lang)?lang:'fr',tab:'copy',info:false,histOpen:false};
+  const copies=()=>collection.filter(x=>isSealed(x)&&x.cardId===cid&&x.lang===st.lang&&x.status!=='wish');
+  const wishE=()=>collection.find(x=>isSealed(x)&&x.cardId===cid&&x.lang===st.lang&&x.status==='wish');
+  st.addOpen=!copies().length&&!focus;
+  const mk=o=>{const x={uid:uid(),kind:'sealed',cardId:cid,lang:st.lang,name:P.n,setId:P.s,setName:P.sn,ptype:P.t,qty:1,buy:0,date:today(),status:'owned',notes:'',
+    added:Date.now(),price:P.v!=null?{value:P.v,updated:P.upd}:null,hist:[],upd:Date.now(),...o};pushHistory(x);return cleanEntry(x)};
+  const drop=x=>{deleted[x.uid]=Date.now();LS.set('pf_deleted',deleted);collection=collection.filter(y=>y!==x)};
+  const back=x=>{delete deleted[x.uid];LS.set('pf_deleted',deleted);x.upd=Date.now();collection.push(x)};
+  const done=()=>{saveCollection();render();draw()};
+  function priceBox(){
+    if(settings.hidePrices)return `<div class="sh-price safe">🛡 ${t('safe_prices')}</div>`;
+    const own=copies()[0]||wishE(),v=own?.price?.value??P.v,upd=own?.price?.updated||P.upd;
+    const oh=own?histClean(own):[],hist=oh.length>=3?oh.map(h=>h.v):null,chg=hist?(hist[hist.length-1]-hist[0])/hist[0]*100:null;
+    const info=`<button type="button" class="info-i" id="slInfo" aria-expanded="${st.info}" aria-label="${esc(t('sl_lang_note'))}" title="${esc(t('sl_lang_note'))}">i</button>`;
+    return `<div class="sh-price sl-price">
+      <div class="sh-plab"><span>${t('est_price')}</span><span>Cardmarket</span></div>
+      <div class="sh-prow"><div>${v!=null?`<div class="sh-pval">${fmtEur(v)}${info}</div>${chg!=null&&isFinite(chg)?`<div class="sh-pchg ${chg>=0?'pos':'neg'}">${
+        chg>=0?'▲':'▼'} ${fmtPct(chg)} ${t('since_track')}</div>`:''}`:`<div class="sh-pval sl-nop">${esc(t('sl_noprice'))}${info}</div>`}</div>${
+        own?`<button type="button" class="sh-sparkbtn${st.histOpen?' on':''}" id="shHist" aria-expanded="${st.histOpen}">${sparkSvg(hist||[v||0,v||0])}<span>${
+        t('hist_open')} ${st.histOpen?'▴':'›'}</span></button>`:''}</div>
+      <div class="sh-chkmsg" id="slInfoMsg" ${st.info?'':'hidden'}>${esc(t('sl_lang_note'))}</div>
+      ${own&&st.histOpen?histPanel(own,'normal'):''}
+      ${v!=null&&upd?`<div class="sh-prange">${esc(t('price_upd',{d:fmtDate(upd)}))} · Cardmarket</div>`:''}
+      <a class="sh-sold" target="_blank" rel="noopener" href="${esc(sealedEbayUrl(P,st.lang))}"><span class="sh-sold-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span><span class="sh-sold-t"><b>${
+        t('sold_t')}</b><small>${t('sl_sold_d')}</small></span><em>${t('sold_see')} ↗</em></a>
+      <div class="sh-sold-alt">${t('sold_login')} · <a class="sl-cm" target="_blank" rel="noopener" href="${esc(sealedCmUrl({name:P.n}))}">${t('sl_cm')} ↗</a></div>
+    </div>`;
+  }
+  function copyRow(c){
+    const qn=c.qty||1,v=entryValue(c),gain=c.buy>0&&v!=null?(v-c.buy)*qn:null;
+    const fact=(k,val,cls='')=>`<div class="sh-fact money"><dt>${k}</dt><dd class="${cls}">${val}</dd></div>`;
+    return `<div class="sh-copy sl-copy" data-copy="${c.uid}">
+      <div class="sh-ex-top"><div class="sh-ex-what"><span>${esc(sealedType(P.t))}${qn>1?` · ×${qn}`:''}</span></div>
+        <button type="button" class="btn btn-sm sh-ex-edit" data-sledit="${c.uid}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg> ${
+          t('edit')}</button>
+        <button type="button" class="sh-edit sh-del" data-sldel="${c.uid}" aria-label="${esc(t('delete'))}" title="${esc(t('delete'))}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div>
+      ${c.date?`<div class="sh-ex-date">${t('bought_on',{d:fmtDate(c.date)})}</div>`:''}
+      <dl class="sh-facts">${fact(t('ex_value'),v!=null?fmtEur(v*qn):'—')}${c.buy>0?fact(t('ex_paid'),fmtEur(c.buy*qn)):''}${
+        gain!=null?fact(t('ex_gain'),`${gain>=0?'+':'−'}${fmtEur(Math.abs(gain))} <small>${fmtPct(gain/(c.buy*qn)*100)}</small>`,gain>=0?'pos':'neg'):''}</dl>
+      ${c.notes?`<div class="sh-ex-sub">${esc(c.notes)}</div>`:''}
+      <button type="button" class="linkbtn sl-bell" data-slbell="${c.uid}">🔔 ${c.alert?(settings.hidePrices?t('al_active'):`${c.alert.dir==='below'?'≤':'≥'} ${fmtEur(c.alert.price)}`):t('al_short')}</button>
+    </div>`;
+  }
+  const addForm=()=>`<form class="form sl-addf" id="slForm">
+      ${slLangField(st.lang)}
+      <label>${t('qty')}<input type="number" name="qty" min="1" max="999" step="1" inputmode="numeric" value="1"></label>
+      <label>${t('buy_price')}<input type="number" name="buy" min="0" max="10000000" step="0.01" inputmode="decimal" placeholder="${esc(t('sl_optional'))}"></label>
+      <label>${t('buy_date')}<input type="date" name="date" value="${today()}"></label>
+    </form>`;
+  function draw(){
+    const cs=copies(),w=wishE(),nOwn=cs.reduce((a,x)=>a+(x.qty||1),0),tot=cs.reduce((a,x)=>{const v=entryValue(x);return v!=null?a+v*(x.qty||1):a},0);
+    const scroller=document.getElementById('ov'),keep=scroller?scroller.scrollTop:0;
+    const mkt=`${priceBox()}${w?`<div class="sh-wish"><span>${HEART}${t('in_wish')}</span><button type="button" class="linkbtn sh-prio ${w.prio?'on':''}" id="shPrio">${
+      w.prio?'★':'☆'} ${t('prio')}</button><button type="button" class="linkbtn" id="shAlert">🔔 ${w.alert?(settings.hidePrices?t('al_active'):`${
+      w.alert.dir==='below'?'≤':'≥'} ${fmtEur(w.alert.price)}`):t('al_short')}</button></div>`:''}`;
+    m.setAttribute('aria-labelledby','shName');
+    m.innerHTML=`<button class="iconbtn mclose" id="mclose" aria-label="${t('close')}">✕</button>
+    <div class="sh sl-page">
+      <div class="sh-head">
+        <h1 class="sh-name" id="shName">${esc(P.n)} <span class="sh-flag">${FLAGS[st.lang]}</span></h1>
+        <div class="sh-meta">${[esc(sealedType(P.t)),esc(P.sn)].filter(Boolean).join(' · ')}</div>
+        ${nOwn?`<div class="sh-own">${t('own_n',{n:nOwn})}${tot?`<span class="money"> · ${t('own_tot',{v:fmtEur(tot)})}</span>`:''}</div>`:''}
+      </div>
+      <div class="sh-hero"><div class="sl-hero">${sealedIcon(P.t)}<span class="sl-set">${esc(P.sn||sealedType(P.t))}</span></div></div>
+      <div class="sh-main">
+        ${cs.length?`<div class="sh-tabs" role="tablist" aria-label="${esc(t('sh_tabs'))}">${[['copy','tab_copy','shPanC'],['mkt','tab_mkt','shPanM']].map(([k,l,pn])=>
+          `<button type="button" role="tab" class="sh-tab" id="shTab_${k}" data-tab="${k}" aria-controls="${pn}" aria-selected="${st.tab===k}" tabindex="${st.tab===k?0:-1}">${t(l)}</button>`).join('')}</div>
+        <div class="sh-tabp" role="tabpanel" id="shPanC" aria-labelledby="shTab_copy"${st.tab==='mkt'?' hidden':''}>${cs.map(copyRow).join('')}</div>
+        <div class="sh-tabp" role="tabpanel" id="shPanM" aria-labelledby="shTab_mkt"${st.tab==='mkt'?'':' hidden'}>${mkt}</div>`:mkt}
+        ${st.addOpen?`<div class="sh-sec" id="shAddSec">${cs.length?t('add_copy'):t('add_btn')}</div>${addForm()}`:''}
+      </div>
     </div>
-    <p class="muted small sl-info"><span class="sl-i" aria-hidden="true">i</span>${esc(t('sl_lang_note'))}</p>
-    ${histPanel(e,'normal')}
-    ${e.notes?`<p class="small sl-notes">${esc(e.notes)}</p>`:''}
-    <div class="sl-acts">
-      <span class="sl-acts-r"><a class="btn" href="${esc(sealedCmUrl(e))}" target="_blank" rel="noopener noreferrer">${t('sl_cm')} ↗</a><button type="button" class="btn ${
-        e.alert?'on':''}" id="slBell">🔔 ${e.alert?esc((e.alert.dir==='below'?'≤ ':'≥ ')+fmtEur(e.alert.price)):t('alert_cfg')}</button></span>
-      <span class="sl-acts-r">${own?'':`<button type="button" class="btn primary" id="slGot">${t('sl_got')}</button>`}<button type="button" class="btn" id="slEdit">${
-        t('edit')}</button><button type="button" class="btn danger" id="slDel">${t('delete')}</button></span>
-    </div></div>`,'sm');
-  bindHistPanel(m.querySelector('.sh-hist'),e,'normal');
-  m.querySelector('#slDel').onclick=()=>{
-    deleted[e.uid]=Date.now();LS.set('pf_deleted',deleted);collection=collection.filter(x=>x!==e);saveCollection();closeModal();render();
-    toast(t(own?'sl_deleted':'sl_wish_removed',{n:e.name}),{label:t('undo'),fn:()=>{delete deleted[e.uid];LS.set('pf_deleted',deleted);e.upd=Date.now();collection.push(e);saveCollection();render()}})};
-  const got=m.querySelector('#slGot');
-  if(got)got.onclick=()=>{e.status='owned';e.date=today();e.upd=Date.now();saveCollection();closeModal();render();toast(t('sl_added',{n:e.name}))};
-  m.querySelector('#slEdit').onclick=()=>openSealedEdit(e);
-  m.querySelector('#slBell').onclick=()=>openAlertSheet(e.uid);   // même alerte que les cartes (seuil ≤ / ≥), vérifiée à chaque actualisation
+    <div class="sheet-cta">
+      <button type="button" class="btn cta-wish ${w?'on':''}" id="shWish" aria-label="${esc(t(w?'wish_remove':'add_wish_btn'))}" title="${esc(t(w?'wish_remove':'add_wish_btn'))}">${
+        HEART}<span class="cta-lbl">${t(w?'in_wish':'cta_wish')}</span></button>
+      <button type="button" class="btn primary cta-add" id="shCta">＋ ${t(st.addOpen?'add_btn':'add_copy')}</button>
+    </div>`;
+    if(scroller)scroller.scrollTop=keep;
+    bind();
+  }
+  function bind(){
+    const q=s=>m.querySelector(s);
+    q('#mclose').onclick=closeModal;
+    m.querySelectorAll('.sh-tab').forEach(b=>b.onclick=()=>{st.tab=b.dataset.tab;draw()});
+    const ib=q('#slInfo');if(ib)ib.onclick=()=>{st.info=!st.info;q('#slInfoMsg').hidden=!st.info;ib.setAttribute('aria-expanded',st.info)};
+    const hb=q('#shHist');if(hb)hb.onclick=()=>{st.histOpen=!st.histOpen;draw()};
+    const own=copies()[0]||wishE(),hp=q('.sh-hist');if(hp&&own)bindHistPanel(hp,own,'normal');
+    const f=q('#slForm');if(f)bindSlLang(f);
+    m.querySelectorAll('[data-sledit]').forEach(b=>b.onclick=()=>{const c=collection.find(x=>x.uid===b.dataset.sledit);if(c)openSealedEdit(c)});
+    m.querySelectorAll('[data-slbell]').forEach(b=>b.onclick=()=>openAlertSheet(b.dataset.slbell));   // même alerte que les cartes
+    m.querySelectorAll('[data-sldel]').forEach(b=>b.onclick=()=>{const c=collection.find(x=>x.uid===b.dataset.sldel);if(!c)return;drop(c);done();
+      toast(t('sl_deleted',{n:P.n}),{label:t('undo'),fn:()=>{back(c);done()}})});
+    const w=wishE();
+    if(w){q('#shPrio').onclick=()=>{w.prio=!w.prio;w.upd=Date.now();done()};q('#shAlert').onclick=()=>openAlertSheet(w.uid)}
+    q('#shWish').onclick=()=>{const x=wishE();if(x){drop(x);done();toast(t('sl_wish_removed',{n:P.n}));return}
+      collection.push(mk({status:'wish'}));done();toast(t('sl_wish_added',{n:P.n}))};
+    q('#shCta').onclick=()=>{
+      if(!st.addOpen){st.addOpen=true;draw();q('#shAddSec')?.scrollIntoView({block:'start',behavior:'smooth'});return}
+      const f=q('#slForm'),n=Math.min(999,Math.max(1,parseInt(f.qty.value)||1)),b=parseFloat(String(f.buy.value).replace(',','.'));
+      st.lang=slFormLang(f);
+      const e=mk({qty:n,buy:b>0?Math.round(b*100)/100:0,date:/^\d{4}-\d\d-\d\d$/.test(f.date.value)?f.date.value:today()});
+      const wx=wishE();if(wx)drop(wx);   // ajouter à la collection retire le produit de la wishlist (comme les cartes)
+      collection.push(e);st.addOpen=false;st.tab='copy';done();
+      toast(t('sl_added',{n:P.n}),{label:t('undo'),fn:()=>{drop(e);if(wx)back(wx);done()}});
+    };
+  }
+  draw();
 }
 function openSealedEdit(e){
   const m=openModal(`<div class="mpad"><h2 style="margin:0 40px 12px 0">${esc(e.name)}</h2>

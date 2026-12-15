@@ -97,14 +97,21 @@ def ajouter(s):
     s.check(pg.evaluate("collection.filter(e=>isSealed(e)&&e.status==='wish').length") == 0, 'ajouter : second appui sur le cœur → retiré')
     # ajout détaillé
     pg.click('[data-slid="798947"] .nm')
-    pg.wait_for_selector('#slForm')
-    s.check('toutes langues' in pg.inner_text('.modal'), 'ajouter : la fiche d\'ajout dit « toutes langues confondues »')
+    pg.wait_for_selector('.sl-page #slForm')
+    s.check(pg.locator('.sl-page .sl-hero .sl-ic').count() == 1 and pg.locator('.sheet-cta #shCta').count() == 1
+            and pg.locator('.sl-page .sh-tabs').count() == 0, 'ajouter : fiche comme une carte (pictogramme, barre d\'ajout, pas d\'onglets sans exemplaire)')
+    s.check(pg.is_hidden('#slInfoMsg'), 'ajouter : « toutes langues confondues » replié derrière la pastille « i »')
+    pg.click('#slInfo')
+    s.check(pg.is_visible('#slInfoMsg') and 'toutes langues' in pg.inner_text('#slInfoMsg'), 'ajouter : la pastille « i » dit « toutes langues confondues »')
     s.check(pg.locator('#slForm [data-fl="fr"].on').count() == 1, 'ajouter : langue de l\'exemplaire proposée (FR, celle choisie)')
     pg.click('#slForm [data-fl="en"]')
     pg.fill('#slForm [name=qty]', '3'); pg.fill('#slForm [name=buy]', '49.90'); pg.fill('#slForm [name=date]', '2026-11-02')
-    pg.click('#slForm [type=submit]')
+    pg.click('#shCta')
     r = pg.evaluate("(e=>[e.qty,e.buy,e.date,e.ptype,e.lang])(collection.find(e=>e.cardId==='cm:798947'))")
     s.check(r == [3, 49.9, '2026-11-02', 'coffret', 'en'], f'ajouter : langue, quantité, prix d\'achat et date ({r})')
+    s.check(pg.locator('.sl-page #shTab_copy').count() == 1 and pg.locator('.sl-page h1 .sh-flag svg').count() == 1
+            and '3' in pg.inner_text('#shPanC'), 'ajouter : après l\'ajout, onglet « Cet exemplaire » et drapeau anglais')
+    pg.evaluate('closeModal()')
     s.check(not CALLS, f'ajouter : jamais d\'appel TCGdex pour un produit scellé ({len(CALLS)})')
     # retour aux cartes
     pg.click('[data-kind="cards"]')
@@ -247,36 +254,54 @@ def collection_(s):
     pg.click('[data-cgf="none"]')
     s.check(pg.locator('[data-uid="s1"]').count() == 0, 'collection : le scellé n\'est jamais « pas encore vérifié » pour la gradation')
     pg.click('[data-cgf=""]')
-    # fiche simplifiée
+    # fiche du produit (16 déc. : comme la fiche d'une carte)
     pg.click('[data-uid="s1"] .nm')
-    pg.wait_for_selector('.sl-sheet')
-    txt = pg.inner_text('.sl-sheet')
-    s.check('144,81' in txt and '12 déc' in txt and '100,00' in txt and '+89,62' in txt, f'collection : fiche avec tendance, date, achat et plus-value ({txt[:160]!r})')
-    s.check('toutes langues' in txt and pg.locator('.sl-sheet .sl-i').count() == 1, 'collection : pastille « i » toutes langues confondues')
-    s.check(pg.locator('.sl-sheet .gc-top, .sl-sheet [data-gc], .sl-sheet .slab-f').count() == 0 and 'v_undefined' not in txt and 'gradation' not in txt.lower(),
-            'collection : ni version, ni gradation dans la fiche du scellé')
-    href = pg.get_attribute('.sl-sheet a[href*="cardmarket"]', 'href')
+    pg.wait_for_selector('.sl-page')
+    s.check(pg.locator('.sl-page #shTab_copy[aria-selected="true"]').count() == 1, 'collection : produit possédé → onglets, « Cet exemplaire » ouvert')
+    txt = pg.inner_text('#shPanC')
+    s.check('289,62' in txt and '200,00' in txt and '+89,62' in txt and '2 nov' in txt, f'collection : exemplaire avec valeur, payé, gain et date ({txt[:160]!r})')
+    s.check(pg.locator('.sl-page .gc-top, .sl-page [data-gc], .sl-page .slab-f').count() == 0 and 'v_undefined' not in pg.inner_text('.sl-page')
+            and 'gradation' not in pg.inner_text('.sl-page').lower(), 'collection : ni version, ni gradation dans la fiche du scellé')
+    s.check(pg.locator('.sl-page h1 .sh-flag svg').count() == 1, 'collection : drapeau de la langue de l\'exemplaire dans la fiche')
+    pg.click('#shTab_mkt')
+    txt = pg.inner_text('#shPanM')
+    s.check('144,81' in txt and '12 déc' in txt, f'collection : onglet « Marché », prix estimé et sa date ({txt[:120]!r})')
+    pg.click('#slInfo')
+    s.check('toutes langues' in pg.inner_text('#slInfoMsg'), 'collection : pastille « i » toutes langues confondues')
+    href = pg.get_attribute('.sl-page a.sl-cm', 'href')
     s.check(href and 'Pokemon/Products/Search' in href and 'Prismatic' in href, f'collection : lien Cardmarket du produit ({href})')
-    pg.wait_for_selector('.sl-sheet .sh-hchart, .sl-sheet .sh-hempty, .sl-sheet .muted', timeout=10000)
-    s.check(pg.locator('.sl-sheet .sh-hist').count() == 1, 'collection : historique des prix dans la fiche')
-    s.check(pg.locator('.sl-sheet h2 .sh-flag svg').count() == 1, 'collection : drapeau de la langue de l\'exemplaire dans la fiche')
-    pg.click('#slEdit'); pg.wait_for_selector('#slEditF')
+    eb = pg.get_attribute('.sl-page a.sh-sold', 'href') or ''
+    from urllib.parse import unquote
+    s.check('LH_Sold=1' in eb and 'Évolutions Prismatiques' in unquote(eb) and 'ETB' in unquote(eb), f'collection : ventes eBay du produit FR, nom FR ({unquote(eb)[:120]})')
+    pg.click('#shHist')
+    pg.wait_for_selector('.sl-page .sh-hist', timeout=10000)
+    s.check(pg.locator('.sl-page .sh-hist').count() == 1, 'collection : historique des prix dans la fiche')
+    pg.click('#shTab_copy'); pg.click('[data-sledit="s1"]'); pg.wait_for_selector('#slEditF')
     s.check(pg.locator('#slEditF [data-fl="fr"].on').count() == 1, 'collection : Modifier propose la langue actuelle (FR)')
     pg.click('#slEditF [data-fl="ja"]')
     pg.fill('#slEditF [name=qty]', '4'); pg.fill('#slEditF [name=buy]', '110'); pg.fill('#slEditF [name=notes]', 'Sous blister')
     pg.click('#slEditF [type=submit]')
     r = pg.evaluate("(e=>[e.qty,e.buy,e.notes,e.lang])(collection.find(x=>x.uid==='s1'))")
     s.check(r == [4, 110, 'Sous blister', 'ja'], f'collection : Modifier langue, quantité, achat et notes ({r})')
-    pg.wait_for_selector('.sl-sheet')
-    s.check(pg.locator('.sl-sheet h2 .sh-flag svg circle').count() == 1, 'collection : drapeau japonais après la modification')
-    pg.wait_for_selector('.sl-sheet'); pg.click('#slDel')
+    pg.wait_for_selector('.sl-page')
+    s.check(pg.locator('.sl-page h1 .sh-flag svg circle').count() == 1, 'collection : drapeau japonais après la modification')
+    pg.click('[data-sldel="s1"]')
     s.check(pg.evaluate("collection.some(x=>x.uid==='s1')") is False, 'collection : Supprimer')
     pg.locator('.toast button').last.click()
     s.check(pg.evaluate("collection.some(x=>x.uid==='s1')") is True, 'collection : Annuler remet le produit')
-    # wishlist : la fiche propose « Je l'ai »
-    pg.evaluate("openEntry('s2')"); pg.wait_for_selector('#slGot'); pg.click('#slGot')
-    s.check(pg.evaluate("collection.find(x=>x.uid==='s2').status") == 'owned', 'collection : « Je l\'ai » passe le produit de la wishlist à la collection')
-    pg.evaluate("collection.find(x=>x.uid==='s2').status='wish';saveCollection()")
+    pg.evaluate('closeModal()')
+    # wishlist : « Ajouter à ma collection » passe le produit de la wishlist à la collection (comme une carte), Annuler remet la wishlist
+    pg.evaluate("openEntry('s2')"); pg.wait_for_selector('.sheet-cta #shCta')
+    s.check(pg.locator('.sl-page .sh-wish #shPrio').count() == 1 and pg.locator('.sl-page #slForm').count() == 0, 'collection : produit de la wishlist, priorité, formulaire replié')
+    pg.click('#shPrio')
+    s.check(pg.evaluate("collection.find(x=>x.uid==='s2').prio") is True, 'collection : étoile de priorité dans la fiche')
+    pg.click('#shCta'); pg.wait_for_selector('#slForm'); pg.click('#shCta')
+    r = pg.evaluate("[collection.some(x=>x.uid==='s2'),collection.filter(x=>x.cardId==='cm:271900'&&x.status==='owned').length]")
+    s.check(r == [False, 1], f'collection : ajout depuis la wishlist → retiré de la wishlist, 1 exemplaire ({r})')
+    pg.locator('.toast button').last.click()
+    r = pg.evaluate("[collection.find(x=>x.uid==='s2')?.status,collection.filter(x=>x.cardId==='cm:271900'&&x.status==='owned').length]")
+    s.check(r == ['wish', 0], f'collection : Annuler remet le produit dans la wishlist ({r})')
+    pg.evaluate('closeModal()')
     # Valeur
     pg.evaluate("location.hash='#evolution'"); pg.wait_for_selector('.ev-cost')
     cost = pg.inner_text('.ev-cost')
@@ -292,9 +317,12 @@ def collection_(s):
     s.errors(pg, 'collection'); ctx.close()
     # anglais, Mode Safe (prix masqués)
     ctx, pg = s.page(coll=coll, settings={'lang': 'en', 'hidePrices': True}, fakes={'api.tcgdex.net': tcgdex_no_cm})
-    pg.click('[data-uid="s1"] .nm'); pg.wait_for_selector('.sl-sheet')
-    txt = pg.inner_text('.sl-sheet')
-    s.check('144' not in txt and '89' not in txt and 'Total' not in txt and 'Cardmarket trend' in txt, f'collection : Mode Safe, aucun prix dans la fiche, textes anglais ({txt[:120]!r})')
+    pg.click('[data-uid="s1"] .nm'); pg.wait_for_selector('.sl-page')
+    txt = pg.inner_text('.sl-page')
+    pg.click('#shTab_mkt'); txt += pg.inner_text('.sl-page')
+    s.check(pg.locator('.sl-page .sh-price.safe').count() == 1 and pg.locator('.sl-page .sl-price').count() == 0,
+            'collection : Mode Safe, encadré « prix masqués » à la place du prix (comme les cartes)')
+    s.check('144' not in txt and '89' not in txt and 'This copy' in txt and 'Market' in txt, f'collection : Mode Safe, aucun prix dans la fiche, textes anglais ({txt[:160]!r})')
     s.errors(pg, 'collection Mode Safe'); ctx.close()
 
 def alertes(s):
@@ -302,15 +330,15 @@ def alertes(s):
     coll = [entry(1), {**SEALED, 'price': {'value': 150, 'updated': '2026-12-01'}}, SEALED_W]
     ctx, pg = s.page(coll=coll, fakes={'api.tcgdex.net': tcgdex_no_cm})
     pg.route('**/data/scelle-pk.json', serve_file(FILE))
-    pg.evaluate("openEntry('s1')"); pg.wait_for_selector('#slBell'); pg.click('#slBell')
+    pg.evaluate("openEntry('s1')"); pg.wait_for_selector('[data-slbell="s1"]'); pg.click('[data-slbell="s1"]')
     pg.wait_for_selector('#alForm'); pg.click('[data-dir="below"]'); pg.fill('#alForm [name=price]', '145'); pg.click('#alForm [type=submit]')
     a = pg.evaluate("collection.find(x=>x.uid==='s1').alert")
     s.check(a and a['dir'] == 'below' and a['price'] == 145 and not a.get('hit'), f'alertes : alerte « ≤ 145 € » posée depuis la fiche ({a})')
     pg.evaluate("refreshPrices(true)"); pg.wait_for_function("!refreshing", timeout=20000)
     a = pg.evaluate("collection.find(x=>x.uid==='s1').alert")
     s.check(bool(a.get('hit')), f'alertes : prix de la nuit 144,81 € → alerte déclenchée ({a})')
-    pg.evaluate("openEntry('s1')"); pg.wait_for_selector('#slBell')
-    s.check('145' in pg.inner_text('#slBell'), 'alertes : le bouton de la fiche montre le seuil')
+    pg.evaluate("openEntry('s1')"); pg.wait_for_selector('[data-slbell="s1"]')
+    s.check('145' in pg.inner_text('[data-slbell="s1"]'), 'alertes : le bouton de la fiche montre le seuil')
     pg.evaluate("closeModal();location.hash='#wishlist'"); pg.wait_for_selector('[data-uid="s2"]')
     w = pg.locator('[data-uid="s2"]')
     s.check(w.locator('.sl-ic').count() == 1 and w.locator('[data-bell]').count() == 1, 'alertes : wishlist, vignette du scellé avec pictogramme et cloche')
@@ -329,8 +357,8 @@ def extremes(s):
     pg.click('[data-ckf="sealed"]')
     s.check(pg.locator('#cgrid [data-uid]').count() == 120, f'extrêmes : filtre « Scellé », première page de 120 vignettes ({pg.locator("#cgrid [data-uid]").count()})')
     s.check(pg.evaluate('document.documentElement.scrollWidth-innerWidth') <= 0, 'extrêmes : nom très long, rien ne déborde à 320 px')
-    pg.evaluate("openEntry('x1')"); pg.wait_for_selector('.sl-sheet')
-    s.check('999' in pg.inner_text('.sl-sheet'), 'extrêmes : ×999 dans la fiche')
+    pg.evaluate("openEntry('x1')"); pg.wait_for_selector('.sl-page')
+    s.check('999' in pg.inner_text('.sl-page'), 'extrêmes : ×999 dans la fiche')
     pg.evaluate("closeModal();location.hash='#evolution'"); pg.wait_for_selector('.ev-cost')
     s.check('dont scellé' in pg.inner_text('.ev-cost'), 'extrêmes : Valeur « dont scellé »')
     pg.route('**/data/scelle-pk.json', serve_file(big))
@@ -352,7 +380,7 @@ SCAN = """(root=>{const bad=[],W=innerWidth;
     if(r.right>W+1&&!el.closest('.ev-car,.deals-row,.ah-sets'))bad.push('sort de l\\'écran: '+(el.className||el.tagName)+' '+Math.round(r.right));
     const cs=getComputedStyle(el),clip=cs.overflow!=='visible'||cs.overflowX!=='visible';
     // texte coupé : seulement les textes courts (boutons, pastilles, étiquettes), pas les noms longs prévus en points de suspension
-    if(clip&&el.matches('button,.chip,.sl-stat b,.sl-stat span,.meta,.ev-cost,.sl-set,label')&&el.scrollWidth>el.clientWidth+1
+    if(clip&&el.matches('button,.chip,.sh-fact dd,.sh-fact dt,.sh-pval,.meta,.ev-cost,.sl-set,label')&&el.scrollWidth>el.clientWidth+1
        &&!(el.matches('.meta')&&cs.textOverflow==='ellipsis'))bad.push('texte coupé: '+(el.className||el.tagName)+' «'+el.textContent.trim().slice(0,30)+'»');
   }
   for(const p of root.querySelectorAll('.modal,.mpad,#main'))if(p.scrollWidth>p.clientWidth+1)bad.push('défile de côté: '+(p.className||p.id));
@@ -374,21 +402,27 @@ def combinaisons(s):
                     def scan(where):
                         b = pg.evaluate(SCAN)
                         if safe:
-                            vis = pg.evaluate("""[...document.querySelectorAll('body *')].filter(e=>e.children.length===0&&/\\d[\\d\\s]*[,.]\\d\\d\\s?€|€\\s?\\d/.test(e.textContent)
-                              &&getComputedStyle(e).visibility!=='hidden'&&e.getBoundingClientRect().width>0).map(e=>e.textContent.trim().slice(0,30))""")
+                            # chaque morceau de texte, même à côté d'un bouton dans le même bloc (un prix collé à la pastille « i » échappait)
+                            vis = pg.evaluate("""(()=>{const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),out=[];let n;
+                              while(n=w.nextNode()){const e=n.parentElement;if(/\\d[\\d\\s]*[,.]\\d\\d\\s?€|€\\s?\\d/.test(n.textContent)&&e
+                                &&getComputedStyle(e).visibility!=='hidden'&&e.getBoundingClientRect().width>0)out.push(n.textContent.trim().slice(0,30))}return out})()""")
                             b += ['prix visible en Mode Safe: ' + v for v in vis]
                         seen.extend(f'{where}: {x}' for x in b)
                     pg.click('[data-ckf="sealed"]') if pg.locator('[data-ckf="sealed"]').count() else None
                     scan('collection')
                     for u in ('s1', 's3'):
-                        pg.evaluate(f"openEntry('{u}')"); pg.wait_for_selector('.sl-sheet'); pg.wait_for_timeout(150); scan('fiche ' + u)
+                        pg.evaluate(f"openEntry('{u}')"); pg.wait_for_selector('.sl-page'); pg.wait_for_timeout(150); scan('fiche ' + u)
+                        if pg.locator('#shTab_mkt').count(): pg.click('#shTab_mkt'); pg.wait_for_timeout(100); scan('fiche marché ' + u)
+                        if pg.locator('#slInfo').count(): pg.click('#slInfo'); scan('fiche « i » ' + u)
                         pg.evaluate('closeModal()')
                     pg.evaluate("location.hash='#wishlist'"); pg.wait_for_timeout(250); scan('wishlist')
                     pg.evaluate("location.hash='#evolution'"); pg.wait_for_timeout(250); scan('valeur')
                     pg.evaluate("settings.addKind='sealed';location.hash='#add'"); pg.wait_for_selector('#slgrid .tile')
                     if pg.locator('#slToggle').is_visible(): pg.click('#slToggle')   # grand écran : filtres toujours ouverts
                     scan('ajouter')
-                    pg.click('#slgrid .tile .nm'); pg.wait_for_selector('#slForm'); scan('ajout détaillé'); pg.evaluate('closeModal()')
+                    pg.click('#slgrid .tile .nm'); pg.wait_for_selector('.sl-page')
+                    if not pg.locator('#slForm').count(): pg.click('#shCta')   # produit déjà possédé : formulaire replié
+                    pg.wait_for_selector('#slForm'); scan('ajout détaillé'); pg.evaluate('closeModal()')
                     s.check(not seen, f'combinaisons {w} : textes, débordements, Mode Safe' + ('' if not seen else ' — ' + ' | '.join(seen)))
                     s.errors(pg, f'combinaisons {w}'); ctx.close()
 
@@ -406,9 +440,15 @@ SABOTAGES = {
     'langue-libre': {'js': [("e.lang=SEALED_LANGS.includes(e.lang)?e.lang:'fr';", "e.lang=e.lang||'fr';")], 'only': 'donnees'},
     'langue-par-defaut': {'js': [("cardId:'cm:'+p.id,lang:slLang(),", "cardId:'cm:'+p.id,lang:'fr',")], 'only': 'ajouter'},
     'rapide-toutes-langues': {'js': [("&&x.lang===L&&x.status!=='wish'", "&&x.status!=='wish'")], 'only': 'ajouter'},
-    'form-langue-ignoree': {'js': [("{lang:slFormLang(f),qty:q,", "{qty:q,")], 'only': 'ajouter'},
+    'form-langue-ignoree': {'js': [("      st.lang=slFormLang(f);\n", "")], 'only': 'ajouter'},
     'modif-langue': {'js': [("e.lang=slFormLang(f);e.qty=", "e.qty=")], 'only': 'collection'},
-    'fiche-sans-drapeau': {'js': [(" <span class=\"sh-flag\">${FLAGS[e.lang]||''}</span></h2>", "</h2>")], 'only': 'collection'},
+    'fiche-sans-drapeau': {'js': [("${esc(P.n)} <span class=\"sh-flag\">${FLAGS[st.lang]}</span></h1>", "${esc(P.n)}</h1>")], 'only': 'collection'},
+    'ebay-sans-nom-fr': {'js': [("lang==='fr'&&P.sn?['pokemon',", "lang==='fr'&&false?['pokemon',")], 'only': 'collection'},
+    'wish-reste': {'js': [("const wx=wishE();if(wx)drop(wx);", "const wx=null;")], 'only': 'collection'},
+    'info-muette': {'js': [("q('#slInfoMsg').hidden=!st.info;", "")], 'only': 'ajouter'},
+    'info-ouverte': {'js': [('<div class="sh-chkmsg" id="slInfoMsg" ${st.info?\'\':\'hidden\'}>', '<div class="sh-chkmsg" id="slInfoMsg">')], 'only': 'ajouter'},
+    'sans-onglets': {'js': [("${cs.length?`<div class=\"sh-tabs\"", "${false?`<div class=\"sh-tabs\"")], 'only': 'collection'},
+    'sans-priorite': {'js': [("q('#shPrio').onclick=()=>{w.prio=!w.prio;", "q('#shPrio').onclick=()=>{")], 'only': 'collection'},
     'debut-de-mot': {'js': [("return words.every(w=>hay.includes(' '+w));", "return words.every(w=>hay.includes(w));")], 'only': 'ajouter'},
     'sans-ext-fr': {'js': [("const hay=' '+norm([p.n,st[0],st[1],t('st_'+p.t),p.t].join(' '))+' ';", "const hay=' '+norm([p.n,t('st_'+p.t),p.t].join(' '))+' ';")], 'only': 'ajouter'},
     'tri-date': {'js': [("const by={new:(a,b)=>(!a.s-!b.s)||b.d.localeCompare(a.d)||", "const by={new:(a,b)=>(!a.s-!b.s)||")], 'only': 'ajouter'},
@@ -423,17 +463,18 @@ SABOTAGES = {
     'filtre-type': {'js': [("const kindOk=(e,k)=>!k||(k==='sealed')===isSealed(e);", "const kindOk=(e,k)=>true;")], 'only': 'collection'},
     'sans-dont-scelle': {'js': [("owned.some(isSealed)?` · <span class=\"ev-sealed\">", "false?` · <span class=\"ev-sealed\">")], 'only': 'collection'},
     'sans-type-csv': {'js': [("'manual','notes','type'];", "'manual','notes'];")], 'only': 'collection'},
-    'plus-value': {'js': [("gain=own&&buy&&v!=null?(v-buy)*q:null", "gain=own&&buy&&v!=null?(v-buy):null")], 'only': 'collection'},
-    'safe-total': {'js': [("q>1&&v!=null&&!settings.hidePrices?", "q>1&&v!=null?")], 'only': 'collection'},
+    'plus-value': {'js': [("gain=c.buy>0&&v!=null?(v-c.buy)*qn:null", "gain=c.buy>0&&v!=null?(v-c.buy):null")], 'only': 'collection'},
+    'safe-prix-fiche': {'js': [("    if(settings.hidePrices)return `<div class=\"sh-price safe\">🛡 ${t('safe_prices')}</div>`;\n", "")], 'only': 'collection'},
     'vignette-carte': {'js': [("${isSealed(e)?sealedIcon(e.ptype)+`<span class=\"sl-set\">", "${false?sealedIcon(e.ptype)+`<span class=\"sl-set\">")], 'only': 'collection'},
-    'sans-cloche': {'js': [("  m.querySelector('#slBell').onclick=()=>openAlertSheet(e.uid);", "")], 'only': 'alertes'},
+    'sans-cloche': {'js': [("m.querySelectorAll('[data-slbell]').forEach(b=>b.onclick=()=>openAlertSheet(b.dataset.slbell));", "")], 'only': 'alertes'},
     'alerte-sans-prix': {'js': [("  if(collection.some(isSealed))await loadSealed().then(sealedPrices).catch(()=>{});", "")], 'only': 'alertes'},
     'page-entiere': {'js': [("const list=sealedFind(d,S),shown=list.slice(0,S.page*SEALED_PAGE);", "const list=sealedFind(d,S),shown=list;")], 'only': 'extremes'},
     'qte-cachee': {'js': [('<div class="ev-nm"><span>${esc(x.e.name)}</span>', '<div><span>${esc(x.e.name)}</span>')], 'only': 'combinaisons'},
     'filtres-larges': {'css': '.cf-panel:has(.sl-types){flex:none!important;flex-wrap:nowrap!important}', 'only': 'combinaisons'},
     'texte-undefined': {'js': [("const sealedType=ty=>t('st_'+ty);", "const sealedType=ty=>String(undefined);")], 'only': 'combinaisons'},
-    'texte-coupe': {'css': '.sl-stat b{white-space:nowrap;overflow:hidden;max-width:20px}', 'only': 'combinaisons'},
-    'safe-visible': {'js': [("${esc(t('sl_total',{v:fmtEur(v*q)}))}", "${esc(t('sl_total',{v:(v*q).toFixed(2)+' €'}))}"), ("q>1&&v!=null&&!settings.hidePrices?", "q>1&&v!=null?")], 'only': 'combinaisons'},
+    'texte-coupe': {'css': '.sl-copy .sh-fact dd{white-space:nowrap;overflow:hidden;max-width:20px}', 'only': 'combinaisons'},
+    'safe-visible': {'js': [("    if(settings.hidePrices)return `<div class=\"sh-price safe\">🛡 ${t('safe_prices')}</div>`;\n", ""),
+                            ("<div class=\"sh-pval\">${fmtEur(v)}${info}</div>", "<div class=\"sh-pval\">${v.toFixed(2)+' €'}${info}</div>")], 'only': 'combinaisons'},
     'titre-carte': {'js': [("<h1 class=\"hide-m\">${t('sl_add_title')}</h1>", "<h1 class=\"hide-m\">${t('add_title')}</h1>")], 'only': 'ajouter'},
     'debordement': {'css': '.sl-tile .nm{white-space:nowrap;overflow:visible;display:block;width:900px}', 'only': 'ajouter'},
 }

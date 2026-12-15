@@ -1144,27 +1144,25 @@ canvas{max-width:100%}
 .add-top .kindseg button{flex:1 1 0;justify-content:center}
 .sl-img{color:var(--accent-ink);align-content:center;justify-items:center;gap:6px;padding:10px;text-align:center}
 .sl-ic{width:46%;height:auto;max-width:72px}
-.sl-ic.big{width:56px;flex:none}
 .sl-set{font-size:12px;line-height:1.25;color:var(--muted);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .sl-tile .nm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow:hidden}
 .sl-types{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%;grid-column:1/-1}
-.sl-head{display:flex;gap:12px;align-items:flex-start;margin:0 0 12px;color:var(--accent-ink)}
-.sl-head h2,.sl-head p{color:var(--text)}
-.sl-head .muted{color:var(--muted)}
 .sl-acts{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;grid-column:1/-1}
 .sl-langf{grid-column:1/-1;display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
 .sl-langf .langseg{align-self:flex-start;max-width:100%}
 /* produits scellés (Collection, fiche simplifiée, Valeur) */
 .ev-th .sl-ic,.deal-im .sl-ic,.ev-im .sl-ic{width:70%;height:auto;color:var(--accent-ink);display:block;margin:auto}
-.sl-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin:0 0 10px}
-.sl-stat{display:grid;gap:2px;background:var(--card2);border-radius:10px;padding:8px 10px;min-width:0}
-.sl-stat b{font-size:17px;overflow-wrap:anywhere}
-.sl-info{display:flex;gap:6px;align-items:flex-start;margin:0 0 12px}
-.sl-i{flex:none;width:16px;height:16px;border-radius:50%;border:1.5px solid currentColor;display:grid;place-items:center;font:700 10px/1 serif;font-style:italic}
-.sl-notes{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0}
-.sl-acts-r{display:flex;gap:8px;flex-wrap:wrap}
-.sl-sheet .sl-acts{margin-top:14px}
 .ev-im>.sl-ic{position:absolute;inset:0;margin:auto;width:56%;max-width:80px}
+/* fiche d'un produit scellé : comme la fiche d'une carte, pictogramme à la place de l'image (16 déc.) */
+.sl-hero{aspect-ratio:63/88;width:min(56vw,250px);max-height:42vh;margin:0 auto;border-radius:14px;background:var(--card2)}
+.sl-hero{display:grid;align-content:center;justify-items:center;gap:10px;padding:14px;color:var(--accent-ink);text-align:center}
+.sl-hero .sl-ic{width:48%;max-width:120px}
+.sl-hero .sl-set{font-size:13px}
+.sl-price .sh-pval{display:flex;align-items:center;gap:8px}
+.sl-nop{font-size:16px;font-weight:600;color:var(--muted)}
+.sl-copy+.sl-copy{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.sl-bell{margin-top:8px}
+.sl-addf{margin-top:6px}
 /* grand écran : les 9 types du scellé passent sous la recherche au lieu de pousser la ligne hors de l'écran (contrôle béton du 15 déc.) */
 .cfilters:has(.sl-types){flex-wrap:wrap}
 .cf-panel:has(.sl-types){flex:1 1 100%;flex-wrap:wrap;min-width:0}
