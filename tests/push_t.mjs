@@ -1,7 +1,7 @@
 // Tests of the daily price notifications (supabase/functions/notify-prices/src), with a fake database / network / clock.
 // Run: node tests/push_t.mjs   (exit code 0 = everything passed)
 import assert from 'node:assert/strict';
-import { runDaily, runTest, hitsFor, message } from '../supabase/functions/notify-prices/src/core.js';
+import { runDaily, runTest, hitsFor, message, SEALED_URL } from '../supabase/functions/notify-prices/src/core.js';
 import { entryValue, dealDrop } from '../supabase/functions/notify-prices/src/prices.js';
 import { encrypt, makeVapid, vapidKey, vapidAuth, b64u } from '../supabase/functions/notify-prices/src/webpush.js';
 
@@ -86,6 +86,21 @@ await test('Web Push: encrypted body layout and VAPID header (RFC 8291 / 8292)',
   const v = await makeVapid(), h = await vapidAuth('https://fcm.googleapis.com/fcm/send/x', 'https://a.b/', v.pub, await vapidKey(v.pub, v.priv), NOW);
   assert.match(h, /^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=[\w-]{87}$/);
   assert.equal(JSON.parse(atob(h.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).aud, 'https://fcm.googleapis.com');
+});
+await test('sealed product (cm:<id>): price from the nightly file, read once, never asked to TCGdex; alert and good deal', async () => {
+  const file = { v: 1, d: '2026-11-25', x: {}, e: {}, p: [[798930, 'Prismatic Evolutions Elite Trainer Box', 'etb', 'sv08.5', '2024-11-05', 90], [271900, 'Jungle Booster Box', 'display', '', '2007-01-01', null]] };
+  const colls = { u1: [
+    { uid: 's1', kind: 'sealed', cardId: 'cm:798930', lang: 'fr', name: 'ETB', status: 'owned', qty: 1, alert: { dir: 'below', price: 100 }, price: { value: 140 }, hist: [] },
+    { ...wish('s2', 'cm:798930', 120), kind: 'sealed', name: 'ETB souhaitée' },
+    { ...wish('s3', 'cm:271900', 50), kind: 'sealed', name: 'Sans prix' } ] };
+  const io = fakeIo({ subs: [sub('u1', 'a')], colls, prices: {} });
+  const urls = [], base = io.json; io.json = async url => { urls.push(url); return url === SEALED_URL ? file : base(url); };
+  const r = await runDaily(io);
+  assert.equal(urls.filter(u => u === SEALED_URL).length, 1, 'file read once');
+  assert.ok(!urls.some(u => u.includes('tcgdex') && u.includes('cm')), 'never asked to TCGdex');
+  assert.equal(r.sent, 1); assert.match(io.sent[0].p.body, /ETB/);
+  assert.deepEqual(io.hist.map(h => h.k).sort(), ['fr:cm:798930:normal']);
+  assert.equal(io.hist[0].v, 90);
 });
 console.log(failed ? `\n${failed} FAILED` : '\nALL PASSED');
 process.exit(failed ? 1 : 0);

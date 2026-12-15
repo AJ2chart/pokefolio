@@ -133,7 +133,7 @@ function bindKindSeg(m){m.querySelectorAll('[data-kind]').forEach(b=>b.onclick=(
 function viewAddSealed(m){
   const S=sealedSearch;
   const SRCH='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
-  m.innerHTML=`<h1 class="hide-m">${t('add_title')}</h1>
+  m.innerHTML=`<h1 class="hide-m">${t('sl_add_title')}</h1>
   <div class="add-top">${gamePicker()}${kindSeg()}</div>
   <div class="cfilters afilters">
     <div class="cf-row">
@@ -203,7 +203,8 @@ function openSealedSheet(e){
     ${histPanel(e,'normal')}
     ${e.notes?`<p class="small sl-notes">${esc(e.notes)}</p>`:''}
     <div class="sl-acts">
-      <a class="btn" href="${esc(sealedCmUrl(e))}" target="_blank" rel="noopener noreferrer">${t('sl_cm')} ↗</a>
+      <span class="sl-acts-r"><a class="btn" href="${esc(sealedCmUrl(e))}" target="_blank" rel="noopener noreferrer">${t('sl_cm')} ↗</a><button type="button" class="btn ${
+        e.alert?'on':''}" id="slBell">🔔 ${e.alert?esc((e.alert.dir==='below'?'≤ ':'≥ ')+fmtEur(e.alert.price)):t('alert_cfg')}</button></span>
       <span class="sl-acts-r">${own?'':`<button type="button" class="btn primary" id="slGot">${t('sl_got')}</button>`}<button type="button" class="btn" id="slEdit">${
         t('edit')}</button><button type="button" class="btn danger" id="slDel">${t('delete')}</button></span>
     </div></div>`,'sm');
@@ -214,6 +215,7 @@ function openSealedSheet(e){
   const got=m.querySelector('#slGot');
   if(got)got.onclick=()=>{e.status='owned';e.date=today();e.upd=Date.now();saveCollection();closeModal();render();toast(t('sl_added',{n:e.name}))};
   m.querySelector('#slEdit').onclick=()=>openSealedEdit(e);
+  m.querySelector('#slBell').onclick=()=>openAlertSheet(e.uid);   // même alerte que les cartes (seuil ≤ / ≥), vérifiée à chaque actualisation
 }
 function openSealedEdit(e){
   const m=openModal(`<div class="mpad"><h2 style="margin:0 40px 12px 0">${esc(e.name)}</h2>

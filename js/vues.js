@@ -98,7 +98,7 @@ function viewEvo(m){
     <div class="ev-sec"><h2>${t('ev_moves')}</h2><span class="muted small">${t(evoMov==='gain'?'ev_vs_buy':'ev_7d')}</span></div>
     <div class="ev-box">
       ${seg('mov',evoMov,[['up','▲ '+t('ev_up')],['down','▼ '+t('ev_down')],['gain',t('ev_gains')]])}
-      ${shown.length?shown.map(x=>`<div class="ev-row" data-open="${x.e.uid}">${thumb(x.e)}<div class="t"><div>${esc(x.e.name)}${x.e.qty>1?` <span class="muted small">×${x.e.qty}</span>`:''}</div><div>${esc(eMeta(x.e))}</div></div><div class="r ${x.c>=0?'pos':'neg'}">${fmtPct(x.c)}<small>${x.d>=0?'+':''}${fmtEur(x.d)}</small>${x.chk?`<small class="ev-chk">⚠ ${
+      ${shown.length?shown.map(x=>`<div class="ev-row" data-open="${x.e.uid}">${thumb(x.e)}<div class="t"><div class="ev-nm"><span>${esc(x.e.name)}</span>${x.e.qty>1?`<span class="muted small">×${x.e.qty}</span>`:''}</div><div>${esc(eMeta(x.e))}</div></div><div class="r ${x.c>=0?'pos':'neg'}">${fmtPct(x.c)}<small>${x.d>=0?'+':''}${fmtEur(x.d)}</small>${x.chk?`<small class="ev-chk">⚠ ${
         t('ev_check')}</small>`:''}</div></div>`).join(''):`<p class="muted small ev-empty">${t(evoMov==='gain'?'ev_no_gain':'no_movers')}</p>`}
       ${mv.length>5?`<button class="ev-more" id="evMore">${evoMore?t('see_less'):t('ev_see_n',{n:mv.length})} ${evoMore?'‹':'›'}</button>`:''}
     </div>

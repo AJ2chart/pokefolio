@@ -1,5 +1,5 @@
 # Produits scellés dans l'app, étape 1b (brief docs/briefs/scelle-pokemon-fr.md) : Ajouter → « Produits scellés ».
-#   python3 tests/scelle_app_t.py [--slow] [--selftest] [--only ajouter|donnees|collection|ancienne]
+#   python3 tests/scelle_app_t.py [--slow] [--selftest] [--only ajouter|donnees|collection|alertes|extremes|combinaisons|ancienne]
 # ajouter  : sélecteur Cartes / Produits scellés (Pokémon seulement), recherche FR et EN (mots au début d'un mot), filtres type
 #            et extension, tri par date, ajout rapide + Annuler, ajout détaillé (quantité, prix d'achat, date), wishlist,
 #            320 et 412 px sans débordement, champ de recherche jamais sous le clavier, FR / EN
@@ -7,9 +7,14 @@
 #            jamais demandé à TCGdex ; fichier absent hors ligne → message clair, fichier gardé → liste hors ligne
 # collection : vignette (pictogramme), filtre Tout / Cartes / Scellé, fiche simplifiée (tendance et date, achat, plus-value, « i »,
 #            lien Cardmarket, historique, Modifier, Supprimer + Annuler, « Je l'ai »), Valeur « dont scellé », export « type », Mode Safe, EN
+# alertes  : alerte de prix posée depuis la fiche, déclenchée par le prix de la nuit ; wishlist avec pictogramme et cloche
+# extremes : 1 500 cartes + 200 produits scellés, nom très long, ×999 ; recherche dans 5 005 produits (--slow : processeur ×6)
+# combinaisons : 320 / 412 / 1366 px, sombre / clair, FR / EN, Mode Safe : textes cassés (undefined, NaN, clé brute, « 1 exemplaires »),
+#            texte qui sort de l'écran ou coupé en silence, panneau qui défile de côté, prix visible en Mode Safe
 # ancienne : la version publiée juste avant le scellé reçoit ces exemplaires (synchro) : aucune erreur, exemplaires gardés tels quels
 import functools, http.server, json, os, subprocess, tempfile, threading
-from commun import Suite, main, entry, tcgdex, card_pictures, ROOT
+from commun import Suite, main, entry, tcgdex, card_pictures, ROOT, SLOW
+SEALED_TYPES = ['display', 'etb', 'coffret', 'booster', 'tin', 'blister', 'deck', 'kit']
 
 SETS = {'sv08.5': ['Évolutions Prismatiques', 'Prismatic Evolutions', '2025-01-17'], 'base2': ['Jungle', 'Jungle', '1999-06-16']}
 PRODUCTS = [
@@ -96,7 +101,7 @@ def ajouter(s):
     s.check(pg.locator('.kindseg').count() == 0, 'ajouter : pas de sélecteur pour Magic')
     ctx.close()
     # petits écrans, anglais
-    for vw in (320, 412):
+    for vw in (320, 412, 1366):
         ctx, pg = sealed_view(s, vw=vw, settings={'lang': 'en'})
         pg.wait_for_selector('#slgrid .tile')
         over = pg.evaluate("document.documentElement.scrollWidth-innerWidth")
@@ -106,6 +111,7 @@ def ajouter(s):
           .map(x=>x.className)})""")
         s.check(not out, f'ajouter {vw} px : nom, type et extension restent dans leur vignette ({out[:3]})')
         s.check('Sealed products' in pg.inner_text('.kindseg') and 'all languages' in pg.inner_text('#main'), f'ajouter {vw} px : textes anglais')
+        if vw == 1366: s.check(pg.inner_text('#main h1') == 'Add a sealed product', f'ajouter {vw} px : titre de la vue ({pg.inner_text("#main h1")})')
         box = pg.locator('#slq').bounding_box()
         s.check(box and box['y'] + box['height'] < 915 * 0.45, f'ajouter {vw} px : champ de recherche en haut, jamais sous le clavier ({box and int(box["y"])})')
         s.errors(pg, f'ajouter {vw} px'); ctx.close()
@@ -269,7 +275,105 @@ def collection_(s):
     s.check('144' not in txt and '89' not in txt and 'Total' not in txt and 'Cardmarket trend' in txt, f'collection : Mode Safe, aucun prix dans la fiche, textes anglais ({txt[:120]!r})')
     s.errors(pg, 'collection Mode Safe'); ctx.close()
 
+def alertes(s):
+    # alerte posée depuis la fiche, puis déclenchée par le prix de la nuit ; wishlist : vignette avec cloche
+    coll = [entry(1), {**SEALED, 'price': {'value': 150, 'updated': '2026-12-01'}}, SEALED_W]
+    ctx, pg = s.page(coll=coll, fakes={'api.tcgdex.net': tcgdex_no_cm})
+    pg.route('**/data/scelle-pk.json', serve_file(FILE))
+    pg.evaluate("openEntry('s1')"); pg.wait_for_selector('#slBell'); pg.click('#slBell')
+    pg.wait_for_selector('#alForm'); pg.click('[data-dir="below"]'); pg.fill('#alForm [name=price]', '145'); pg.click('#alForm [type=submit]')
+    a = pg.evaluate("collection.find(x=>x.uid==='s1').alert")
+    s.check(a and a['dir'] == 'below' and a['price'] == 145 and not a.get('hit'), f'alertes : alerte « ≤ 145 € » posée depuis la fiche ({a})')
+    pg.evaluate("refreshPrices(true)"); pg.wait_for_function("!refreshing", timeout=20000)
+    a = pg.evaluate("collection.find(x=>x.uid==='s1').alert")
+    s.check(bool(a.get('hit')), f'alertes : prix de la nuit 144,81 € → alerte déclenchée ({a})')
+    pg.evaluate("openEntry('s1')"); pg.wait_for_selector('#slBell')
+    s.check('145' in pg.inner_text('#slBell'), 'alertes : le bouton de la fiche montre le seuil')
+    pg.evaluate("closeModal();location.hash='#wishlist'"); pg.wait_for_selector('[data-uid="s2"]')
+    w = pg.locator('[data-uid="s2"]')
+    s.check(w.locator('.sl-ic').count() == 1 and w.locator('[data-bell]').count() == 1, 'alertes : wishlist, vignette du scellé avec pictogramme et cloche')
+    s.errors(pg, 'alertes'); ctx.close()
+
+def extremes(s):
+    # 1 500 cartes + 200 produits scellés, un nom très long, ×999 ; liste complète de 5 000 produits dans Ajouter
+    coll = [entry(i) for i in range(1, 1501)]
+    for i in range(200):
+        coll.append({**SEALED, 'uid': f'x{i}', 'cardId': f'cm:{700000 + i}', 'name': ('Produit ' + 'très long ' * 30) if i == 0 else f'Produit {i}',
+                     'qty': 999 if i == 1 else 1, 'ptype': SEALED_TYPES[i % 8], 'status': 'wish' if i % 10 == 0 else 'owned'})
+    big = {**FILE, 'p': PRODUCTS + [[600000 + i, f'Produit généré {i} Booster Box', SEALED_TYPES[i % 8], 'sv08.5' if i % 3 else '', '2025-01-01', 1 + i % 50]
+                                    for i in range(5000)]}
+    ctx, pg = s.page(vw=320, coll=coll, fakes={'api.tcgdex.net': tcgdex_no_cm})
+    s.check(pg.evaluate("collection.filter(isSealed).length") == 200, 'extrêmes : 200 produits scellés chargés')
+    pg.click('[data-ckf="sealed"]')
+    s.check(pg.locator('#cgrid [data-uid]').count() == 120, f'extrêmes : filtre « Scellé », première page de 120 vignettes ({pg.locator("#cgrid [data-uid]").count()})')
+    s.check(pg.evaluate('document.documentElement.scrollWidth-innerWidth') <= 0, 'extrêmes : nom très long, rien ne déborde à 320 px')
+    pg.evaluate("openEntry('x1')"); pg.wait_for_selector('.sl-sheet')
+    s.check('999' in pg.inner_text('.sl-sheet'), 'extrêmes : ×999 dans la fiche')
+    pg.evaluate("closeModal();location.hash='#evolution'"); pg.wait_for_selector('.ev-cost')
+    s.check('dont scellé' in pg.inner_text('.ev-cost'), 'extrêmes : Valeur « dont scellé »')
+    pg.route('**/data/scelle-pk.json', serve_file(big))
+    pg.evaluate("settings.addKind='sealed';location.hash='#add'"); pg.wait_for_selector('#slgrid .tile', timeout=60000 if SLOW else 20000)
+    t0 = pg.evaluate('performance.now()'); pg.fill('#slq', 'booster box'); pg.wait_for_function("/^5001\\D/.test(document.querySelector('#slres .muted')?.textContent||'')", timeout=20000)
+    dt = pg.evaluate('performance.now()') - t0
+    lim = 3000 if SLOW else 1000
+    s.check(dt < lim, f'extrêmes : recherche dans 5 005 produits (5 001 trouvés, attente de 180 ms comprise) en moins de {lim} ms ({int(dt)} ms{", processeur ×6" if SLOW else ""})')
+    s.check(pg.locator('#slgrid .tile').count() == 60, 'extrêmes : 60 vignettes par page')
+    s.errors(pg, 'extrêmes'); ctx.close()
+
+# Contrôle béton : textes cassés, débordement du texte (y compris coupé en silence), défilement de côté, prix visibles en Mode Safe
+SCAN = """(root=>{const bad=[],W=innerWidth;
+  const txt=root.innerText;
+  for(const re of [/undefined/,/NaN/,/\\bnull\\b/,/\\b(sl|st|kind|add_k|ev|csv)_[a-z_]+\\b/,/(^|\\s)1 (exemplaires|copies|résultats)\\b/,/\\{[a-z]+\\}/])
+    {const m=txt.match(re);if(m)bad.push('texte: '+m[0])}
+  for(const el of root.querySelectorAll('*')){
+    const r=el.getBoundingClientRect();if(!r.width||getComputedStyle(el).visibility==='hidden')continue;
+    if(r.right>W+1&&!el.closest('.ev-car,.deals-row,.ah-sets'))bad.push('sort de l\\'écran: '+(el.className||el.tagName)+' '+Math.round(r.right));
+    const cs=getComputedStyle(el),clip=cs.overflow!=='visible'||cs.overflowX!=='visible';
+    // texte coupé : seulement les textes courts (boutons, pastilles, étiquettes), pas les noms longs prévus en points de suspension
+    if(clip&&el.matches('button,.chip,.sl-stat b,.sl-stat span,.meta,.ev-cost,.sl-set,label')&&el.scrollWidth>el.clientWidth+1
+       &&!(el.matches('.meta')&&cs.textOverflow==='ellipsis'))bad.push('texte coupé: '+(el.className||el.tagName)+' «'+el.textContent.trim().slice(0,30)+'»');
+  }
+  for(const p of root.querySelectorAll('.modal,.mpad,#main'))if(p.scrollWidth>p.clientWidth+1)bad.push('défile de côté: '+(p.className||p.id));
+  return bad})(document.body)"""
+
+def combinaisons(s):
+    coll = [entry(1), entry(2, name='Carte au nom ' + 'vraiment long ' * 8), {**SEALED, 'name': 'Produit ' + 'au nom très long ' * 12, 'qty': 999},
+            {**SEALED_W, 'alert': {'dir': 'below', 'price': 8000}}, {**SEALED, 'uid': 's3', 'cardId': 'cm:880001', 'qty': 1, 'buy': 0, 'price': None, 'hist': [],
+                                                                      'name': 'Pikachu Tin', 'ptype': 'tin', 'setId': '', 'setName': ''}]
+    for vw in (320, 412, 1366):
+        for theme in ('dark', 'light'):
+            for lang in ('fr', 'en'):
+                for safe in (False, True):
+                    if (theme, lang) not in (('dark', 'fr'), ('light', 'en')) and vw != 320: continue   # toutes les combinaisons à 320 px, deux ailleurs
+                    w = f'{vw} px {theme} {lang}{" Safe" if safe else ""}'
+                    ctx, pg = s.page(vw=vw, coll=coll, settings={'theme': theme, 'lang': lang, 'hidePrices': safe}, fakes={'api.tcgdex.net': tcgdex_no_cm})
+                    pg.route('**/data/scelle-pk.json', serve_file(FILE))
+                    seen = []
+                    def scan(where):
+                        b = pg.evaluate(SCAN)
+                        if safe:
+                            vis = pg.evaluate("""[...document.querySelectorAll('body *')].filter(e=>e.children.length===0&&/\\d[\\d\\s]*[,.]\\d\\d\\s?€|€\\s?\\d/.test(e.textContent)
+                              &&getComputedStyle(e).visibility!=='hidden'&&e.getBoundingClientRect().width>0).map(e=>e.textContent.trim().slice(0,30))""")
+                            b += ['prix visible en Mode Safe: ' + v for v in vis]
+                        seen.extend(f'{where}: {x}' for x in b)
+                    pg.click('[data-ckf="sealed"]') if pg.locator('[data-ckf="sealed"]').count() else None
+                    scan('collection')
+                    for u in ('s1', 's3'):
+                        pg.evaluate(f"openEntry('{u}')"); pg.wait_for_selector('.sl-sheet'); pg.wait_for_timeout(150); scan('fiche ' + u)
+                        pg.evaluate('closeModal()')
+                    pg.evaluate("location.hash='#wishlist'"); pg.wait_for_timeout(250); scan('wishlist')
+                    pg.evaluate("location.hash='#evolution'"); pg.wait_for_timeout(250); scan('valeur')
+                    pg.evaluate("settings.addKind='sealed';location.hash='#add'"); pg.wait_for_selector('#slgrid .tile')
+                    if pg.locator('#slToggle').is_visible(): pg.click('#slToggle')   # grand écran : filtres toujours ouverts
+                    scan('ajouter')
+                    pg.click('#slgrid .tile .nm'); pg.wait_for_selector('#slForm'); scan('ajout détaillé'); pg.evaluate('closeModal()')
+                    s.check(not seen, f'combinaisons {w} : textes, débordements, Mode Safe' + ('' if not seen else ' — ' + ' | '.join(seen)))
+                    s.errors(pg, f'combinaisons {w}'); ctx.close()
+
 def body(s, only):
+    if only in (None, 'combinaisons'): combinaisons(s)
+    if only in (None, 'alertes'): alertes(s)
+    if only in (None, 'extremes'): extremes(s)
     if only in (None, 'collection'): collection_(s)
     if only in (None, 'ajouter'): ajouter(s)
     if only in (None, 'donnees'): donnees(s)
@@ -293,6 +397,15 @@ SABOTAGES = {
     'plus-value': {'js': [("gain=own&&buy&&v!=null?(v-buy)*q:null", "gain=own&&buy&&v!=null?(v-buy):null")], 'only': 'collection'},
     'safe-total': {'js': [("q>1&&v!=null&&!settings.hidePrices?", "q>1&&v!=null?")], 'only': 'collection'},
     'vignette-carte': {'js': [("${isSealed(e)?sealedIcon(e.ptype)+`<span class=\"sl-set\">", "${false?sealedIcon(e.ptype)+`<span class=\"sl-set\">")], 'only': 'collection'},
+    'sans-cloche': {'js': [("  m.querySelector('#slBell').onclick=()=>openAlertSheet(e.uid);", "")], 'only': 'alertes'},
+    'alerte-sans-prix': {'js': [("  if(collection.some(isSealed))await loadSealed().then(sealedPrices).catch(()=>{});", "")], 'only': 'alertes'},
+    'page-entiere': {'js': [("const list=sealedFind(d,S),shown=list.slice(0,S.page*SEALED_PAGE);", "const list=sealedFind(d,S),shown=list;")], 'only': 'extremes'},
+    'qte-cachee': {'js': [('<div class="ev-nm"><span>${esc(x.e.name)}</span>', '<div><span>${esc(x.e.name)}</span>')], 'only': 'combinaisons'},
+    'filtres-larges': {'css': '.cf-panel:has(.sl-types){flex:none!important;flex-wrap:nowrap!important}', 'only': 'combinaisons'},
+    'texte-undefined': {'js': [("const sealedType=ty=>t('st_'+ty);", "const sealedType=ty=>String(undefined);")], 'only': 'combinaisons'},
+    'texte-coupe': {'css': '.sl-stat b{white-space:nowrap;overflow:hidden;max-width:20px}', 'only': 'combinaisons'},
+    'safe-visible': {'js': [("${esc(t('sl_total',{v:fmtEur(v*q)}))}", "${esc(t('sl_total',{v:(v*q).toFixed(2)+' €'}))}"), ("q>1&&v!=null&&!settings.hidePrices?", "q>1&&v!=null?")], 'only': 'combinaisons'},
+    'titre-carte': {'js': [("<h1 class=\"hide-m\">${t('sl_add_title')}</h1>", "<h1 class=\"hide-m\">${t('add_title')}</h1>")], 'only': 'ajouter'},
     'debordement': {'css': '.sl-tile .nm{white-space:nowrap;overflow:visible;display:block;width:900px}', 'only': 'ajouter'},
 }
 

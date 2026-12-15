@@ -31,14 +31,26 @@ export function message(hits, lang) {
 }
 
 // Today's prices of the cards that matter, each card fetched once whatever the number of users holding it
+// Produits scellés (id « cm:<id Cardmarket> ») : prix de tendance du fichier de la nuit de l'app (data/scelle-pk.json, une seule lecture)
+export const SEALED_URL = 'https://aj2chart.github.io/pokefolio/data/scelle-pk.json';
+export function sealedDetails(raw) {
+  const m = new Map(), d = typeof raw?.d === 'string' ? raw.d.slice(0, 10) : '';
+  for (const p of Array.isArray(raw?.p) ? raw.p : []) if (Array.isArray(p) && Number.isInteger(p[0]) && typeof p[5] === 'number' && p[5] > 0 && p[5] < 1e7)
+    m.set('cm:' + p[0], { pricing: { cardmarket: { trend: p[5], updated: d } }, variants: { normal: true } });
+  return m;
+}
 export async function fetchDetails(keys, io) {
-  const out = new Map(); let opRows = null, scryLast = 0;
+  const out = new Map(); let opRows = null, scryLast = 0, sealed = null;
   const scry = async url => { const w = scryLast + 110 - Date.now(); if (w > 0) await io.sleep(w); scryLast = Date.now(); return io.json(url, { Accept: 'application/json', 'User-Agent': UA }); };
   const queue = [...keys];
   const worker = async () => {
     while (queue.length) {
       const k = queue.shift(), i = k.indexOf(':'), lang = k.slice(0, i), id = k.slice(i + 1);
       try {
+        if (id.startsWith('cm:')) {
+          if (!sealed) sealed = io.json(SEALED_URL, { 'User-Agent': UA }).then(sealedDetails);
+          const d = (await sealed).get(id); if (d) out.set(k, d); continue;
+        }
         const g = gameOf(id);
         if (g === 'pk') out.set(k, await io.json(`${TCGDEX}/${lang}/cards/${encodeURIComponent(id)}`, { 'User-Agent': UA }));
         else if (g === 'mg') {
