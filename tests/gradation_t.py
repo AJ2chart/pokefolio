@@ -1253,7 +1253,7 @@ SABOTAGES = {
     'clavier inopérant': {'js': [('ev.preventDefault();set(k,F.L[k]+d);paint()};', 'ev.preventDefault()};')], 'only': 'parcours'},
     'pastille absente':  {'js': [(':!opts.wish&&gcSt(e)?gcBadge(e.gc):\'\'}', ":''}")], 'only': 'parcours'},
     'filtre inopérant':  {'js': [('&&(!cfilter.gc||gcFilterOk(e,cfilter.gc)));', ');')], 'only': 'parcours'},
-    'filtre caché':      {'js': [("    ${gcFilterRow(owned)}\n", '')], 'only': 'parcours'},
+    'filtre caché':      {'js': [("${kindFilterRow(owned)}${gcFilterRow(owned)}", '${kindFilterRow(owned)}')], 'only': 'parcours'},
     'pas vérifiées':     {'js': [("k==='none'?!e.gc&&!e.grade?.co:", "k==='none'?!e.gc:")], 'only': 'parcours'},
     'bouton replié':     {'js': [('${c.grade?.co?gcGradedBlock(c):gcTopBlock([c])}', '${c.grade?.co?gcGradedBlock(c):\'\'}')], 'only': 'parcours'},
     'résumé absent':     {'js': [("${gcBadge(g,true)} <b>${esc(gcSummary(g))}</b>", "")], 'only': 'parcours'},
