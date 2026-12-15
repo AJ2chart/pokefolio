@@ -60,7 +60,7 @@ const LS = {
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('Storage error')}}
 };
 // settings are only identifiers, numbers and switches: anything else (damaged or tampered storage, old format) is dropped
-const SET_ENUM={lang:['fr','en'],cardLang:['fr','en','ja'],theme:['dark','light'],game:['pk','mg','op'],gameView:['all','pk','mg','op'],mgLang:['fr','en']};
+const SET_ENUM={addKind:['cards','sealed'],lang:['fr','en'],cardLang:['fr','en','ja'],theme:['dark','light'],game:['pk','mg','op'],gameView:['all','pk','mg','op'],mgLang:['fr','en']};
 const SET_NUM=['dealPct','lastSync','lastRefresh','pricesAt','lastBackup','backupLater'];
 const BAD_KEYS=new Set(['__proto__','constructor','prototype']);
 function cleanSettings(s){
@@ -110,9 +110,20 @@ function cleanGc(v){
   g.st=typeof gcStatus==='function'?gcStatus(g):'check';   // gradation.js pas encore chargé : « à vérifier », recalculé à l'affichage
   return g;
 }
+// produit scellé (brief scelle-pokemon-fr.md, 15 déc.) : id Cardmarket « cm:<nombre> », type parmi SEALED_TYPES,
+// seulement les champs ci-dessous (ni version, ni état, ni gradation) ; tout autre champ est rejeté
+const SEALED_TYPES=['display','etb','coffret','booster','tin','blister','deck','kit'];
+const SEALED_KEYS=['uid','kind','cardId','lang','name','setId','setName','ptype','status','qty','buy','date','added','upd','notes','price','hist','alert','prio','ord','keptSince','myPrice'];
+const isSealed=e=>e?.kind==='sealed';
 function cleanEntry(e){
   if(!obj(e))return null;
   for(const k of BAD_KEYS)if(Object.prototype.hasOwnProperty.call(e,k))delete e[k];
+  if(e.kind!=null&&e.kind!=='sealed')delete e.kind;
+  if(isSealed(e)){
+    for(const k of Object.keys(e))if(!SEALED_KEYS.includes(k))delete e[k];
+    if(!/^cm:\d{1,9}$/.test(String(e.cardId??'')))return null;
+    e.ptype=SEALED_TYPES.includes(e.ptype)?e.ptype:'coffret';e.lang='fr';
+  }
   for(const k of ['price','tcp','grade','alert'])if(e[k]!=null)e[k]=obj(e[k])?cleanDeep(e[k]):null;
   if(e.price){if(e.price.value!=null&&!(typeof e.price.value==='number'&&isFinite(e.price.value)&&e.price.value>=0))delete e.price.value;else if(e.price.value!=null)e.price.value=money(e.price.value)}
   if(e.alert){e.alert.price=money(e.alert.price);if(!['above','below'].includes(e.alert.dir))e.alert=null}

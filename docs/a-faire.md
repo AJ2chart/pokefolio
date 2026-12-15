@@ -4,7 +4,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 
 **Idées qui arrivent en cours de route** : une idée rejoint un lot seulement si elle touche le même écran ou le même code **et** ne change pas le critère de fin du lot. Sinon elle va dans « 8. Plus tard ». Vérifie les deux conditions à chaque ajout.
 
-**Statut au 14 déc. 2026** : v-183 en ligne (lot 1, prix plus fiables). Lot 2 : étape 1a faite (données du scellé, chaque nuit) ; reste 1b à 1d.
+**Statut au 14 déc. 2026** : v-183 en ligne (lot 1, prix plus fiables). Lot 2 : 1a publiée (données du scellé, chaque nuit) ; 1b faite (Ajouter), non publiée : à publier avec 1c (sinon le scellé ajouté s'afficherait mal dans la Collection) ; reste 1c et 1d.
 
 ---
 
@@ -31,7 +31,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 - **Fait le 14 déc.** : étape 0 (`tools/scelle-etape0.mjs`, compte rendu dans le RETEX du brief) : source téléchargeable sans compte, 5 289 produits, **le FR n'est pas séparé** (prix toutes langues), CGU à lire par l'utilisateur (page anti-robots).
 - **Étape 1 (accord du 14 déc., quatre adaptations, voir `docs/decisions.md`)**, en 4 morceaux d'une heure, dans l'ordre :
   - **1a. Données** — fait le 14 déc. : `tools/scelle-pk.mjs` écrit `data/scelle-pk.json` chaque nuit (tâche « Produits scellés »), 4 561 produits dont 1 817 reliés à 144 extensions FR ; test `tests/scelle_t.mjs` (11 cas, sabotages attrapés).
-  - **1b. Ajouter** : sélecteur Cartes / Produits scellés (Pokémon), recherche FR et EN, filtres type / extension, tri par date, pictogrammes par type (`icons.js`), ajout rapide et Annuler ; nouveau type d'exemplaire `kind:'sealed'` validé à l'import et à la synchro (anciennes versions vérifiées, `MIN_VERSION` seulement avec accord) ; `sw.js` pour le fichier.
+  - **1b. Ajouter** — fait le 15 déc., non publié (`js/scelle.js`, test `tests/scelle_app_t.py`, 11 sabotages attrapés) : sélecteur Cartes / Produits scellés (Pokémon), recherche FR et EN, filtres type / extension, tri par date, pictogrammes par type (`icons.js`), ajout rapide et Annuler ; nouveau type d'exemplaire `kind:'sealed'` validé à l'import et à la synchro (anciennes versions vérifiées, `MIN_VERSION` seulement avec accord) ; `sw.js` pour le fichier.
   - **1c. Collection, fiche simplifiée, Valeur (« dont scellé »), export (colonne « type »)**, pastille « i » toutes langues.
   - **1d. Wishlist et alertes, hors ligne, données extrêmes (1 500 cartes + 200 scellés)**, 320 / 412 / 1366, Mode Safe, puis contrôle béton et accord avant `git push`.
 - **Critère de fin** : celui de la section « Fin » du brief.

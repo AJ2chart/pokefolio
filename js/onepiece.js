@@ -159,12 +159,13 @@ async function scanReadOp(img,ui,last,prev,lang,apply){
 function viewAdd(m){
   if(gameOn()&&addGame()==='mg')return viewAddMagic(m);
   if(gameOn()&&addGame()==='op')return viewAddOp(m);
+  if(settings.addKind==='sealed')return viewAddSealed(m);   // produits scellés (Pokémon seulement)
   const lang=settings.cardLang;
   const SRCH='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
   const CAM='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>';
   m.innerHTML=`
   <h1 class="hide-m">${t('add_title')}</h1>
-  <div class="add-top">${gamePicker()}<div class="seg langseg" id="langSeg" role="group" aria-label="${esc(t('card_lang'))}">${['fr','en','ja'].map(l=>`<button data-l="${l}" class="${l===lang?'on':''}">${FLAGS[l]} ${LANG_NAMES[l]}</button>`).join('')}</div></div>
+  <div class="add-top">${gamePicker()}${kindSeg()}<div class="seg langseg" id="langSeg" role="group" aria-label="${esc(t('card_lang'))}">${['fr','en','ja'].map(l=>`<button data-l="${l}" class="${l===lang?'on':''}">${FLAGS[l]} ${LANG_NAMES[l]}</button>`).join('')}</div></div>
   <div class="cfilters afilters">
     <div class="cf-row">
       <div class="searchbox scanbox">${SRCH}<input maxlength="100" type="text" class="bigsearch" id="sq" aria-label="${
@@ -185,7 +186,7 @@ function viewAdd(m){
   <div id="sres"></div>`;
   const updCount=()=>{const n=(search.set?1:0)+((settings.searchSort||'relevance')!=='relevance'?1:0)+(settings.secretOnly?1:0);const c=m.querySelector('#afCount');c.textContent=n||'';c.style.display=n?'':'none';m.querySelector('#afReset').style.display=n?'':'none'};updCount();
   m.querySelector('#afReset').onclick=()=>{search.set='';search.parked='';settings.searchSort='relevance';settings.secretOnly=false;saveSettings();search.page=1;render()};
-  bindGamePicker(m);
+  bindGamePicker(m);bindKindSeg(m);
   m.querySelector('#afToggle').onclick=e=>{afOpen=!afOpen;m.querySelector('#afPanel').classList.toggle('open',afOpen);e.currentTarget.classList.toggle('on',afOpen);e.currentTarget.setAttribute('aria-expanded',afOpen)};
   // switching card language keeps the query, sort, filter and (when it exists in that language) the chosen set
   m.querySelectorAll('#langSeg button').forEach(b=>b.onclick=()=>{if(b.dataset.l===settings.cardLang)return;settings.cardLang=b.dataset.l;saveSettings();search.page=1;render()});

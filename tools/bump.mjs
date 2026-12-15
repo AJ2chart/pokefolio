@@ -5,7 +5,7 @@
 import fs from 'fs';
 
 const dir = process.argv[2] || '.', file = `${dir}/index.html`;
-const FILES = ['styles.css', 'boot.js', 'i18n.js', 'icons.js', 'js/etat.js', 'js/prix.js', 'js/interface.js', 'js/compte.js', 'js/collection.js',
+const FILES = ['styles.css', 'boot.js', 'i18n.js', 'icons.js', 'js/etat.js', 'js/prix.js', 'js/interface.js', 'js/compte.js', 'js/collection.js', 'js/scelle.js',
   'js/recherche.js', 'js/onepiece.js', 'js/cardgeom.js', 'js/scan.js', 'js/gradation.js', 'js/fiche.js', 'js/vues.js', 'js/demarrage.js'];
 const fail = msg => { console.error('ERREUR : ' + msg + '\nRien n’a été modifié.'); process.exit(1); };
 

@@ -178,7 +178,9 @@ async function refreshPrices(silent){
   refreshing=true;
   await Promise.all([...new Set(collection.filter(e=>gameOf(e)==='pk').map(e=>e.lang))].map(l=>loadIndex(l).catch(()=>{})));syncEntrySetNames();
   if(collection.some(e=>gameOf(e)==='op'))await loadOpIndex(!opIdx||Date.now()-(opIdx.ts||0)>12*3600e3).catch(()=>{});   // whole list (~3 MB): at most twice a day
-  const keys=[...new Set(collection.filter(e=>!e.manualCard).map(e=>e.lang+':'+e.cardId))];
+  // produits scellés : prix du fichier de la nuit (data/scelle-pk.json), jamais de TCGdex
+  if(collection.some(isSealed))await loadSealed().then(sealedPrices).catch(()=>{});
+  const keys=[...new Set(collection.filter(e=>!e.manualCard&&!isSealed(e)).map(e=>e.lang+':'+e.cardId))];
   let done=0;const btn=document.getElementById('refreshBtn');
   const upd=()=>{if(btn){btn.disabled=true;btn.innerHTML=`<span class="spin"></span> ${t('refreshing',{p:done,t:keys.length})}`}};
   upd();

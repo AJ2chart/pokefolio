@@ -58,4 +58,11 @@ Script : `node tools/scelle-etape0.mjs [dossier]` (rapport à l'écran, rien d'�
 - Jamais de fichier cassé : source illisible, trop courte, chute de plus de 20 % du nombre de produits ou fichier de plus de 3 Mo → fichier de la veille gardé ; TCGdex en panne → liens de la veille repris.
 - Point à surveiller : le `fetch` de Node ne passe pas par le proxy de Claude Code sans `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt` (inutile sur GitHub).
 
+### Étape 1b — Ajouter (15 déc. 2026, non publiée)
+- Ajouter (Pokémon seulement) : sélecteur « Cartes / Produits scellés » (réglage `addKind`), recherche par début de mot sur le nom anglais, l'extension FR et EN et le type (« ETB Évolutions Prismatiques » trouve l'ETB), filtres type (pastilles) et extension, tri plus récents / plus anciens / nom / prix. Vignette : pictogramme du type et extension ; + pour l'ajout rapide (Annuler), cœur pour la wishlist ; un appui ouvre l'ajout détaillé (quantité, prix d'achat, date).
+- Tri « plus récents » : produits reliés à une extension d'abord. Sans cela, les éditions asiatiques sans extension (datées par leur ajout sur Cardmarket, ex. « CM1C: Mega Sky Streak ») passaient en tête. Elles restent dans la liste (pas de 5ᵉ adaptation sans accord).
+- Exemplaire `kind:'sealed'`, id `cm:<id Cardmarket>`, langue FR, champs limités à `SEALED_KEYS` (tout autre champ rejeté, id piégé refusé). Prix pris dans le fichier de la nuit à chaque actualisation, jamais demandé à TCGdex.
+- **Anciennes versions** (test avec la v-183) : elles gardent ces exemplaires tels quels, à l'affichage, à l'actualisation et à la synchro, sans erreur. Seul effet : leur actualisation demande en vain le prix à TCGdex (le dernier prix reste). `MIN_VERSION` inchangée.
+- À publier avec 1c : jusque-là, un produit ajouté s'affiche dans la Collection comme une carte sans image, et sa fiche est celle d'une carte (version « v_undefined », gradation), sans erreur de script.
+
 _Retours à noter ici._

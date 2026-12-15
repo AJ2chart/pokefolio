@@ -1134,3 +1134,17 @@ canvas{max-width:100%}
 .gc-ask-t{margin:0;display:grid;gap:2px}
 .gc-ask-b{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .gc-ask-b .linkbtn{min-height:24px;margin-left:auto}
+/* produits scellés (Ajouter) */
+.add-top:has(.kindseg){flex-wrap:wrap}
+.add-top .kindseg{order:3;flex:1 1 100%;display:flex;margin:0}
+.add-top .kindseg button{flex:1 1 0;justify-content:center}
+.sl-img{color:var(--accent-ink);align-content:center;justify-items:center;gap:6px;padding:10px;text-align:center}
+.sl-ic{width:46%;height:auto;max-width:72px}
+.sl-ic.big{width:56px;flex:none}
+.sl-set{font-size:12px;line-height:1.25;color:var(--muted);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.sl-tile .nm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow:hidden}
+.sl-types{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%}
+.sl-head{display:flex;gap:12px;align-items:flex-start;margin:0 0 12px;color:var(--accent-ink)}
+.sl-head h2,.sl-head p{color:var(--text)}
+.sl-head .muted{color:var(--muted)}
+.sl-acts{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;grid-column:1/-1}
