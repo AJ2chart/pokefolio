@@ -4,7 +4,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 
 **Idées qui arrivent en cours de route** : une idée rejoint un lot seulement si elle touche le même écran ou le même code **et** ne change pas le critère de fin du lot. Sinon elle va dans « 8. Plus tard ». Vérifie les deux conditions à chaque ajout.
 
-**Statut au 15 déc. 2026** : v-183 en ligne (lot 1, prix plus fiables). Lot 2 : 1a publiée (données du scellé, chaque nuit) ; 1b, 1c et 1d faites, contrôle béton du 15 déc. terminé à 0 (sauvegarde `sauvegarde-2026-12-15`), **publiées en v-184 le 15 déc.** Reste à l'utilisateur : recoller `notify-prices/index.ts` dans Supabase, lire les CGU de Cardmarket, essai sur téléphone.
+**Statut au 15 déc. 2026** : v-183 en ligne (lot 1, prix plus fiables). Lot 2 : 1a publiée (données du scellé, chaque nuit) ; 1b, 1c et 1d faites, contrôle béton du 15 déc. terminé à 0 (sauvegarde `sauvegarde-2026-12-15`), **publiées en v-184 le 15 déc.** ; 1e (langue de l'exemplaire) publiée en v-185, 1f (fiche comme une carte, Ajouter aligné) en v-186 le 15 déc. ; `notify-prices` redéployée dans Supabase par l'utilisateur le 15 déc. Reste à l'utilisateur : lire les CGU de Cardmarket, essai sur téléphone.
 
 ---
 
@@ -34,8 +34,8 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
   - **1b. Ajouter** — fait le 15 déc., non publié (`js/scelle.js`, test `tests/scelle_app_t.py`, 11 sabotages attrapés) : sélecteur Cartes / Produits scellés (Pokémon), recherche FR et EN, filtres type / extension, tri par date, pictogrammes par type (`icons.js`), ajout rapide et Annuler ; nouveau type d'exemplaire `kind:'sealed'` validé à l'import et à la synchro (anciennes versions vérifiées, `MIN_VERSION` seulement avec accord) ; `sw.js` pour le fichier.
   - **1c. Collection, fiche simplifiée, Valeur (« dont scellé »), export (colonne « type »)**, pastille « i » toutes langues — fait le 15 déc., non publié (même test, partie `collection`).
   - **1d. Wishlist et alertes, hors ligne, données extrêmes (1 500 cartes + 200 scellés)**, 320 / 412 / 1366, Mode Safe, puis contrôle béton et accord avant `git push` — fait le 15 déc. (alerte depuis la fiche, serveur des notifications qui lit le fichier de la nuit, parties `alertes`, `extremes`, `combinaisons` du test).
-- **1e. Langue de l'exemplaire** (demande de l'utilisateur du 15 déc., même écran et même code, critère de fin inchangé) — fait le 15 déc., non publié : FR / EN / JA par exemplaire, même sélecteur que les cartes, choix dans l'ajout détaillé et Modifier, drapeau dans la fiche et la vignette ; prix toujours toutes langues (partie `ajouter`, `donnees`, `collection` du test, 7 sabotages).
-- **1f. Fiche du produit comme une carte, écran Ajouter aligné** (demande de l'utilisateur du 15 déc.) — fait le 15 déc., non publié : `openSealedPage` (`js/scelle.js`) remplace le petit formulaire et l'ancienne fiche ; Ajouter : filtres sur la ligne de recherche (PC), « Dernières extensions », tuiles carrées, note derrière le « i » (test `scelle_app_t`, 12 nouveaux sabotages).
+- **1e. Langue de l'exemplaire** (demande de l'utilisateur du 15 déc., même écran et même code, critère de fin inchangé) — publiée en v-185 le 15 déc. : FR / EN / JA par exemplaire, même sélecteur que les cartes, choix dans l'ajout détaillé et Modifier, drapeau dans la fiche et la vignette ; prix toujours toutes langues (partie `ajouter`, `donnees`, `collection` du test, 7 sabotages).
+- **1f. Fiche du produit comme une carte, écran Ajouter aligné** (demande de l'utilisateur du 15 déc.) — publiée en v-186 le 15 déc. : `openSealedPage` (`js/scelle.js`) remplace le petit formulaire et l'ancienne fiche ; Ajouter : filtres sur la ligne de recherche (PC), « Dernières extensions », tuiles carrées, note derrière le « i » (test `scelle_app_t`, 12 nouveaux sabotages).
 - **Critère de fin** : celui de la section « Fin » du brief.
 
 ## 3. Formulaire « Ajouter un exemplaire » et « Modifier »
