@@ -78,6 +78,18 @@ def ajouter(s):
     s.check(pg.evaluate("collection.find(isSealed).qty") == 2, 'ajouter : second appui → quantité 2')
     pg.locator('.toast button').last.click()
     s.check(pg.evaluate("collection.find(isSealed).qty") == 1, 'ajouter : Annuler retire le dernier ajout')
+    # langue de l'exemplaire (16 déc.) : même sélecteur que les cartes ; un ajout rapide dans une autre langue = un autre exemplaire
+    s.check(pg.locator('#slLangSeg [data-sll="fr"].on').count() == 1, 'ajouter : sélecteur de langue, FR par défaut')
+    s.check(pg.evaluate("collection.find(isSealed).lang") == 'fr', 'ajouter : ajout rapide dans la langue choisie (FR)')
+    pg.click('#slLangSeg [data-sll="ja"]'); pg.wait_for_selector('#slLangSeg [data-sll="ja"].on')
+    s.check(pg.evaluate("settings.cardLang") == 'ja', 'ajouter : la langue choisie est celle des cartes Pokémon (gardée)')
+    pg.wait_for_selector('#slgrid .tile'); pg.click('[data-sladd="798930"]')
+    r = pg.evaluate("collection.filter(isSealed).map(e=>[e.lang,e.qty]).sort()")
+    s.check(r == [['fr', 1], ['ja', 1]], f'ajouter : un exemplaire japonais à part, le FR inchangé ({r})')
+    s.check(pg.locator('[data-slid="798930"] .badge').inner_text() == '2', 'ajouter : pastille = toutes langues (2)')
+    pg.locator('.toast button').last.click()
+    s.check(pg.evaluate("collection.filter(isSealed).map(e=>e.lang)") == ['fr'], 'ajouter : Annuler retire l\'exemplaire japonais')
+    pg.click('#slLangSeg [data-sll="fr"]'); pg.wait_for_selector('#slgrid .tile')
     # wishlist
     pg.click('[data-slwish="271900"]')
     s.check(pg.evaluate("collection.filter(e=>isSealed(e)&&e.status==='wish').length") == 1, 'ajouter : cœur → wishlist')
@@ -87,10 +99,12 @@ def ajouter(s):
     pg.click('[data-slid="798947"] .nm')
     pg.wait_for_selector('#slForm')
     s.check('toutes langues' in pg.inner_text('.modal'), 'ajouter : la fiche d\'ajout dit « toutes langues confondues »')
+    s.check(pg.locator('#slForm [data-fl="fr"].on').count() == 1, 'ajouter : langue de l\'exemplaire proposée (FR, celle choisie)')
+    pg.click('#slForm [data-fl="en"]')
     pg.fill('#slForm [name=qty]', '3'); pg.fill('#slForm [name=buy]', '49.90'); pg.fill('#slForm [name=date]', '2026-11-02')
     pg.click('#slForm [type=submit]')
-    r = pg.evaluate("(e=>[e.qty,e.buy,e.date,e.ptype])(collection.find(e=>e.cardId==='cm:798947'))")
-    s.check(r == [3, 49.9, '2026-11-02', 'coffret'], f'ajouter : quantité, prix d\'achat et date ({r})')
+    r = pg.evaluate("(e=>[e.qty,e.buy,e.date,e.ptype,e.lang])(collection.find(e=>e.cardId==='cm:798947'))")
+    s.check(r == [3, 49.9, '2026-11-02', 'coffret', 'en'], f'ajouter : langue, quantité, prix d\'achat et date ({r})')
     s.check(not CALLS, f'ajouter : jamais d\'appel TCGdex pour un produit scellé ({len(CALLS)})')
     # retour aux cartes
     pg.click('[data-kind="cards"]')
@@ -122,9 +136,12 @@ def donnees(s):
       gc:{x:1},image:'https://x',piege:'<img>',lang:'ja',name:'Produit',qty:2});
       const bad=cleanEntry({uid:'b',kind:'sealed',cardId:'sv01-001',name:'x'}),bad2=cleanEntry({uid:'c',kind:'sealed',cardId:'cm:12<script>',name:'x'});
       const other=cleanEntry({uid:'d',kind:'autre',cardId:'sv01-001',name:'x'});
-      return [Object.keys(ok).sort(),ok.ptype,ok.lang,bad,bad2&&bad2.cardId,'kind' in other]})()""")
+      const de=cleanEntry({uid:'e',kind:'sealed',cardId:'cm:13',name:'x',lang:'de'}),en=cleanEntry({uid:'f',kind:'sealed',cardId:'cm:14',name:'x',lang:'en'});
+      return [Object.keys(ok).sort(),ok.ptype,ok.lang,bad,bad2&&bad2.cardId,'kind' in other,de.lang,en.lang]})()""")
     s.check(r[0] == sorted(['uid', 'kind', 'cardId', 'lang', 'name', 'setName', 'ptype', 'status', 'qty', 'hist']), f'donnees : champs inconnus rejetés ({r[0]})')
-    s.check(r[1] == 'coffret' and r[2] == 'fr', f'donnees : type inconnu → coffret, langue FR ({r[1]}, {r[2]})')
+    s.check(r[1] == 'coffret', f'donnees : type inconnu → coffret ({r[1]})')
+    # langue de l'exemplaire (16 déc.) : FR / EN / JA gardées, toute autre → FR
+    s.check(r[2] == 'ja' and r[7] == 'en' and r[6] == 'fr', f'donnees : langue gardée (ja, en), langue inconnue → FR ({r[2]}, {r[7]}, {r[6]})')
     s.check(r[3] is None and r[4] in (None, 'cm:12script'), f'donnees : id qui n\'est pas « cm:<nombre> » → refusé ({r[3]}, {r[4]})')
     s.check(r[4] is None, f'donnees : id piégé refusé ({r[4]})')
     s.check(r[5] is False, 'donnees : kind inconnu effacé (carte ordinaire)')
@@ -242,11 +259,16 @@ def collection_(s):
     s.check(href and 'Pokemon/Products/Search' in href and 'Prismatic' in href, f'collection : lien Cardmarket du produit ({href})')
     pg.wait_for_selector('.sl-sheet .sh-hchart, .sl-sheet .sh-hempty, .sl-sheet .muted', timeout=10000)
     s.check(pg.locator('.sl-sheet .sh-hist').count() == 1, 'collection : historique des prix dans la fiche')
+    s.check(pg.locator('.sl-sheet h2 .sh-flag svg').count() == 1, 'collection : drapeau de la langue de l\'exemplaire dans la fiche')
     pg.click('#slEdit'); pg.wait_for_selector('#slEditF')
+    s.check(pg.locator('#slEditF [data-fl="fr"].on').count() == 1, 'collection : Modifier propose la langue actuelle (FR)')
+    pg.click('#slEditF [data-fl="ja"]')
     pg.fill('#slEditF [name=qty]', '4'); pg.fill('#slEditF [name=buy]', '110'); pg.fill('#slEditF [name=notes]', 'Sous blister')
     pg.click('#slEditF [type=submit]')
-    r = pg.evaluate("(e=>[e.qty,e.buy,e.notes])(collection.find(x=>x.uid==='s1'))")
-    s.check(r == [4, 110, 'Sous blister'], f'collection : Modifier quantité, achat et notes ({r})')
+    r = pg.evaluate("(e=>[e.qty,e.buy,e.notes,e.lang])(collection.find(x=>x.uid==='s1'))")
+    s.check(r == [4, 110, 'Sous blister', 'ja'], f'collection : Modifier langue, quantité, achat et notes ({r})')
+    pg.wait_for_selector('.sl-sheet')
+    s.check(pg.locator('.sl-sheet h2 .sh-flag svg circle').count() == 1, 'collection : drapeau japonais après la modification')
     pg.wait_for_selector('.sl-sheet'); pg.click('#slDel')
     s.check(pg.evaluate("collection.some(x=>x.uid==='s1')") is False, 'collection : Supprimer')
     pg.locator('.toast button').last.click()
@@ -380,6 +402,13 @@ def body(s, only):
     if only in (None, 'ancienne'): ancienne(s)
 
 SABOTAGES = {
+    'langue-forcee': {'js': [("e.lang=SEALED_LANGS.includes(e.lang)?e.lang:'fr';", "e.lang='fr';")], 'only': 'donnees'},
+    'langue-libre': {'js': [("e.lang=SEALED_LANGS.includes(e.lang)?e.lang:'fr';", "e.lang=e.lang||'fr';")], 'only': 'donnees'},
+    'langue-par-defaut': {'js': [("cardId:'cm:'+p.id,lang:slLang(),", "cardId:'cm:'+p.id,lang:'fr',")], 'only': 'ajouter'},
+    'rapide-toutes-langues': {'js': [("&&x.lang===L&&x.status!=='wish'", "&&x.status!=='wish'")], 'only': 'ajouter'},
+    'form-langue-ignoree': {'js': [("{lang:slFormLang(f),qty:q,", "{qty:q,")], 'only': 'ajouter'},
+    'modif-langue': {'js': [("e.lang=slFormLang(f);e.qty=", "e.qty=")], 'only': 'collection'},
+    'fiche-sans-drapeau': {'js': [(" <span class=\"sh-flag\">${FLAGS[e.lang]||''}</span></h2>", "</h2>")], 'only': 'collection'},
     'debut-de-mot': {'js': [("return words.every(w=>hay.includes(' '+w));", "return words.every(w=>hay.includes(w));")], 'only': 'ajouter'},
     'sans-ext-fr': {'js': [("const hay=' '+norm([p.n,st[0],st[1],t('st_'+p.t),p.t].join(' '))+' ';", "const hay=' '+norm([p.n,t('st_'+p.t),p.t].join(' '))+' ';")], 'only': 'ajouter'},
     'tri-date': {'js': [("const by={new:(a,b)=>(!a.s-!b.s)||b.d.localeCompare(a.d)||", "const by={new:(a,b)=>(!a.s-!b.s)||")], 'only': 'ajouter'},

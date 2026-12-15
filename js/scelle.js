@@ -73,8 +73,9 @@ function sealedTile(d,p){
     <div class="meta">${esc(sealedType(p.t))}${p.p!=null?` · <span class="money">${fmtEur(p.p)}</span>`:''}</div>
   </div>`;
 }
+const slLang=()=>SEALED_LANGS.includes(settings.cardLang)?settings.cardLang:'fr';
 function sealedEntry(d,p,o={}){
-  const e={uid:uid(),kind:'sealed',cardId:'cm:'+p.id,lang:'fr',name:p.n,setId:p.s,setName:sealedSetName(d,p.s),ptype:p.t,qty:1,buy:0,date:today(),
+  const e={uid:uid(),kind:'sealed',cardId:'cm:'+p.id,lang:slLang(),name:p.n,setId:p.s,setName:sealedSetName(d,p.s),ptype:p.t,qty:1,buy:0,date:today(),
     status:'owned',notes:'',added:Date.now(),price:p.p!=null?{value:p.p,updated:d.d}:null,hist:[],upd:Date.now(),...o};
   pushHistory(e);return cleanEntry(e);
 }
@@ -89,7 +90,7 @@ function sealedPrices(d){
 }
 // un appui = 1 exemplaire ; le message propose Annuler (comme les cartes)
 function sealedQuickAdd(d,p,btn){
-  const same=collection.find(x=>isSealed(x)&&x.cardId==='cm:'+p.id&&x.status!=='wish'&&!(x.buy>0));
+  const L=slLang(),same=collection.find(x=>isSealed(x)&&x.cardId==='cm:'+p.id&&x.lang===L&&x.status!=='wish'&&!(x.buy>0));
   let undo;
   if(same){same.qty=Math.min(9999,(same.qty||1)+1);same.upd=Date.now();undo=()=>{same.qty=Math.max(1,same.qty-1);same.upd=Date.now()}}
   else{const e=sealedEntry(d,p);collection.push(e);undo=()=>{deleted[e.uid]=Date.now();LS.set('pf_deleted',deleted);collection=collection.filter(x=>x!==e)}}
@@ -104,7 +105,12 @@ function sealedQuickWish(d,p,btn){
     btn.classList.remove('on');toast(t('sl_wish_removed',{n:p.n}));return}
   collection.push(sealedEntry(d,p,{status:'wish'}));saveCollection();btn.classList.add('on');toast(t('sl_wish_added',{n:p.n}));
 }
-// ajout détaillé : quantité, prix d'achat et date (facultatifs) ; ni version, ni état, ni gradation
+// choix de la langue de l'exemplaire dans un formulaire (drapeaux), lu par slFormLang
+const slLangField=l=>`<div class="sl-langf"><span>${t('sl_lang')}</span><div class="seg langseg" role="group" aria-label="${esc(t('sl_lang'))}">${
+  SEALED_LANGS.map(x=>`<button type="button" data-fl="${x}" class="${x===l?'on':''}" aria-pressed="${x===l}">${FLAGS[x]} ${LANG_NAMES[x]}</button>`).join('')}</div></div>`;
+function bindSlLang(f){f.querySelectorAll('[data-fl]').forEach(b=>b.onclick=()=>f.querySelectorAll('[data-fl]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)}))}
+const slFormLang=f=>{const l=f.querySelector('[data-fl].on')?.dataset.fl;return SEALED_LANGS.includes(l)?l:'fr'};
+// ajout détaillé : langue, quantité, prix d'achat et date (facultatifs) ; ni version, ni état, ni gradation
 function openSealedAdd(d,p){
   const sn=sealedSetName(d,p.s);
   const m=openModal(`<div class="mpad"><div class="sl-head">${sealedIcon(p.t,'big')}<div><h2 style="margin:0 40px 2px 0">${esc(p.n)}</h2>
@@ -113,18 +119,19 @@ function openSealedAdd(d,p){
       p.p!=null&&d.d?` <span class="muted">· ${esc(t('price_upd',{d:fmtDate(d.d)}))}</span>`:''}</p>
     <p class="muted small" style="margin:4px 0 0">ⓘ ${esc(t('sl_lang_note'))}</p></div></div>
     <form class="form" id="slForm">
+      ${slLangField(slLang())}
       <label>${t('qty')}<input type="number" name="qty" min="1" max="999" step="1" inputmode="numeric" value="1"></label>
       <label>${t('buy_price')}<input type="number" name="buy" min="0" max="10000000" step="0.01" inputmode="decimal" placeholder="${esc(t('sl_optional'))}"></label>
       <label>${t('buy_date')}<input type="date" name="date" value="${today()}"></label>
       <div class="sl-acts"><button type="button" class="btn" id="slWish">♡ ${t('add_wish_btn')}</button><button type="submit" class="btn primary">${t('add_btn')}</button></div>
     </form></div>`,'sm');
-  const f=m.querySelector('#slForm');
+  const f=m.querySelector('#slForm');bindSlLang(f);
   f.onsubmit=ev=>{ev.preventDefault();
     const q=Math.min(999,Math.max(1,parseInt(f.qty.value)||1)),b=parseFloat(String(f.buy.value).replace(',','.'));
-    const e=sealedEntry(d,p,{qty:q,buy:b>0?Math.round(b*100)/100:0,date:/^\d{4}-\d\d-\d\d$/.test(f.date.value)?f.date.value:today()});
+    const e=sealedEntry(d,p,{lang:slFormLang(f),qty:q,buy:b>0?Math.round(b*100)/100:0,date:/^\d{4}-\d\d-\d\d$/.test(f.date.value)?f.date.value:today()});
     collection.push(e);saveCollection();closeModal();
     toast(t('sl_added',{n:p.n}),{label:t('undo'),fn:()=>{deleted[e.uid]=Date.now();LS.set('pf_deleted',deleted);collection=collection.filter(x=>x!==e);saveCollection();render()}});render()};
-  m.querySelector('#slWish').onclick=()=>{if(!sealedWished(p.id)){collection.push(sealedEntry(d,p,{status:'wish'}));saveCollection()}closeModal();toast(t('sl_wish_added',{n:p.n}));render()};
+  m.querySelector('#slWish').onclick=()=>{if(!sealedWished(p.id)){collection.push(sealedEntry(d,p,{status:'wish',lang:slFormLang(f)}));saveCollection()}closeModal();toast(t('sl_wish_added',{n:p.n}));render()};
 }
 // sélecteur « Cartes / Produits scellés » (Pokémon seulement)
 function kindSeg(){const k=settings.addKind==='sealed'?'sealed':'cards';
@@ -134,7 +141,8 @@ function viewAddSealed(m){
   const S=sealedSearch;
   const SRCH='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
   m.innerHTML=`<h1 class="hide-m">${t('sl_add_title')}</h1>
-  <div class="add-top">${gamePicker()}${kindSeg()}</div>
+  <div class="add-top">${gamePicker()}${kindSeg()}<div class="seg langseg" id="slLangSeg" role="group" aria-label="${esc(t('sl_lang'))}">${
+    SEALED_LANGS.map(l=>`<button data-sll="${l}" class="${l===slLang()?'on':''}">${FLAGS[l]} ${LANG_NAMES[l]}</button>`).join('')}</div></div>
   <div class="cfilters afilters">
     <div class="cf-row">
       <div class="searchbox">${SRCH}<input maxlength="100" type="text" class="bigsearch" id="slq" aria-label="${esc(t('sl_ph'))}" placeholder="${
@@ -153,6 +161,7 @@ function viewAddSealed(m){
   <p class="muted small" style="margin:0 0 10px">ⓘ ${esc(t('sl_lang_note'))}</p>
   <div id="slres"><p class="muted small"><span class="spin"></span> ${t('sl_loading')}</p></div>`;
   bindGamePicker(m);bindKindSeg(m);
+  m.querySelectorAll('[data-sll]').forEach(b=>b.onclick=()=>{if(b.dataset.sll===slLang())return;settings.cardLang=b.dataset.sll;saveSettings();render()});
   const res=m.querySelector('#slres'),q=m.querySelector('#slq'),sel=m.querySelector('#slset');
   const nF=()=>(S.type?1:0)+(S.set?1:0)+(S.sort!=='new'?1:0);
   const updCount=()=>{const n=nF(),c=m.querySelector('#slCount');c.textContent=n||'';c.style.display=n?'':'none';m.querySelector('#slReset').style.display=n?'':'none'};updCount();
@@ -189,7 +198,7 @@ function viewAddSealed(m){
 const sealedCmUrl=e=>`https://www.cardmarket.com/${settings.lang==='fr'?'fr':'en'}/Pokemon/Products/Search?searchString=${encodeURIComponent(e.name)}`;
 function openSealedSheet(e){
   const v=entryValue(e),q=e.qty||1,own=e.status!=='wish',buy=e.buy>0?e.buy:0,gain=own&&buy&&v!=null?(v-buy)*q:null;
-  const m=openModal(`<div class="mpad sl-sheet"><div class="sl-head">${sealedIcon(e.ptype,'big')}<div><h2 style="margin:0 40px 2px 0">${esc(e.name)}</h2>
+  const m=openModal(`<div class="mpad sl-sheet"><div class="sl-head">${sealedIcon(e.ptype,'big')}<div><h2 style="margin:0 40px 2px 0">${esc(e.name)} <span class="sh-flag">${FLAGS[e.lang]||''}</span></h2>
     <p class="muted small" style="margin:0">${esc(sealedType(e.ptype))}${e.setName?' · '+esc(e.setName):''}${own?' · '+esc(t('sl_copies',{n:q})):''}</p></div></div>
     <div class="sl-stats">
       <div class="sl-stat"><span class="muted small">${t('sl_trend')}</span><b class="money">${v!=null?fmtEur(v):esc(t('price_unavailable'))}</b>${
@@ -220,15 +229,16 @@ function openSealedSheet(e){
 function openSealedEdit(e){
   const m=openModal(`<div class="mpad"><h2 style="margin:0 40px 12px 0">${esc(e.name)}</h2>
     <form class="form" id="slEditF">
+      ${slLangField(e.lang)}
       <label>${t('qty')}<input type="number" name="qty" min="1" max="9999" step="1" inputmode="numeric" value="${e.qty||1}"></label>
       <label>${t('buy_price')}<input type="number" name="buy" min="0" max="10000000" step="0.01" inputmode="decimal" value="${e.buy>0?e.buy:''}" placeholder="${esc(t('sl_optional'))}"></label>
       <label>${t('buy_date')}<input type="date" name="date" value="${esc(e.date||'')}"></label>
       <label>${t('notes')}<textarea name="notes" maxlength="2000" rows="3">${esc(e.notes||'')}</textarea></label>
       <div class="sl-acts"><span></span><button type="submit" class="btn primary">${t('save')}</button></div>
     </form></div>`,'sm');
-  const f=m.querySelector('#slEditF');
+  const f=m.querySelector('#slEditF');bindSlLang(f);
   f.onsubmit=ev=>{ev.preventDefault();const b=parseFloat(String(f.buy.value).replace(',','.'));
-    e.qty=Math.min(9999,Math.max(1,parseInt(f.qty.value)||1));e.buy=b>0?Math.round(b*100)/100:0;
+    e.lang=slFormLang(f);e.qty=Math.min(9999,Math.max(1,parseInt(f.qty.value)||1));e.buy=b>0?Math.round(b*100)/100:0;
     e.date=/^\d{4}-\d\d-\d\d$/.test(f.date.value)?f.date.value:'';e.notes=String(f.notes.value).slice(0,2000);e.upd=Date.now();
     saveCollection();closeModal();render();openSealedSheet(e)};
 }

@@ -115,6 +115,7 @@ function cleanGc(v){
 const SEALED_TYPES=['display','etb','coffret','booster','tin','blister','deck','kit'];
 const SEALED_KEYS=['uid','kind','cardId','lang','name','setId','setName','ptype','status','qty','buy','date','added','upd','notes','price','hist','alert','prio','ord','keptSince','myPrice'];
 const isSealed=e=>e?.kind==='sealed';
+const SEALED_LANGS=['fr','en','ja'];   // langue de l'exemplaire (16 déc.) : le prix reste celui de toutes les langues
 function cleanEntry(e){
   if(!obj(e))return null;
   for(const k of BAD_KEYS)if(Object.prototype.hasOwnProperty.call(e,k))delete e[k];
@@ -122,7 +123,7 @@ function cleanEntry(e){
   if(isSealed(e)){
     for(const k of Object.keys(e))if(!SEALED_KEYS.includes(k))delete e[k];
     if(!/^cm:\d{1,9}$/.test(String(e.cardId??'')))return null;
-    e.ptype=SEALED_TYPES.includes(e.ptype)?e.ptype:'coffret';e.lang='fr';
+    e.ptype=SEALED_TYPES.includes(e.ptype)?e.ptype:'coffret';e.lang=SEALED_LANGS.includes(e.lang)?e.lang:'fr';
   }
   for(const k of ['price','tcp','grade','alert'])if(e[k]!=null)e[k]=obj(e[k])?cleanDeep(e[k]):null;
   if(e.price){if(e.price.value!=null&&!(typeof e.price.value==='number'&&isFinite(e.price.value)&&e.price.value>=0))delete e.price.value;else if(e.price.value!=null)e.price.value=money(e.price.value)}
