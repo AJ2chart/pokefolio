@@ -81,7 +81,10 @@ window.__cam={mode:'stable',img:null,calls:0,tracks:[],c:null};
 if(navigator.mediaDevices)navigator.mediaDevices.getUserMedia=async c=>{__cam.calls++;__cam.c=c;
   if(__cam.mode==='deny')throw new DOMException('refusée','NotAllowedError');
   const cv=document.createElement('canvas');cv.width=720;cv.height=960;const x=cv.getContext('2d');
-  const draw=()=>{const dx=__cam.mode==='move'?(Math.random()-.5)*80:0;x.fillStyle='#000';x.fillRect(0,0,720,960);if(__cam.img)x.drawImage(__cam.img,dx,0,720,960)};
+  // carte qui bouge : ±60 px dans les deux sens (Contrôle béton du 15 déc. : ±40 px sur un seul axe retombait parfois 3 fois de suite au
+  // même endroit, à moins de la tolérance de l'app, et la photo partait à bon droit ; il faut ici un vrai mouvement)
+  const draw=()=>{const mv=__cam.mode==='move',dx=mv?(Math.random()-.5)*120:0,dy=mv?(Math.random()-.5)*120:0;
+    x.fillStyle='#000';x.fillRect(0,0,720,960);if(__cam.img)x.drawImage(__cam.img,dx,dy,720,960)};
   draw();setInterval(draw,40);const s=cv.captureStream(25);__cam.tracks.push(...s.getTracks());return s};
 """
 SEED = {'pf_scanhelp': 1}
@@ -689,7 +692,8 @@ def direct(s):
     # carte qui bouge : jamais de photo ; fermeture → caméra arrêtée
     ctx, pg = open_add(s); cam_img(pg, b_ok); spy_run(pg, 'pk'); pg.evaluate("__cam.mode='move'")
     tap_scan(pg); pg.wait_for_timeout(4000)
-    s.check(pg.evaluate('window.__shots.length') == 0 and pg.locator('.scl').count() == 1, 'direct : carte qui bouge → pas de photo')
+    r = pg.evaluate("[window.__shots.length,document.querySelectorAll('.scl').length,[...(window.__hints||[])]]")
+    s.check(r[0] == 0 and r[1] == 1, f'direct : carte qui bouge → pas de photo (photos, fenêtre, conseils vus : {r})')
     pg.evaluate('closeModal()'); pg.wait_for_timeout(200)
     s.check(tracks_ended(pg), 'direct : fenêtre fermée → caméra arrêtée')
     s.errors(pg, 'direct bouge'); ctx.close()
