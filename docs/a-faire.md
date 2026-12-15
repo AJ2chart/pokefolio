@@ -4,7 +4,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 
 **Idées qui arrivent en cours de route** : une idée rejoint un lot seulement si elle touche le même écran ou le même code **et** ne change pas le critère de fin du lot. Sinon elle va dans « 8. Plus tard ». Vérifie les deux conditions à chaque ajout.
 
-**Statut au 15 déc. 2026** : v-183 en ligne (lot 1, prix plus fiables). Lot 2 : 1a publiée (données du scellé, chaque nuit) ; 1b, 1c et 1d faites, contrôle béton du 15 déc. terminé à 0 (sauvegarde `sauvegarde-2026-12-15`), en attente de l'accord de l'utilisateur pour publier.
+**Statut au 15 déc. 2026** : v-183 en ligne (lot 1, prix plus fiables). Lot 2 : 1a publiée (données du scellé, chaque nuit) ; 1b, 1c et 1d faites, contrôle béton du 15 déc. terminé à 0 (sauvegarde `sauvegarde-2026-12-15`), **publiées en v-184 le 15 déc.** Reste à l'utilisateur : recoller `notify-prices/index.ts` dans Supabase, lire les CGU de Cardmarket, essai sur téléphone.
 
 ---
 
