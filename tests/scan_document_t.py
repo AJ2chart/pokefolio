@@ -585,6 +585,9 @@ def journal(s):
         tap_scan(pg); pg.wait_for_timeout(3000); pg.evaluate('closeModal()'); pg.wait_for_timeout(200)
         L = scan_log(pg)
         s.check('scan : ' + code in L, f'journal {code} : la raison est notée ({L})')
+        # carte immobile : jamais « carte_bouge », même à la 1re analyse (Contrôle béton du 15 déc. : sans contour précédent, la 1re
+        # analyse notait « carte_bouge » puis le journal se taisait 2 s, et « flou » n'arrivait jamais sur un téléphone lent)
+        if mode != 'move': s.check('scan : carte_bouge' not in L, f'journal {code} : carte immobile, jamais « carte_bouge » ({L})')
         s.check(bool(L) and L[0].startswith('scan fin : ') and 'photo auto : non' in L[0] and f'raison la plus fréquente : {code}' in L[0],
                 f'journal {code} : résumé à la sortie ({L[:1]})')
         s.check(all(len(m) < 300 and 'data:' not in m and 'base64' not in m for m in L), f'journal {code} : aucune image, lignes courtes')
@@ -858,7 +861,8 @@ SABOTAGES = {
     'journal-plafond': {'js': [("l=l.filter(r=>!(r&&r.s==='scan')||++n<=12);", "")], 'only': 'journal'},
     'journal-chasse': {'js': [("const i=l.map(r=>r&&r.s).lastIndexOf('scan');l.splice(i<0?l.length-1:i,1)", "l.pop()")], 'only': 'journal'},
     'journal-proportions': {'js': [("const ratio=!cands.length&&", "const ratio=false&&")], 'only': 'journal'},
-    'journal-flou': {'js': [("scanReason(S,!steady?'carte_bouge':!sharp?'flou':'',now);", "scanReason(S,!steady?'carte_bouge':'',now);")], 'only': 'journal'},
+    'journal-flou': {'js': [("scanReason(S,moved?'carte_bouge':!sharp?'flou':'',now);", "scanReason(S,moved?'carte_bouge':'',now);")], 'only': 'journal'},
+    'journal-1re-analyse': {'js': [("const moved=!steady&&!!(last&&last.C);", "const moved=!steady;")], 'only': 'journal'},
     'pochette': {'js': [('function cgSleeve(o,C){', 'function cgSleeve(o,C){return null;')], 'only': 'pochette'},
     'pochette-bord': {'js': [('a1=i0+Math.ceil(0.6*mm/st);', 'a1=i0+Math.ceil(2.5*mm/st);')], 'only': 'pochette'},
     'separe': {'js': [('if(c>0.55&&cgSep(G,P,R,qx,qy)<0.85)return null', 'if(c>0.55)return null')], 'only': 'etui'},

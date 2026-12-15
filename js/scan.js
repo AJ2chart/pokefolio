@@ -214,6 +214,8 @@ async function scanLive(input,run,opt={}){
     if(f.corners)seen={C:f.corners,o};   // dernier contour vu, même gris : départ des coins à la main
     if(ok){const w=cgWarp(o,f.corners,126,176);q=w&&cgQuality(w,2);gz=w?scanGlareZone(w,game):'';if(opt.anyGlare&&!gz&&q&&q.glare>SCAN_GLARE)gz='carte'}
     const tol=Math.min(o.w,o.h)*0.015,steady=ok&&last&&last.C&&f.corners.every((p,i)=>Math.hypot(p[0]-last.C[i][0],p[1]-last.C[i][1])<tol);
+    // bouge = contour différent du précédent ; sans contour précédent (1re analyse) rien n'a bougé (Contrôle béton du 15 déc.)
+    const moved=!steady&&!!(last&&last.C);
     if(!steady){stableAt=now;still=0}else still++;
     last={C:ok?f.corners:null,o};miss=ok?0:miss+1;
     draw(f,ok,vw/o.w);
@@ -224,7 +226,7 @@ async function scanLive(input,run,opt={}){
     if(g){stableAt=now;still=0;scanReason(S,g.replace('gc_','').replace('_guide',''),now);say(g);return}
     if(settings.autoScan===false){scanReason(S,'',now);say('scan_live_tap');return}
     const sharp=!!q&&q.sharp>=SCAN_SHARP;
-    scanReason(S,!steady?'carte_bouge':!sharp?'flou':'',now);
+    scanReason(S,moved?'carte_bouge':!sharp?'flou':'',now);
     say(q&&q.glare>SCAN_GLARE?'scan_glare_warn':'scan_live_still');   // reflet ailleurs : la photo part quand même
     if(now-stableAt>=SCAN_STILL&&still>=SCAN_STILL_N&&sharp){S.auto=true;take(f.corners.map(([x,y])=>[x/o.w,y/o.h]))}
   }
