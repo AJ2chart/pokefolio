@@ -95,6 +95,6 @@ _Retours à noter ici._
 - Dans la Collection, la liste des produits n'était lue qu'à la mise à jour des prix : sans elle, pas de logo. Elle est maintenant lue une fois quand un logo est demandé, puis la vue est redessinée.
 - Tuiles « Dernières extensions » (ajoutées en 1f) retirées à la demande de l'utilisateur : la liste triée par date montrait déjà les mêmes produits en tête, et les extensions les plus récentes n'ont pas encore de logo.
 
-### Étape 1h — noms français (16 déc. 2026, non publiée)
+### Étape 1h — noms français (16 déc. 2026, publiée en v-188)
 - Cardmarket ne donne que le nom anglais. Analyse des 4 561 noms : les produits reliés s'écrivent « <extension anglaise> <formulation> » ; 41 formulations couvrent 859 des 1 817 produits reliés (313 sur 583 depuis 2023). Le reste contient presque toujours un nom de Pokémon (blisters, coffrets) : nom anglais gardé, jamais de mélange. Les produits sans extension (2 745, surtout éditions asiatiques et coffrets de Pokémon) restent en anglais.
 - Vocabulaire validé par l'utilisateur : termes courants gardés (ETB, Display, Bundle, Booster, UPC), « Booster sleevé », « Kit d'Avant-Première », « Booster découverte » (Sampling Pack), « Coffre du collectionneur ».
