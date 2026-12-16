@@ -85,14 +85,3 @@ const SCAN_TIPS={
   sleeve:'<svg viewBox="0 0 64 44" aria-hidden="true"><rect class="v" x="20.5" y="6.5" width="23" height="31" rx="3.5"/>'+SCAN_CARD+
     '<path class="g" d="M27 9h6L24 35v-8zM36 9h3L27 35h-3z"/></svg>'
 };
-// produits scellés : un pictogramme par type (pas d'image dans la source Cardmarket), tracés seuls (viewBox 0 0 24 24)
-const SEALED_ICONS={
-  display:'<rect x="3" y="7" width="18" height="13" rx="1.5"/><path d="M3 11h18M7 7V4h10v3M8 14.5h8"/>',
-  etb:'<rect x="4" y="8" width="16" height="12" rx="1.5"/><path d="M3 5h18v3H3zM12 5v15M9 2.5l3 2.5 3-2.5"/>',
-  coffret:'<path d="M4 9h16v11H4zM3 6h18v3H3z"/><path d="M12 6v14M12 6c-1.5-3-5-3-5-1s3 1 5 1c2 0 5 1 5-1s-3.5-2-5 1"/>',
-  booster:'<path d="M7 3h10l-1 2 1 2v10l-1 2 1 2H7l1-2-1-2V7l1-2z"/><circle cx="12" cy="12" r="3"/>',
-  tin:'<ellipse cx="12" cy="7" rx="8" ry="3"/><path d="M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7"/><path d="M4 10c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
-  blister:'<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="5.5" r="1"/><rect x="7.5" y="9" width="9" height="9" rx="1.5"/>',
-  deck:'<rect x="5" y="6" width="11" height="15" rx="1.5"/><path d="M8 3h10.5A1.5 1.5 0 0 1 20 4.5V18"/>',
-  kit:'<rect x="3" y="7" width="18" height="13" rx="1.5"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 12h18M11 12v2h2v-2"/>'
-};

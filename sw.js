@@ -5,7 +5,7 @@
 // The app's code and styles are in versioned files (js/*.js, boot.js, i18n.js, icons.js, styles.css ?v=…, named in the page by
 // <script src> and <link rel="stylesheet">): a cached page is only replaced once the files it names are cached, so an offline
 // launch never finds a page without its code or its styles.
-const CACHE = 'gleamvault-v18';
+const CACHE = 'gleamvault-v19';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const LIBS = /^https:\/\/(cdn\.jsdelivr\.net\/npm\/(@supabase\/supabase-js@2[\d.]*\/|tesseract\.js@5[\d.]*\/dist\/tesseract\.min\.js)|cdnjs\.cloudflare\.com\/ajax\/libs\/Chart\.js\/|fonts\.googleapis\.com\/css2|fonts\.gstatic\.com\/)/;
 
@@ -69,6 +69,13 @@ self.addEventListener('fetch', e => {
     if (url.pathname.includes('/data/')) return; // produits scellés (data/scelle-pk.json) : gardés par l'app elle-même (IndexedDB, 24 h)
     if (/\.(js|css)$/.test(url.pathname) && url.search) {   // versioned code / styles file: never changes, kept once fetched
       e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => { if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(req, copy))); } return res; })));
+      return;
+    }
+    if (url.pathname.includes('/scelle-svg/')) {   // dessins des produits scellés : gardés dès la 1re vue, pour le hors ligne
+      e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
+        if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(req, copy))); }
+        return res;
+      })));
       return;
     }
     e.respondWith(caches.match(req).then(hit => hit || fetch(req)));

@@ -56,15 +56,47 @@ def ajouter(s):
     s.check(len(names(pg)) == 5, f'ajouter : les 5 produits listés sans recherche ({len(names(pg))})')
     s.check(names(pg)[0] == 'Prismatic Evolutions Elite Trainer Box' and names(pg)[2] == 'Jungle Booster Box' and names(pg)[3].startswith('Mystery'),
             f'ajouter : tri par date, plus récent en tête, produits reliés à une extension d\'abord ({names(pg)})')
-    # logo de l'extension (16 déc.) : au-dessus du pictogramme, nom en texte seulement sans logo
-    lg = pg.evaluate("""[798930,271900,880001].map(id=>{const t=document.querySelector(`[data-slid="${id}"]`),i=t.querySelector('.sl-logo');
-      return [i?i.getAttribute('src'):'',getComputedStyle(t.querySelector('.sl-set')).display!=='none']})""")
+    # logo de l'extension (16 déc.) posé sur la zone du dessin (17 déc.) ; bandeau du nom seulement sans logo ; sans extension : dessin seul
+    lg = pg.evaluate("""[798930,271900,880001].map(id=>{const t=document.querySelector(`[data-slid="${id}"]`),i=t.querySelector('.slv-logo'),b=t.querySelector('.slv-band');
+      return [i?i.getAttribute('src'):'',!!b&&getComputedStyle(b).display!=='none']})""")
     s.check(lg[0] == ['https://assets.tcgdex.net/fr/sv/sv08.5/logo.webp', False], f'ajouter : logo FR de l\'extension, nom en texte caché ({lg[0]})')
     s.check(lg[1][0] == 'https://assets.tcgdex.net/en/base/base2/logo.webp', f'ajouter : pas de logo FR → logo anglais ({lg[1]})')
-    s.check(lg[2] == ['', True], f'ajouter : produit sans extension → pictogramme et texte, pas de logo ({lg[2]})')
-    pg.evaluate("document.querySelector('[data-slid=\"798930\"] .sl-logo').src='data:image/png;base64,AAAA'"); pg.wait_for_timeout(300)
-    r = pg.evaluate("(t=>[!!t.querySelector('.sl-logo'),getComputedStyle(t.querySelector('.sl-set')).display!=='none'])(document.querySelector('[data-slid=\"798930\"]'))")
-    s.check(r == [False, True], f'ajouter : logo qui ne charge pas → retiré, nom de l\'extension en texte ({r})')
+    s.check(lg[2] == ['', False] and pg.locator('[data-slid="880001"] .slv-z').count() == 0, f'ajouter : produit sans extension → dessin seul ({lg[2]})')
+    # dessins (17 déc.) : un SVG par type, badge du type, zone du logo de logo-zones.json, carré qui ne bouge pas au chargement
+    ZONES = json.load(open(f'{ROOT}/scelle-svg/logo-zones.json', encoding='utf-8'))
+    v = pg.evaluate("""[...document.querySelectorAll('#slgrid .tile')].map(t=>{const a=t.querySelector('.slv'),r=a.getBoundingClientRect(),z=t.querySelector('.slv-z');
+      const q=z&&z.getBoundingClientRect();return [t.dataset.slid,a.className,t.querySelector('.slv-art').getAttribute('src'),t.querySelector('.slv-b').textContent,
+      Math.round(r.width),Math.round(r.height),q?[(q.left-r.left)/r.width*100,(q.top-r.top)/r.height*100,q.width/r.width*100,q.height/r.height*100]:null]})""")
+    vis = {x[0]: x for x in v}
+    s.check([vis[i][2] for i in ('798930', '798947', '271900', '880001')] == ['scelle-svg/etb.svg', 'scelle-svg/gift.svg', 'scelle-svg/display.svg', 'scelle-svg/tin.svg']
+            and [vis[i][3] for i in ('798930', '798947', '271900', '880001')] == ['ETB', 'COFFRET', 'DISPLAY', 'POKÉBOX'],
+            f'ajouter : dessin et badge du type ({[(x[2], x[3]) for x in v]})')
+    s.check(all(x[4] == x[5] and x[4] > 0 for x in v), f'ajouter : visuel carré ({[(x[4], x[5]) for x in v]})')
+    b = pg.evaluate("""[...document.querySelectorAll('#slgrid .slv')].map(a=>{const r=a.getBoundingClientRect(),q=a.querySelector('.slv-b').getBoundingClientRect();
+      return q.width>0&&q.height>0&&q.left-r.left<r.width*.1&&q.top-r.top<r.height*.1})""")
+    s.check(b and all(b), f'ajouter : badge du type visible en haut à gauche ({b})')
+    z = vis['798930'][6]; e = ZONES['etb']
+    s.check(z and all(abs(a - b) < 1 for a, b in zip(z, [e['left'], e['top'], e['width'], e['height']])), f'ajouter : logo posé sur la zone du dessin ETB ({z} / {e})')
+    r = pg.evaluate("""[['Hidden Fates 10 Elite Trainer Box Case','etb'],['Detective Pikachu: Pikachu Case File','coffret'],['20th Anniversary Team Rocket Special Case','coffret'],
+      ['Pokémon GO: Mini Tin Display','tin'],['Surging Sparks Booster Bundle','coffret'],['Celebrations Ultra-Premium Collection','coffret'],['Pikachu Mini Tin','tin'],
+      ['Umbreon V Tin (US Version)','tin'],['Fusion Strike: Eevee 3-Pack Blister','blister'],['Charizard ex Premium Checklane','coffret'],
+      ['Paradox Rift Build & Battle Box','kit'],['Lucario ex Battle Deck','deck'],['Unleashed Sampling Pack (3 Cards)','booster'],['Charizard ex Premium Collection','coffret'],
+      ['Some Elite Trainer Box','etb'],['Strange Thing','display']].map(([n,t])=>sealedVis(t,n))""")
+    s.check(r == ['case', 'gift', 'gift', 'display', 'bundle', 'upc', 'minitin', 'tin', 'blister', 'blister', 'kit', 'deck', 'booster', 'gift', 'etb', 'display'],
+            f'ajouter : type du dessin déduit de la catégorie et du nom ({r})')
+    pg.evaluate("document.querySelector('[data-slid=\"798930\"] .slv-logo').src='data:image/png;base64,AAAA'"); pg.wait_for_timeout(300)
+    r = pg.evaluate("(t=>[!!t.querySelector('.slv-logo'),"
+                    "getComputedStyle(t.querySelector('.slv-band')).display!=='none',Math.round(t.querySelector('.slv').getBoundingClientRect().height)])(document.querySelector('[data-slid=\"798930\"]'))")
+    s.check(r[:2] == [False, True], f'ajouter : logo qui ne charge pas → retiré, bandeau du nom de l\'extension ({r})')
+    s.check(r[2] == vis['798930'][5], f'ajouter : la taille du visuel ne change pas quand le logo tombe ({r[2]} / {vis["798930"][5]})')
+    col = pg.eval_on_selector('[data-slid="798930"] .sl-pr', 'e=>getComputedStyle(e).color')
+    s.check(col == 'rgb(255, 210, 63)', f'ajouter : prix de la tuile en #ffd23f (sombre) ({col})')
+    r = pg.evaluate("""(()=>{const th=document.documentElement.dataset.theme;document.documentElement.dataset.theme='light';
+      const c=getComputedStyle(document.querySelector('[data-slid="798930"] .sl-pr')).color;document.documentElement.dataset.theme=th;
+      const d=document.createElement('div');d.innerHTML=sealedArt('booster','Prismatic Evolutions Booster','sv08.5','Évolutions Prismatiques');document.body.append(d);
+      const z=d.querySelector('.slv-z'),tr=getComputedStyle(z).transform;d.remove();return [c,tr]})()""")
+    s.check(r[0] == 'rgb(122, 82, 0)', f'ajouter : prix de la tuile en #7a5200 (clair) ({r[0]})')
+    s.check(r[1] not in ('none', '') and abs(float(r[1].split('(')[1].split(',')[1]) + 0.0872) < 0.01, f'ajouter : logo du booster pivoté de −5° ({r[1]})')
     # pas de tuiles « Dernières extensions » : la liste triée par date les montrait déjà (choix de l'utilisateur, 16 déc.)
     s.check(pg.locator('#slres .ah-set').count() == 0, 'ajouter : pas de tuiles « Dernières extensions » au-dessus des produits')
     s.check(pg.is_hidden('#slNote'), 'ajouter : note « toutes langues confondues » repliée derrière la pastille « i »')
@@ -130,7 +162,7 @@ def ajouter(s):
     r = [pg.inner_text('#shName'), pg.inner_text('.sl-page .sl-en') if pg.locator('.sl-page .sl-en').count() else '']
     s.check(r[0].startswith('Coffret Surprise Évolutions Prismatiques') and r[1] == 'Prismatic Evolutions Surprise Box',
             f'ajouter : fiche, nom français en titre et nom Cardmarket dessous ({r})')
-    s.check(pg.locator('.sl-page .sl-hero .sl-ic').count() == 1 and pg.locator('.sheet-cta #shCta').count() == 1
+    s.check(pg.locator('.sl-page .sl-hero .slv-art').count() == 1 and pg.locator('.sheet-cta #shCta').count() == 1
             and pg.locator('.sl-page .sh-tabs').count() == 0, 'ajouter : fiche comme une carte (pictogramme, barre d\'ajout, pas d\'onglets sans exemplaire)')
     s.check(pg.is_hidden('#slInfoMsg'), 'ajouter : « toutes langues confondues » replié derrière la pastille « i »')
     pg.click('#slInfo')
@@ -160,9 +192,16 @@ def ajouter(s):
         over = pg.evaluate("document.documentElement.scrollWidth-innerWidth")
         s.check(over <= 0, f'ajouter {vw} px : rien ne dépasse en largeur ({over} px)')
         out = pg.evaluate("""[...document.querySelectorAll('#slgrid .sl-tile')].flatMap(t=>{const r=t.getBoundingClientRect();
-          return [...t.querySelectorAll('.nm,.meta,.sl-set,.img')].filter(x=>{const q=x.getBoundingClientRect();return q.width>0&&(q.left<r.left-1||q.right>r.right+1)})
+          return [...t.querySelectorAll('.nm,.meta,.slv-band,.img')].filter(x=>{const q=x.getBoundingClientRect();return q.width>0&&(q.left<r.left-1||q.right>r.right+1)})
           .map(x=>x.className)})""")
         s.check(not out, f'ajouter {vw} px : nom, type et extension restent dans leur vignette ({out[:3]})')
+        # le bandeau de chaque dessin reste dans le carré, même avec un nom d'extension long (12 types)
+        band = pg.evaluate("""(()=>{const w=document.querySelector('#slgrid .slv').offsetWidth,d=document.createElement('div');d.style.cssText=`position:fixed;left:0;top:0;width:${w}px`;
+          document.body.append(d);
+          const r=['X Case','Booster Box','Elite Trainer Box','Ultra-Premium Collection','Bundle','Mini Tin','Tin','Blister','Build & Battle','Deck','Booster','Collection']
+          .map(v=>{d.innerHTML=sealedArt('',v,`x`,'Rivalités Destinées Méga Évolution');const q=d.firstChild.getBoundingClientRect(),
+          b=d.querySelector('.slv-band').getBoundingClientRect();return b.left<q.left-1||b.right>q.right+1||b.top<q.top-1||b.bottom>q.bottom+1?v:''}).filter(Boolean);d.remove();return r})()""")
+        s.check(not band, f'ajouter {vw} px : le bandeau de l’extension reste dans le dessin pour les 12 types ({band})')
         pg.click('#slNoteI')
         s.check(shown(pg)[0] == 'Prismatic Evolutions Elite Trainer Box', f'ajouter {vw} px : app en anglais → noms Cardmarket ({shown(pg)[:1]})')
         s.check('Sealed products' in pg.inner_text('.kindseg') and 'all languages' in pg.inner_text('#main'), f'ajouter {vw} px : textes anglais')
@@ -277,9 +316,9 @@ def collection_(s):
     for vw in (320, 412):
         ctx, pg = s.page(vw=vw, coll=coll, fakes={'api.tcgdex.net': tcgdex_no_cm})
         tile = pg.locator('[data-uid="s1"]')
-        s.check(tile.locator('.sl-ic').count() == 1 and 'ETB' in tile.inner_text() and 'Évolutions Prismatiques' in tile.inner_text(),
-                f'collection {vw} px : vignette du scellé avec pictogramme, type et extension')
-        out = pg.evaluate("""(t=>{const r=t.getBoundingClientRect();return [...t.querySelectorAll('.nm,.meta,.sl-set')].filter(x=>{const q=x.getBoundingClientRect();
+        s.check(tile.locator('.slv-art[src="scelle-svg/etb.svg"]').count() == 1 and 'ETB' in tile.inner_text() and 'Évolutions Prismatiques' in tile.inner_text(),
+                f'collection {vw} px : vignette du scellé avec dessin, type et extension')
+        out = pg.evaluate("""(t=>{const r=t.getBoundingClientRect();return [...t.querySelectorAll('.nm,.meta,.slv-band')].filter(x=>{const q=x.getBoundingClientRect();
           return q.right>r.right+1})})(document.querySelector('[data-uid="s1"]')).length""")
         s.check(out == 0 and pg.evaluate('document.documentElement.scrollWidth-innerWidth') <= 0, f'collection {vw} px : rien ne déborde')
         s.errors(pg, f'collection {vw} px'); ctx.close()
@@ -297,11 +336,11 @@ def collection_(s):
     pg.click('[data-cgf=""]')
     # fiche du produit (15 déc. : comme la fiche d'une carte)
     pg.wait_for_timeout(800)   # fichier du scellé lu au démarrage (prix de la nuit) : le logo apparaît dans la vignette
-    s.check(pg.locator('[data-uid="s1"] .sl-logo').count() == 1, 'collection : logo de l\'extension dans la vignette du produit')
+    s.check(pg.locator('[data-uid="s1"] .slv-logo').count() == 1, 'collection : logo de l\'extension dans la vignette du produit')
     s.check(pg.inner_text('[data-uid="s1"] .nm') == 'ETB Évolutions Prismatiques', f'collection : nom français du produit ({pg.inner_text("[data-uid=\"s1\"] .nm")!r})')
     pg.click('[data-uid="s1"] .nm')
     pg.wait_for_selector('.sl-page')
-    s.check(pg.locator('.sl-page .sl-hero .sl-logo[src$="fr/sv/sv08.5/logo.webp"]').count() == 1, 'collection : logo de l\'extension dans la fiche')
+    s.check(pg.locator('.sl-page .sl-hero .slv-logo[src$="fr/sv/sv08.5/logo.webp"]').count() == 1, 'collection : logo de l\'extension dans la fiche')
     s.check(pg.locator('.sl-page #shTab_copy[aria-selected="true"]').count() == 1, 'collection : produit possédé → onglets, « Cet exemplaire » ouvert')
     txt = pg.inner_text('#shPanC')
     s.check('289,62' in txt and '200,00' in txt and '+89,62' in txt and '2 nov' in txt, f'collection : exemplaire avec valeur, payé, gain et date ({txt[:160]!r})')
@@ -351,7 +390,7 @@ def collection_(s):
     pg.evaluate("location.hash='#evolution'"); pg.wait_for_selector('.ev-cost')
     cost = pg.inner_text('.ev-cost')
     s.check('dont scellé' in cost and '579,24' in cost, f'collection : Valeur « dont scellé » ({cost!r})')
-    s.check(pg.locator('.ev-car .sl-ic').count() >= 1, 'collection : pictogramme du scellé dans les meilleures valeurs')
+    s.check(pg.locator('.ev-car .slv-mini').count() >= 1, 'collection : dessin du scellé dans les meilleures valeurs')
     # export tableur
     with pg.expect_download() as dl:
         pg.evaluate("location.hash='#data'"); pg.wait_for_selector('#exCsv'); pg.click('#exCsv')
@@ -386,7 +425,7 @@ def alertes(s):
     s.check('145' in pg.inner_text('[data-slbell="s1"]'), 'alertes : le bouton de la fiche montre le seuil')
     pg.evaluate("closeModal();location.hash='#wishlist'"); pg.wait_for_selector('[data-uid="s2"]')
     w = pg.locator('[data-uid="s2"]')
-    s.check(w.locator('.sl-ic').count() == 1 and w.locator('[data-bell]').count() == 1, 'alertes : wishlist, vignette du scellé avec pictogramme et cloche')
+    s.check(w.locator('.slv-art').count() == 1 and w.locator('[data-bell]').count() == 1, 'alertes : wishlist, vignette du scellé avec dessin et cloche')
     s.errors(pg, 'alertes'); ctx.close()
 
 def extremes(s):
@@ -426,7 +465,7 @@ SCAN = """(root=>{const bad=[],W=innerWidth;
     if(r.right>W+1&&!el.closest('.ev-car,.deals-row,.ah-sets'))bad.push('sort de l\\'écran: '+(el.className||el.tagName)+' '+Math.round(r.right));
     const cs=getComputedStyle(el),clip=cs.overflow!=='visible'||cs.overflowX!=='visible';
     // texte coupé : seulement les textes courts (boutons, pastilles, étiquettes), pas les noms longs prévus en points de suspension
-    if(clip&&el.matches('button,.chip,.sh-fact dd,.sh-fact dt,.sh-pval,.meta,.ev-cost,.sl-set,label')&&el.scrollWidth>el.clientWidth+1
+    if(clip&&el.matches('button,.chip,.sh-fact dd,.sh-fact dt,.sh-pval,.meta,.ev-cost,.slv-band,.slv-b,label')&&el.scrollWidth>el.clientWidth+1
        &&!(el.matches('.meta')&&cs.textOverflow==='ellipsis'))bad.push('texte coupé: '+(el.className||el.tagName)+' «'+el.textContent.trim().slice(0,30)+'»');
   }
   for(const p of root.querySelectorAll('.modal,.mpad,#main'))if(p.scrollWidth>p.clientWidth+1)bad.push('défile de côté: '+(p.className||p.id));
@@ -453,6 +492,8 @@ def combinaisons(s):
                               while(n=w.nextNode()){const e=n.parentElement;if(/\\d[\\d\\s]*[,.]\\d\\d\\s?€|€\\s?\\d/.test(n.textContent)&&e
                                 &&getComputedStyle(e).visibility!=='hidden'&&e.getBoundingClientRect().width>0)out.push(n.textContent.trim().slice(0,30))}return out})()""")
                             b += ['prix visible en Mode Safe: ' + v for v in vis]
+                            dot = pg.evaluate("[...document.querySelectorAll('.meta')].map(e=>e.innerText.trim()).filter(x=>/·$/.test(x))")
+                            b += ['« · » seul en fin de ligne en Mode Safe: ' + v for v in dot]
                         seen.extend(f'{where}: {x}' for x in b)
                     pg.click('[data-ckf="sealed"]') if pg.locator('[data-ckf="sealed"]').count() else None
                     scan('collection')
@@ -511,7 +552,7 @@ SABOTAGES = {
     'sans-type-csv': {'js': [("'manual','notes','type'];", "'manual','notes'];")], 'only': 'collection'},
     'plus-value': {'js': [("gain=c.buy>0&&v!=null?(v-c.buy)*qn:null", "gain=c.buy>0&&v!=null?(v-c.buy):null")], 'only': 'collection'},
     'safe-prix-fiche': {'js': [("    if(settings.hidePrices)return `<div class=\"sh-price safe\">🛡 ${t('safe_prices')}</div>`;\n", "")], 'only': 'collection'},
-    'vignette-carte': {'js': [("${isSealed(e)?sealedArt(e.ptype,e.setId,e.setName):", "${false?sealedArt(e.ptype,e.setId,e.setName):")], 'only': 'collection'},
+    'vignette-carte': {'js': [("${isSealed(e)?sealedArt(e.ptype,e.name,e.setId,e.setName):", "${false?sealedArt(e.ptype,e.name,e.setId,e.setName):")], 'only': 'collection'},
     'sans-cloche': {'js': [("m.querySelectorAll('[data-slbell]').forEach(b=>b.onclick=()=>openAlertSheet(b.dataset.slbell));", "")], 'only': 'alertes'},
     'alerte-sans-prix': {'js': [("  if(collection.some(isSealed))await loadSealed().then(sealedPrices).catch(()=>{});", "")], 'only': 'alertes'},
     'page-entiere': {'js': [("const list=sealedFind(d,S),shown=list.slice(0,S.page*SEALED_PAGE);", "const list=sealedFind(d,S),shown=list;")], 'only': 'extremes'},
@@ -529,10 +570,20 @@ SABOTAGES = {
     'recherche-nom-fr': {'js': [("norm([p.n,sealedName(p.n,p.s),st[0]", "norm([p.n,st[0]")], 'only': 'ajouter'},
     'fiche-sans-nom-en': {'js': [("${NM!==P.n?`<div class=\"sl-en\">${esc(P.n)}</div>`:''}", "")], 'only': 'ajouter'},
     'collection-nom-en': {'js': [("${esc(isSealed(e)?sealedName(e.name,e.setId):e.name)}</div>", "${esc(e.name)}</div>")], 'only': 'collection'},
-    'logo-absent': {'js': [("const L=sealedLogo(s),nm=", "const L='',nm=")], 'only': 'ajouter'},
+    'logo-absent': {'js': [("const v=sealedVis(ty,n),L=sealedLogo(s);", "const v=sealedVis(ty,n),L='';")], 'only': 'ajouter'},
+    'vis-case-file': {'js': [("['case',/(?<!special )\\bcase$/i]", "['case',/\\bcase\\b/i]")], 'only': 'ajouter'},
+    'vis-categorie': {'js': [("return SL_VIS_T[ty]||'gift'}", "return 'gift'}")], 'only': 'ajouter'},
+    'sans-badge': {'css': '.slv-b{display:none!important}', 'only': 'ajouter'},
+    'badge-mot': {'js': [("<span class=\"slv-b\">${t('slb_'+v)}</span>", "<span class=\"slv-b\">${v}</span>")], 'only': 'ajouter'},
+    'zone-decalee': {'css': '.slv-etb .slv-z{left:10%!important}', 'only': 'ajouter'},
+    'taille-bouge': {'css': '.slv{aspect-ratio:auto!important;height:auto!important}.sl-img>.slv{position:static!important}', 'only': 'ajouter'},
+    'safe-point-seul': {'js': [('`<span class="money"> · <span class="sl-pr">', '` · <span class="money"><span class="sl-pr">')], 'only': 'combinaisons'},
+    'bandeau-hors-dessin': {'css': '.slv-z{justify-content:flex-start!important}', 'only': 'ajouter'},
+    'prix-couleur': {'css': '.sl-tile .meta .sl-pr{color:inherit!important}', 'only': 'ajouter'},
+    'booster-droit': {'css': '.slv-booster .slv-z{transform:none!important}', 'only': 'ajouter'},
     'logo-sans-repli': {'js': [("settings.lang==='en'?v[4]||v[3]:v[3]||v[4]", "settings.lang==='en'?v[4]:v[3]")], 'only': 'ajouter'},
-    'logo-casse-garde': {'js': [('alt="${esc(nm)}" loading="lazy" data-err="rm">', 'alt="${esc(nm)}" loading="lazy">')], 'only': 'ajouter'},
-    'logo-et-texte': {'css': '.sl-img .sl-set{display:block!important}', 'only': 'ajouter'},
+    'logo-casse-garde': {'js': [('alt="${esc(sn)}" loading="lazy" data-err="rm">', 'alt="${esc(sn)}" loading="lazy">')], 'only': 'ajouter'},
+    'logo-et-texte': {'css': '.slv-z .slv-band{display:block!important}', 'only': 'ajouter'},
     'logo-non-filtre': {'js': [("const lg=v=>typeof v==='string'&&/^(fr|en)\\/\\w[\\w.-]*\\/\\w[\\w.-]*$/.test(v)?v:'';", "const lg=v=>v||'';")], 'only': 'donnees'},
     'logo-jamais-charge': {'js': [("if(!sealedIdx&&s&&!slLogoTry){slLogoTry=true;loadSealed().then(()=>render()).catch(()=>{})}", "")], 'only': 'collection'},
     'note-toujours-la': {'js': [("<p class=\"muted small\" id=\"slNote\" ${slNote?'':'hidden'}>", "<p class=\"muted small\" id=\"slNote\">")], 'only': 'ajouter'},

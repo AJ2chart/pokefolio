@@ -60,8 +60,6 @@ function sealedFind(d,S){
 }
 const sealedOwned=id=>collection.reduce((n,x)=>isSealed(x)&&x.cardId==='cm:'+id&&x.status!=='wish'?n+(x.qty||1):n,0);
 const sealedWished=id=>collection.some(x=>isSealed(x)&&x.cardId==='cm:'+id&&x.status==='wish');
-function sealedIcon(ty,cls=''){return `<svg class="sl-ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${
-  SEALED_ICONS[ty]||SEALED_ICONS.coffret}</svg>`}
 // nom français d'un produit (16 déc., demande de l'utilisateur) : Cardmarket n'a que le nom anglais (« Delta Reign Elite Trainer Box »).
 // L'extension est remplacée par son nom FR et la fin du nom par le terme courant en France (ETB, Display, Bundle…) ; une fin
 // inconnue (nom de Pokémon, édition spéciale…) → nom anglais gardé en entier, jamais de mélange. Le nom anglais reste cherchable.
@@ -120,19 +118,30 @@ function sealedName(n,s){
 let slLogoTry=false;
 const sealedLogo=s=>{if(!sealedIdx&&s&&!slLogoTry){slLogoTry=true;loadSealed().then(()=>render()).catch(()=>{})}
   const v=sealedIdx?.x?.[s];const p=v&&(settings.lang==='en'?v[4]||v[3]:v[3]||v[4]);return p?`https://assets.tcgdex.net/${p}/logo.webp`:''};
-// visuel d'un produit : logo de l'extension au-dessus du pictogramme ; logo absent ou qui ne charge pas → nom de l'extension en texte
-function sealedArt(ty,s,sn){const L=sealedLogo(s),nm=sn||sealedType(ty);
-  return `${L?`<img class="sl-logo" src="${esc(L)}" alt="${esc(nm)}" loading="lazy" data-err="rm">`:''}${sealedIcon(ty)}<span class="sl-set">${esc(nm)}</span>`}
+// dessin d'un produit (17 déc., dessins fournis par l'utilisateur : scelle-svg/, 600×600, le même pour toutes les extensions) :
+// type déduit de la catégorie Cardmarket et du nom, dans cet ordre ; « Case File » ou « Special Case » ne sont pas des cartons
+const SL_VIS=[['case',/(?<!special )\bcase$/i],['display',/\bdisplay\b|\bbooster box(es)?\b/i],['etb',/elite trainer box|\betb\b/i],
+  ['upc',/ultra[- ]premium/i],['bundle',/\bbundles?\b/i],['minitin',/\bmini[- ]?tins?\b/i],['tin',/\btins?\b/i],['blister',/\bblisters?\b|checklane/i],
+  ['kit',/build & battle|\bprerelease\b|trainer kit|\bkit\b/i],['deck',/\bdecks?\b/i],['booster',/\bboosters?\b|\bpacks?\b/i]];
+const SL_VIS_T={display:'display',etb:'etb',tin:'tin',blister:'blister',deck:'deck',kit:'kit',booster:'booster'};
+function sealedVis(ty,n){for(const [k,re] of SL_VIS)if(re.test(n||''))return k;return SL_VIS_T[ty]||'gift'}
+// visuel : dessin du type, badge du type en haut à gauche, logo de l'extension posé sur la zone prévue du dessin (logo-zones.json) ;
+// sans logo ou en erreur : bandeau avec le nom de l'extension dans la même zone ; sans extension : dessin seul.
+// Tout est dans un carré de taille fixe : rien ne bouge pendant le chargement.
+function sealedArt(ty,n,s,sn){const v=sealedVis(ty,n),L=sealedLogo(s);
+  return `<div class="slv slv-${v}"><img class="slv-art" src="scelle-svg/${v}.svg" alt="" draggable="false"><span class="slv-b">${t('slb_'+v)}</span>${
+    s&&sn?`<span class="slv-z">${L?`<img class="slv-logo" src="${esc(L)}" alt="${esc(sn)}" loading="lazy" data-err="rm">`:''}<span class="slv-band">${
+    esc(sn)}</span></span>`:''}</div>`}
 function sealedTile(d,p){
   const n=sealedOwned(p.id),sn=sealedSetName(d,p.s);
   return `<div class="tile sl-tile" data-slid="${p.id}">
     ${n?`<span class="badge" title="${esc(t('sl_owned_n',{n}))}">${n}</span>`:''}
     <button class="wbtn ${sealedWished(p.id)?'on':''}" data-slwish="${p.id}" aria-label="${esc(t('quick_wish'))}" title="${esc(t('quick_wish'))}">${HEART}</button>
-    <div class="img sl-img">${sealedArt(p.t,p.s,sn)}<button class="qadd" data-sladd="${p.id}" aria-label="${
+    <div class="img sl-img">${sealedArt(p.t,p.n,p.s,sn)}<button class="qadd" data-sladd="${p.id}" aria-label="${
       esc(t('qa_title'))}" title="${
       esc(t('qa_title'))}"><svg class="qa-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg><svg class="qa-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4 8-9"/></svg></button></div>
     <div class="nm" title="${esc(p.n)}">${esc(sealedName(p.n,p.s))}</div>
-    <div class="meta">${esc(sealedType(p.t))}${p.p!=null?` · <span class="money">${fmtEur(p.p)}</span>`:''}</div>
+    <div class="meta">${esc(sealedType(p.t))}${p.p!=null?`<span class="money"> · <span class="sl-pr">${fmtEur(p.p)}</span></span>`:''}</div>
   </div>`;
 }
 const slLang=()=>SEALED_LANGS.includes(settings.cardLang)?settings.cardLang:'fr';
@@ -314,7 +323,7 @@ function openSealedPage(P,lang,focus){
         <div class="sh-meta">${[esc(sealedType(P.t)),esc(P.sn)].filter(Boolean).join(' · ')}</div>
         ${nOwn?`<div class="sh-own">${t('own_n',{n:nOwn})}${tot?`<span class="money"> · ${t('own_tot',{v:fmtEur(tot)})}</span>`:''}</div>`:''}
       </div>
-      <div class="sh-hero"><div class="sl-hero">${sealedArt(P.t,P.s,P.sn)}</div></div>
+      <div class="sh-hero"><div class="sl-hero">${sealedArt(P.t,P.n,P.s,P.sn)}</div></div>
       <div class="sh-main">
         ${cs.length?`<div class="sh-tabs" role="tablist" aria-label="${esc(t('sh_tabs'))}">${[['copy','tab_copy','shPanC'],['mkt','tab_mkt','shPanM']].map(([k,l,pn])=>
           `<button type="button" role="tab" class="sh-tab" id="shTab_${k}" data-tab="${k}" aria-controls="${pn}" aria-selected="${st.tab===k}" tabindex="${st.tab===k?0:-1}">${t(l)}</button>`).join('')}</div>
@@ -375,7 +384,7 @@ function openSealedEdit(e){
     e.date=/^\d{4}-\d\d-\d\d$/.test(f.date.value)?f.date.value:'';e.notes=String(f.notes.value).slice(0,2000);e.upd=Date.now();
     saveCollection();closeModal();render();openSealedSheet(e)};
 }
-// image d'un exemplaire dans les listes (Valeur, Wishlist) : pictogramme pour le scellé, sinon l'image de la carte
-const eImg=(e,alt='')=>isSealed(e)?sealedIcon(e.ptype):imgTag(e.image,e.setId,e.localId,alt,'low','',e.lang);
+// image d'un exemplaire dans les listes (Valeur, Wishlist) : dessin du type pour le scellé, sinon l'image de la carte
+const eImg=(e,alt='')=>isSealed(e)?`<img class="slv-mini" src="scelle-svg/${sealedVis(e.ptype,e.name)}.svg" alt="">`:imgTag(e.image,e.setId,e.localId,alt,'low','',e.lang);
 // « type · extension » du scellé, « extension · numéro » d'une carte
 const eMeta=e=>isSealed(e)?sealedType(e.ptype)+(e.setName?' · '+e.setName:''):(e.setName||'')+' · '+numLabel(e.localId,e.official);
