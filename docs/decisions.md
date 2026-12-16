@@ -87,6 +87,7 @@ Les décisions qui ne servent plus au quotidien (de plus d'un mois, ou déjà re
 - 15 déc. 2026 — Produits scellés : chaque exemplaire a sa langue (FR, EN, JA, comme les cartes Pokémon), choisie avec le même sélecteur que la recherche de cartes et modifiable dans le formulaire ; le prix reste celui de Cardmarket toutes langues confondues, jugé acceptable par l'utilisateur (seule la source gratuite existe).
 - 15 déc. 2026 — Produits scellés : la fiche d'un produit reprend celle d'une carte (nom et drapeau, grand pictogramme, encadré du prix avec la pastille « i », ventes eBay, barre ♡ / Ajouter, onglets « Cet exemplaire » / « Marché » quand il est possédé), et l'écran Ajouter s'aligne sur les cartes (filtres sur la ligne de recherche sur PC, « Dernières extensions » avant toute recherche, tuiles moins hautes, note derrière le « i ») : l'utilisateur trouvait l'ancien petit formulaire trop différent des cartes (« fais tout »).
 - 16 déc. 2026 — Produits scellés : le logo de l'extension (TCGdex, ajouté au fichier de la nuit) s'affiche au-dessus du pictogramme sur les tuiles, la fiche et la Collection ; préféré par l'utilisateur à une photo de son exemplaire (plus lourd) et aux photos de Cardmarket (interdites par leur protection anti-robots).
+- 16 déc. 2026 — Produits scellés : tuiles « Dernières extensions » retirées d'Ajouter : la liste, triée de la plus récente à la plus ancienne, montrait déjà ces produits en tête ; le choix d'une extension reste dans les filtres et la recherche.
 
 ## Idées gardées de côté
 - (aucune pour l'instant)

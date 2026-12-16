@@ -90,6 +90,7 @@ Script : `node tools/scelle-etape0.mjs [dossier]` (rapport à l'écran, rien d'�
 
 _Retours à noter ici._
 
-### Étape 1g — logo de l'extension (16 déc. 2026, non publiée)
+### Étape 1g — logo de l'extension (16 déc. 2026, publiée en v-187)
 - Pas d'image de produit dans la source Cardmarket : l'utilisateur a choisi le logo de l'extension. Le script de la nuit garde, pour chaque extension reliée, le chemin court du logo FR et EN (`fr/sv/sv08.5`, seulement sur assets.tcgdex.net) ; l'app prend celui de sa langue, sinon l'autre. Les extensions trop récentes (Règne Delta, 30ᵉ Anniversaire au 16 déc.) n'ont pas encore de logo chez TCGdex : nom en texte, le logo viendra seul.
 - Dans la Collection, la liste des produits n'était lue qu'à la mise à jour des prix : sans elle, pas de logo. Elle est maintenant lue une fois quand un logo est demandé, puis la vue est redessinée.
+- Tuiles « Dernières extensions » (ajoutées en 1f) retirées à la demande de l'utilisateur : la liste triée par date montrait déjà les mêmes produits en tête, et les extensions les plus récentes n'ont pas encore de logo.

@@ -64,19 +64,11 @@ def ajouter(s):
     pg.evaluate("document.querySelector('[data-slid=\"798930\"] .sl-logo').src='data:image/png;base64,AAAA'"); pg.wait_for_timeout(300)
     r = pg.evaluate("(t=>[!!t.querySelector('.sl-logo'),getComputedStyle(t.querySelector('.sl-set')).display!=='none'])(document.querySelector('[data-slid=\"798930\"]'))")
     s.check(r == [False, True], f'ajouter : logo qui ne charge pas → retiré, nom de l\'extension en texte ({r})')
-    # avant toute recherche : dernières extensions (la plus récente d'abord), un appui filtre sur l'extension (15 déc.)
-    sets = pg.eval_on_selector_all('[data-slset]', 'l=>l.map(x=>x.dataset.slset)')
-    s.check(sets == ['sv08.5', 'base2'] and '2 produits' in pg.inner_text('[data-slset="sv08.5"]'),
-            f'ajouter : « Dernières extensions » avant toute recherche, nombre de produits ({sets})')
+    # pas de tuiles « Dernières extensions » : la liste triée par date les montrait déjà (choix de l'utilisateur, 16 déc.)
+    s.check(pg.locator('#slres .ah-set').count() == 0, 'ajouter : pas de tuiles « Dernières extensions » au-dessus des produits')
     s.check(pg.is_hidden('#slNote'), 'ajouter : note « toutes langues confondues » repliée derrière la pastille « i »')
     pg.click('#slNoteI')
     s.check(pg.is_visible('#slNote') and 'toutes langues' in pg.inner_text('#slNote'), 'ajouter : la pastille « i » des résultats ouvre la note')
-    pg.click('[data-slset="base2"]'); pg.wait_for_timeout(200)
-    s.check(names(pg) == ['Jungle Booster Box'] and pg.input_value('#slset') == 'base2' and pg.locator('[data-slset]').count() == 0,
-            f'ajouter : une extension touchée → ses produits, filtre rempli, tuiles d\'extensions cachées ({names(pg)})')
-    pg.evaluate("document.querySelector('#slReset').click()"); pg.wait_for_selector('[data-slset]')   # téléphone : filtres repliés
-    typing(pg, 'jung')
-    s.check(pg.locator('[data-slset]').count() == 0, 'ajouter : plus de « Dernières extensions » pendant une recherche')
     typing(pg, 'ETB Évolutions Prismatiques')
     s.check(names(pg) == ['Prismatic Evolutions Elite Trainer Box'], f'ajouter : recherche par le nom FR de l\'extension ({names(pg)})')
     typing(pg, 'prismatic surp')
@@ -518,8 +510,6 @@ SABOTAGES = {
     'logo-et-texte': {'css': '.sl-img .sl-set{display:block!important}', 'only': 'ajouter'},
     'logo-non-filtre': {'js': [("const lg=v=>typeof v==='string'&&/^(fr|en)\\/\\w[\\w.-]*\\/\\w[\\w.-]*$/.test(v)?v:'';", "const lg=v=>v||'';")], 'only': 'donnees'},
     'logo-jamais-charge': {'js': [("if(!sealedIdx&&s&&!slLogoTry){slLogoTry=true;loadSealed().then(()=>render()).catch(()=>{})}", "")], 'only': 'collection'},
-    'sans-extensions': {'js': [("${fresh?latest():''}", "")], 'only': 'ajouter'},
-    'extension-ignoree': {'js': [("b.onclick=()=>{S.set=b.dataset.slset;", "b.onclick=()=>{")], 'only': 'ajouter'},
     'note-toujours-la': {'js': [("<p class=\"muted small\" id=\"slNote\" ${slNote?'':'hidden'}>", "<p class=\"muted small\" id=\"slNote\">")], 'only': 'ajouter'},
     'tuile-haute': {'css': '.sl-tile .sl-img{aspect-ratio:63/88!important}', 'only': 'ajouter'},
     'filtres-dessous': {'css': '.cf-panel:has(.sl-types){display:flex!important}', 'only': 'ajouter'},
