@@ -198,7 +198,7 @@ function entryTile(e,opts={}){
         e.alert?.hit?'hit':''}" data-bell="${e.uid}" aria-label="${esc(t('alert_cfg'))}" title="${
         esc(e.alert?(e.alert.dir==='below'?'≤ ':'≥ ')+fmtEur(e.alert.price):t('alert_cfg'))}">${BELL}</button>`:''}${
         opts.remove?`<button class="wbtn xbtn" data-x="${e.uid}" aria-label="${esc(t('wish_remove'))}" title="${esc(t('wish_remove'))}">${XICON}</button>`:''}
-    <div class="img${isSealed(e)?' sl-img':''}">${isSealed(e)?sealedIcon(e.ptype)+`<span class="sl-set">${esc(e.setName||sealedType(e.ptype))}</span>`:
+    <div class="img${isSealed(e)?' sl-img':''}">${isSealed(e)?sealedArt(e.ptype,e.setId,e.setName):
         imgTag(e.image,e.setId,e.localId,e.name,'low','',e.lang)}${
         nG?`<span class="gstar" role="img" aria-label="${esc(t('graded_n',{n:nG}))}" title="${esc(t('graded_n',{n:nG}))}"><i>${nG>9?'9+':nG>1?nG:''}</i></span>`:
         e.grade?.co?`<span class="gbadge">${esc(gradeStr(e))}</span>`:!opts.wish&&gcSt(e)?gcBadge(e.gc):''}</div>

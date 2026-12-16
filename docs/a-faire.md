@@ -21,6 +21,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
   - seuil d'écart minimal en euros pour le classement (valeur à choisir, puis notée dans `docs/decisions.md`).
 - **Fichiers probables** : `js/prix.js` (`change7`, `pushHistory`), `js/vues.js` (`viewEvo`).
 - **Fait le 14 déc.** (non publié) : seuil de 0,50 € ; `pushHistory` n'enregistre plus de prix suspect et garde 1 an ; `move7` calcule variation et écart sur la valeur affichée en ignorant les vieux points suspects ; série remise à zéro au changement de version (fiche et synchro) ; « à vérifier » classé en dernier ; test `tests/prix_t.py` (9 sabotages attrapés). Les 4 cartes sont reproduites avec des données fabriquées : à confirmer sur les vraies cartes de l'utilisateur après publication.
+- **1g. Logo de l'extension** (demande de l'utilisateur du 16 déc.) — fait le 16 déc., non publié : `tools/scelle-pk.mjs` ajoute le logo FR / EN de TCGdex à chaque extension du fichier de la nuit (134 extensions sur 144 en ont un) ; `sealedArt` (`js/scelle.js`) l'affiche au-dessus du pictogramme, le nom en texte revient si le logo manque ou ne charge pas (test `scelle_app_t`, 6 sabotages ; `tests/scelle_t.mjs`).
 - **Critère de fin** : les 4 cartes donnent une variation cohérente avec la valeur affichée ; un test permanent par cause ; contrôle complet à 0 point.
 
 ## 2. Produits scellés

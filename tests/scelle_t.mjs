@@ -7,8 +7,8 @@ let failed = 0;
 const test = (name, fn) => { try { fn(); console.log('OK   ' + name) } catch (e) { failed++; console.log('FAIL ' + name + '\n     ' + e.message) } };
 
 // Catalogue fabriqué : N produits de chaque type gardé, plus des pièces et des lots qui doivent être écartés
-const SETS_EN = [{ id: 'sv08.5', name: 'Prismatic Evolutions' }, { id: 'base2', name: 'Jungle' }, { id: 'g1', name: 'Generations' }, { id: 'xy', name: 'XY' }];
-const SETS_FR = [{ id: 'sv08.5', name: 'Évolutions Prismatiques' }, { id: 'base2', name: 'Jungle' }, { id: 'g1', name: 'Générations' }];
+const SETS_EN = [{ id: 'sv08.5', name: 'Prismatic Evolutions', logo: 'https://assets.tcgdex.net/en/sv/sv08.5/logo' }, { id: 'base2', name: 'Jungle', logo: 'https://evil.example/x/y/logo' }, { id: 'g1', name: 'Generations' }, { id: 'xy', name: 'XY' }];
+const SETS_FR = [{ id: 'sv08.5', name: 'Évolutions Prismatiques', logo: 'https://assets.tcgdex.net/fr/sv/sv08.5/logo' }, { id: 'base2', name: 'Jungle' }, { id: 'g1', name: 'Générations' }];
 const DATES = { 'sv08.5': '2025-01-17', base2: '1999-06-16', g1: '2016-02-22' };
 function source(n = 1200) {
   const products = [], priceGuides = [];
@@ -42,7 +42,8 @@ test('source normale : types gardés, pièces et lots écartés, prix arrondi au
 });
 test('extensions : nom FR, date de sortie, liaison par la majorité de l\'extension Cardmarket', () => {
   const { list, guide } = source(), d = ok(build(list, guide, SETS_EN, SETS_FR, null, DATES));
-  assert.deepEqual(d.x['sv08.5'], ['Évolutions Prismatiques', 'Prismatic Evolutions', '2025-01-17']);
+  assert.deepEqual(d.x['sv08.5'], ['Évolutions Prismatiques', 'Prismatic Evolutions', '2025-01-17', 'fr/sv/sv08.5', 'en/sv/sv08.5']);
+  assert.deepEqual(d.x.base2.slice(3), ['', ''], 'logo absent ou hors de assets.tcgdex.net : ignoré');
   assert.equal(find(d, 'Mystery Collection Box')[3], 'sv08.5', 'produit de la même extension Cardmarket');
   assert.equal(find(d, 'Jungle Booster Box')[3], 'base2', 'ancien produit ajouté en 2007 : relié');
   assert.equal(find(d, 'Generic Tin 20')[3], '');

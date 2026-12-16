@@ -16,7 +16,9 @@ import functools, http.server, json, os, subprocess, tempfile, threading
 from commun import Suite, main, entry, tcgdex, card_pictures, ROOT, SLOW
 SEALED_TYPES = ['display', 'etb', 'coffret', 'booster', 'tin', 'blister', 'deck', 'kit']
 
-SETS = {'sv08.5': ['Évolutions Prismatiques', 'Prismatic Evolutions', '2025-01-17'], 'base2': ['Jungle', 'Jungle', '1999-06-16']}
+# extension : [nom FR, nom EN, date, logo FR, logo EN] ; Jungle n'a que le logo anglais (l'app FR doit le prendre)
+SETS = {'sv08.5': ['Évolutions Prismatiques', 'Prismatic Evolutions', '2025-01-17', 'fr/sv/sv08.5', 'en/sv/sv08.5'],
+        'base2': ['Jungle', 'Jungle', '1999-06-16', '', 'en/base/base2']}
 PRODUCTS = [
     [798930, 'Prismatic Evolutions Elite Trainer Box', 'etb', 'sv08.5', '2024-11-05', 144.81],
     [798947, 'Prismatic Evolutions Surprise Box', 'coffret', 'sv08.5', '2024-11-05', 56.55],
@@ -53,6 +55,15 @@ def ajouter(s):
     s.check(len(names(pg)) == 5, f'ajouter : les 5 produits listés sans recherche ({len(names(pg))})')
     s.check(names(pg)[0] == 'Prismatic Evolutions Elite Trainer Box' and names(pg)[2] == 'Jungle Booster Box' and names(pg)[3].startswith('Mystery'),
             f'ajouter : tri par date, plus récent en tête, produits reliés à une extension d\'abord ({names(pg)})')
+    # logo de l'extension (16 déc.) : au-dessus du pictogramme, nom en texte seulement sans logo
+    lg = pg.evaluate("""[798930,271900,880001].map(id=>{const t=document.querySelector(`[data-slid="${id}"]`),i=t.querySelector('.sl-logo');
+      return [i?i.getAttribute('src'):'',getComputedStyle(t.querySelector('.sl-set')).display!=='none']})""")
+    s.check(lg[0] == ['https://assets.tcgdex.net/fr/sv/sv08.5/logo.webp', False], f'ajouter : logo FR de l\'extension, nom en texte caché ({lg[0]})')
+    s.check(lg[1][0] == 'https://assets.tcgdex.net/en/base/base2/logo.webp', f'ajouter : pas de logo FR → logo anglais ({lg[1]})')
+    s.check(lg[2] == ['', True], f'ajouter : produit sans extension → pictogramme et texte, pas de logo ({lg[2]})')
+    pg.evaluate("document.querySelector('[data-slid=\"798930\"] .sl-logo').src='data:image/png;base64,AAAA'"); pg.wait_for_timeout(300)
+    r = pg.evaluate("(t=>[!!t.querySelector('.sl-logo'),getComputedStyle(t.querySelector('.sl-set')).display!=='none'])(document.querySelector('[data-slid=\"798930\"]'))")
+    s.check(r == [False, True], f'ajouter : logo qui ne charge pas → retiré, nom de l\'extension en texte ({r})')
     # avant toute recherche : dernières extensions (la plus récente d'abord), un appui filtre sur l'extension (15 déc.)
     sets = pg.eval_on_selector_all('[data-slset]', 'l=>l.map(x=>x.dataset.slset)')
     s.check(sets == ['sv08.5', 'base2'] and '2 produits' in pg.inner_text('[data-slset="sv08.5"]'),
@@ -141,7 +152,7 @@ def ajouter(s):
         over = pg.evaluate("document.documentElement.scrollWidth-innerWidth")
         s.check(over <= 0, f'ajouter {vw} px : rien ne dépasse en largeur ({over} px)')
         out = pg.evaluate("""[...document.querySelectorAll('#slgrid .sl-tile')].flatMap(t=>{const r=t.getBoundingClientRect();
-          return [...t.querySelectorAll('.nm,.meta,.sl-set,.img')].filter(x=>{const q=x.getBoundingClientRect();return q.left<r.left-1||q.right>r.right+1})
+          return [...t.querySelectorAll('.nm,.meta,.sl-set,.img')].filter(x=>{const q=x.getBoundingClientRect();return q.width>0&&(q.left<r.left-1||q.right>r.right+1)})
           .map(x=>x.className)})""")
         s.check(not out, f'ajouter {vw} px : nom, type et extension restent dans leur vignette ({out[:3]})')
         pg.click('#slNoteI')
@@ -164,6 +175,8 @@ def donnees(s):
       const other=cleanEntry({uid:'d',kind:'autre',cardId:'sv01-001',name:'x'});
       const de=cleanEntry({uid:'e',kind:'sealed',cardId:'cm:13',name:'x',lang:'de'}),en=cleanEntry({uid:'f',kind:'sealed',cardId:'cm:14',name:'x',lang:'en'});
       return [Object.keys(ok).sort(),ok.ptype,ok.lang,bad,bad2&&bad2.cardId,'kind' in other,de.lang,en.lang]})()""")
+    lg = pg.evaluate("""sealedPrep({d:'2026-12-12',x:{a:['A','A','2020-01-01','https://evil.example/x','fr/../x'],b:['B','B','','fr/sv/sv01',7]},p:[]}).x""")
+    s.check(lg['a'][3:] == ['', ''] and lg['b'][3:] == ['fr/sv/sv01', ''], f'donnees : logo d\'extension accepté seulement en chemin TCGdex court ({lg})')
     s.check(r[0] == sorted(['uid', 'kind', 'cardId', 'lang', 'name', 'setName', 'ptype', 'status', 'qty', 'hist']), f'donnees : champs inconnus rejetés ({r[0]})')
     s.check(r[1] == 'coffret', f'donnees : type inconnu → coffret ({r[1]})')
     # langue de l'exemplaire (15 déc.) : FR / EN / JA gardées, toute autre → FR
@@ -274,8 +287,11 @@ def collection_(s):
     s.check(pg.locator('[data-uid="s1"]').count() == 0, 'collection : le scellé n\'est jamais « pas encore vérifié » pour la gradation')
     pg.click('[data-cgf=""]')
     # fiche du produit (15 déc. : comme la fiche d'une carte)
+    pg.wait_for_timeout(800)   # fichier du scellé lu au démarrage (prix de la nuit) : le logo apparaît dans la vignette
+    s.check(pg.locator('[data-uid="s1"] .sl-logo').count() == 1, 'collection : logo de l\'extension dans la vignette du produit')
     pg.click('[data-uid="s1"] .nm')
     pg.wait_for_selector('.sl-page')
+    s.check(pg.locator('.sl-page .sl-hero .sl-logo[src$="fr/sv/sv08.5/logo.webp"]').count() == 1, 'collection : logo de l\'extension dans la fiche')
     s.check(pg.locator('.sl-page #shTab_copy[aria-selected="true"]').count() == 1, 'collection : produit possédé → onglets, « Cet exemplaire » ouvert')
     txt = pg.inner_text('#shPanC')
     s.check('289,62' in txt and '200,00' in txt and '+89,62' in txt and '2 nov' in txt, f'collection : exemplaire avec valeur, payé, gain et date ({txt[:160]!r})')
@@ -381,6 +397,7 @@ def extremes(s):
     pg.evaluate("closeModal();location.hash='#evolution'"); pg.wait_for_selector('.ev-cost')
     s.check('dont scellé' in pg.inner_text('.ev-cost'), 'extrêmes : Valeur « dont scellé »')
     pg.route('**/data/scelle-pk.json', serve_file(big))
+    pg.evaluate("sealedIdx=null;idb.set('sealed_pk',null)")   # la Collection a déjà lu la vraie liste (logos) : on veut la grosse
     pg.evaluate("settings.addKind='sealed';location.hash='#add'"); pg.wait_for_selector('#slgrid .tile', timeout=60000 if SLOW else 20000)
     t0 = pg.evaluate('performance.now()'); pg.fill('#slq', 'booster box'); pg.wait_for_function("/^5001\\D/.test(document.querySelector('#slres .muted')?.textContent||'')", timeout=20000)
     dt = pg.evaluate('performance.now()') - t0
@@ -484,7 +501,7 @@ SABOTAGES = {
     'sans-type-csv': {'js': [("'manual','notes','type'];", "'manual','notes'];")], 'only': 'collection'},
     'plus-value': {'js': [("gain=c.buy>0&&v!=null?(v-c.buy)*qn:null", "gain=c.buy>0&&v!=null?(v-c.buy):null")], 'only': 'collection'},
     'safe-prix-fiche': {'js': [("    if(settings.hidePrices)return `<div class=\"sh-price safe\">🛡 ${t('safe_prices')}</div>`;\n", "")], 'only': 'collection'},
-    'vignette-carte': {'js': [("${isSealed(e)?sealedIcon(e.ptype)+`<span class=\"sl-set\">", "${false?sealedIcon(e.ptype)+`<span class=\"sl-set\">")], 'only': 'collection'},
+    'vignette-carte': {'js': [("${isSealed(e)?sealedArt(e.ptype,e.setId,e.setName):", "${false?sealedArt(e.ptype,e.setId,e.setName):")], 'only': 'collection'},
     'sans-cloche': {'js': [("m.querySelectorAll('[data-slbell]').forEach(b=>b.onclick=()=>openAlertSheet(b.dataset.slbell));", "")], 'only': 'alertes'},
     'alerte-sans-prix': {'js': [("  if(collection.some(isSealed))await loadSealed().then(sealedPrices).catch(()=>{});", "")], 'only': 'alertes'},
     'page-entiere': {'js': [("const list=sealedFind(d,S),shown=list.slice(0,S.page*SEALED_PAGE);", "const list=sealedFind(d,S),shown=list;")], 'only': 'extremes'},
@@ -495,6 +512,12 @@ SABOTAGES = {
     'safe-visible': {'js': [("    if(settings.hidePrices)return `<div class=\"sh-price safe\">🛡 ${t('safe_prices')}</div>`;\n", ""),
                             ("<div class=\"sh-pval\">${fmtEur(v)}${info}</div>", "<div class=\"sh-pval\">${v.toFixed(2)+' €'}${info}</div>")], 'only': 'combinaisons'},
     'titre-carte': {'js': [("<h1 class=\"hide-m\">${t('sl_add_title')}</h1>", "<h1 class=\"hide-m\">${t('add_title')}</h1>")], 'only': 'ajouter'},
+    'logo-absent': {'js': [("const L=sealedLogo(s),nm=", "const L='',nm=")], 'only': 'ajouter'},
+    'logo-sans-repli': {'js': [("settings.lang==='en'?v[4]||v[3]:v[3]||v[4]", "settings.lang==='en'?v[4]:v[3]")], 'only': 'ajouter'},
+    'logo-casse-garde': {'js': [('alt="${esc(nm)}" loading="lazy" data-err="rm">', 'alt="${esc(nm)}" loading="lazy">')], 'only': 'ajouter'},
+    'logo-et-texte': {'css': '.sl-img .sl-set{display:block!important}', 'only': 'ajouter'},
+    'logo-non-filtre': {'js': [("const lg=v=>typeof v==='string'&&/^(fr|en)\\/\\w[\\w.-]*\\/\\w[\\w.-]*$/.test(v)?v:'';", "const lg=v=>v||'';")], 'only': 'donnees'},
+    'logo-jamais-charge': {'js': [("if(!sealedIdx&&s&&!slLogoTry){slLogoTry=true;loadSealed().then(()=>render()).catch(()=>{})}", "")], 'only': 'collection'},
     'sans-extensions': {'js': [("${fresh?latest():''}", "")], 'only': 'ajouter'},
     'extension-ignoree': {'js': [("b.onclick=()=>{S.set=b.dataset.slset;", "b.onclick=()=>{")], 'only': 'ajouter'},
     'note-toujours-la': {'js': [("<p class=\"muted small\" id=\"slNote\" ${slNote?'':'hidden'}>", "<p class=\"muted small\" id=\"slNote\">")], 'only': 'ajouter'},

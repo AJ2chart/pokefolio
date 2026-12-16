@@ -1,6 +1,6 @@
 // Produits scellés Pokémon (brief docs/briefs/scelle-pokemon-fr.md, étape 1a) : écrit data/scelle-pk.json
 // à partir des fichiers publics de Cardmarket (catalogue des non-singles + guide des prix, sans compte) et des
-// extensions de TCGdex (nom FR / EN, date de sortie). Lancé chaque nuit par .github/workflows/scelle.yml.
+// extensions de TCGdex (nom FR / EN, date de sortie, logo). Lancé chaque nuit par .github/workflows/scelle.yml.
 // Jamais de fichier vide ou cassé : si une source est en panne ou douteuse, le fichier précédent est gardé tel quel.
 // Usage : node tools/scelle-pk.mjs        (sortie : data/scelle-pk.json, écrit seulement s'il a changé)
 import fs from 'fs';
@@ -18,6 +18,8 @@ export const LIMITS = { minProducts: 1000, minPrices: 10000, maxBytes: 3e6, minK
 const ASIA = /\b(JP|Japanese|Chinese|CN|Korean|KR|Indonesian|ID\/TH|Thai)\b/i;
 const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   .replace(/[^a-z0-9]+/g, ' ').trim();
+// logo d'extension TCGdex → chemin court, seulement sur assets.tcgdex.net (toute autre adresse est ignorée)
+export const logoPath = u => { const m = /^https:\/\/assets\.tcgdex\.net\/((?:fr|en)\/\w[\w.-]*\/\w[\w.-]*)\/logo$/.exec(String(u || '')); return m ? m[1] : '' };
 const rnd = v => typeof v === 'number' && isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : null;
 
 // Extension TCGdex d'un nom de produit : le plus long nom d'extension par lequel il commence (« EX » et « Pokémon Card » ignorés)
@@ -45,7 +47,7 @@ export function build(list, guide, setsEn, setsFr, prev, dates = {}) {
   // Extensions : liées par le nom, à l'échelle d'une extension Cardmarket (la majorité de ses produits doit pointer la même)
   let link = {}, sets = {};
   if (Array.isArray(setsEn) && setsEn.length && Array.isArray(setsFr)) {
-    const fr = new Map(setsFr.map(s => [s.id, s.name]));
+    const fr = new Map(setsFr.map(s => [s.id, s.name])), frLogo = new Map(setsFr.map(s => [s.id, s.logo]));
     const keys = setsEn.filter(s => s?.id && s.name && norm(s.name).length > 3).map(s => [norm(s.name), s.id])
       .sort((a, b) => b[0].length - a[0].length);
     const byExp = new Map();
@@ -63,7 +65,8 @@ export function build(list, guide, setsEn, setsFr, prev, dates = {}) {
       const ps = prods.filter(p => String(p.idExpansion) === exp);
       if (ps.filter(p => late(p, id)).length > ps.length / 2) delete link[exp];
     }
-    for (const s of setsEn) if (Object.values(link).includes(s.id)) sets[s.id] = [fr.get(s.id) || s.name, s.name, day(s.id)];
+    // extension : [nom FR, nom EN, date de sortie, logo FR, logo EN] ; logo = chemin TCGdex « fr/sv/sv08.5 » (l'app ajoute /logo.webp), '' sinon
+    for (const s of setsEn) if (Object.values(link).includes(s.id)) sets[s.id] = [fr.get(s.id) || s.name, s.name, day(s.id), logoPath(frLogo.get(s.id)), logoPath(s.logo)];
   } else if (prev?.e && prev?.x) { link = prev.e; sets = prev.x }   // TCGdex en panne : liens de la veille
 
   const d = String(guide.createdAt || '').slice(0, 10);

@@ -11,7 +11,8 @@ let slOpen=false,slNote=false;
 // fichier brut → liste prête pour la recherche ; un fichier mal formé est refusé (null)
 function sealedPrep(raw){
   if(!obj(raw)||!Array.isArray(raw.p)||!obj(raw.x))return null;
-  const x={};for(const [k,v] of Object.entries(raw.x))if(Array.isArray(v))x[safeId(k)]=[String(v[0]||''),String(v[1]||''),String(v[2]||'')];
+  const lg=v=>typeof v==='string'&&/^(fr|en)\/\w[\w.-]*\/\w[\w.-]*$/.test(v)?v:'';   // logo : chemin TCGdex court, rien d'autre
+  const x={};for(const [k,v] of Object.entries(raw.x))if(Array.isArray(v))x[safeId(k)]=[String(v[0]||''),String(v[1]||''),String(v[2]||''),lg(v[3]),lg(v[4])];
   const list=[];
   for(const p of raw.p){
     if(!Array.isArray(p)||!Number.isInteger(p[0])||p[0]<=0||typeof p[1]!=='string'||!p[1].trim())continue;
@@ -61,12 +62,20 @@ const sealedOwned=id=>collection.reduce((n,x)=>isSealed(x)&&x.cardId==='cm:'+id&
 const sealedWished=id=>collection.some(x=>isSealed(x)&&x.cardId==='cm:'+id&&x.status==='wish');
 function sealedIcon(ty,cls=''){return `<svg class="sl-ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${
   SEALED_ICONS[ty]||SEALED_ICONS.coffret}</svg>`}
+// logo de l'extension (TCGdex, lu dans le fichier de la nuit, 16 déc.) : dans la langue de l'app, sinon l'autre ; '' si inconnu
+// liste pas encore lue (Collection sans mise à jour des prix) : lue une seule fois, puis la vue est redessinée avec les logos
+let slLogoTry=false;
+const sealedLogo=s=>{if(!sealedIdx&&s&&!slLogoTry){slLogoTry=true;loadSealed().then(()=>render()).catch(()=>{})}
+  const v=sealedIdx?.x?.[s];const p=v&&(settings.lang==='en'?v[4]||v[3]:v[3]||v[4]);return p?`https://assets.tcgdex.net/${p}/logo.webp`:''};
+// visuel d'un produit : logo de l'extension au-dessus du pictogramme ; logo absent ou qui ne charge pas → nom de l'extension en texte
+function sealedArt(ty,s,sn){const L=sealedLogo(s),nm=sn||sealedType(ty);
+  return `${L?`<img class="sl-logo" src="${esc(L)}" alt="${esc(nm)}" loading="lazy" data-err="rm">`:''}${sealedIcon(ty)}<span class="sl-set">${esc(nm)}</span>`}
 function sealedTile(d,p){
   const n=sealedOwned(p.id),sn=sealedSetName(d,p.s);
   return `<div class="tile sl-tile" data-slid="${p.id}">
     ${n?`<span class="badge" title="${esc(t('sl_owned_n',{n}))}">${n}</span>`:''}
     <button class="wbtn ${sealedWished(p.id)?'on':''}" data-slwish="${p.id}" aria-label="${esc(t('quick_wish'))}" title="${esc(t('quick_wish'))}">${HEART}</button>
-    <div class="img sl-img">${sealedIcon(p.t)}<span class="sl-set">${esc(sn||sealedType(p.t))}</span><button class="qadd" data-sladd="${p.id}" aria-label="${
+    <div class="img sl-img">${sealedArt(p.t,p.s,sn)}<button class="qadd" data-sladd="${p.id}" aria-label="${
       esc(t('qa_title'))}" title="${
       esc(t('qa_title'))}"><svg class="qa-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg><svg class="qa-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4 8-9"/></svg></button></div>
     <div class="nm" title="${esc(p.n)}">${esc(p.n)}</div>
@@ -260,7 +269,7 @@ function openSealedPage(P,lang,focus){
         <div class="sh-meta">${[esc(sealedType(P.t)),esc(P.sn)].filter(Boolean).join(' · ')}</div>
         ${nOwn?`<div class="sh-own">${t('own_n',{n:nOwn})}${tot?`<span class="money"> · ${t('own_tot',{v:fmtEur(tot)})}</span>`:''}</div>`:''}
       </div>
-      <div class="sh-hero"><div class="sl-hero">${sealedIcon(P.t)}<span class="sl-set">${esc(P.sn||sealedType(P.t))}</span></div></div>
+      <div class="sh-hero"><div class="sl-hero">${sealedArt(P.t,P.s,P.sn)}</div></div>
       <div class="sh-main">
         ${cs.length?`<div class="sh-tabs" role="tablist" aria-label="${esc(t('sh_tabs'))}">${[['copy','tab_copy','shPanC'],['mkt','tab_mkt','shPanM']].map(([k,l,pn])=>
           `<button type="button" role="tab" class="sh-tab" id="shTab_${k}" data-tab="${k}" aria-controls="${pn}" aria-selected="${st.tab===k}" tabindex="${st.tab===k?0:-1}">${t(l)}</button>`).join('')}</div>

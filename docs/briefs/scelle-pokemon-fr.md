@@ -89,3 +89,7 @@ Script : `node tools/scelle-etape0.mjs [dossier]` (rapport à l'écran, rien d'�
 - Le détecteur « prix visible en Mode Safe » ne lisait que les blocs sans enfant : un prix collé à un bouton dans le même bloc lui échappait. Il lit désormais chaque morceau de texte (règle utile au Contrôle béton : chercher un texte interdit dans les nœuds de texte, pas seulement dans les blocs « feuilles »).
 
 _Retours à noter ici._
+
+### Étape 1g — logo de l'extension (16 déc. 2026, non publiée)
+- Pas d'image de produit dans la source Cardmarket : l'utilisateur a choisi le logo de l'extension. Le script de la nuit garde, pour chaque extension reliée, le chemin court du logo FR et EN (`fr/sv/sv08.5`, seulement sur assets.tcgdex.net) ; l'app prend celui de sa langue, sinon l'autre. Les extensions trop récentes (Règne Delta, 30ᵉ Anniversaire au 16 déc.) n'ont pas encore de logo chez TCGdex : nom en texte, le logo viendra seul.
+- Dans la Collection, la liste des produits n'était lue qu'à la mise à jour des prix : sans elle, pas de logo. Elle est maintenant lue une fois quand un logo est demandé, puis la vue est redessinée.

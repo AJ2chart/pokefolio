@@ -1175,4 +1175,10 @@ canvas{max-width:100%}
 /* tuiles du scellé moins hautes que celles des cartes : un pictogramme n'a pas besoin du format carte (15 déc.) */
 .sl-tile .sl-img{aspect-ratio:1/1}
 .sl-count{display:flex;align-items:center}
+/* logo de l'extension au-dessus du pictogramme ; le nom en texte ne revient que si le logo manque ou ne charge pas (16 déc.) */
+.sl-logo{display:block;width:84%;height:34%;object-fit:contain}
+.sl-img:has(.sl-logo) .sl-set,.sl-hero:has(.sl-logo) .sl-set{display:none}
+.sl-img:has(.sl-logo) .sl-ic{width:34%}
+.sl-hero .sl-logo{width:88%;height:auto;max-height:110px}
+.sl-hero:has(.sl-logo) .sl-ic{width:40%}
 .sl-sets{margin-bottom:14px}
