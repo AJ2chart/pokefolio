@@ -49,7 +49,7 @@ function sealedFind(d,S){
   if(words.length){
     list=list.filter(p=>{
       const st=d.x[p.s]||[];
-      const hay=' '+norm([p.n,st[0],st[1],t('st_'+p.t),p.t].join(' '))+' ';
+      const hay=' '+norm([p.n,sealedName(p.n,p.s),st[0],st[1],t('st_'+p.t),p.t].join(' '))+' ';
       return words.every(w=>hay.includes(' '+w));
     });
   }
@@ -62,6 +62,59 @@ const sealedOwned=id=>collection.reduce((n,x)=>isSealed(x)&&x.cardId==='cm:'+id&
 const sealedWished=id=>collection.some(x=>isSealed(x)&&x.cardId==='cm:'+id&&x.status==='wish');
 function sealedIcon(ty,cls=''){return `<svg class="sl-ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${
   SEALED_ICONS[ty]||SEALED_ICONS.coffret}</svg>`}
+// nom français d'un produit (16 déc., demande de l'utilisateur) : Cardmarket n'a que le nom anglais (« Delta Reign Elite Trainer Box »).
+// L'extension est remplacée par son nom FR et la fin du nom par le terme courant en France (ETB, Display, Bundle…) ; une fin
+// inconnue (nom de Pokémon, édition spéciale…) → nom anglais gardé en entier, jamais de mélange. Le nom anglais reste cherchable.
+const SL_FR=[
+  ["booster","Booster {s}"],
+  ["booster \\((\\d+) cards?\\)","Booster {s} ({n} cartes)"],
+  ["booster box","Display {s}"],
+  ["booster box \\((\\d+) boosters?\\)","Display {s} ({n} boosters)"],
+  ["enhanced booster box","Display Enhanced {s}"],
+  ["(\\d+) booster box case","Carton de {n} displays {s}"],
+  ["(\\d+) enhanced booster box case","Carton de {n} displays Enhanced {s}"],
+  ["sleeved booster","Booster sleevé {s}"],
+  ["(\\d+) sleeved booster case","Carton de {n} boosters sleevés {s}"],
+  ["elite trainer box","ETB {s}"],
+  ["elite trainer box plus","ETB Plus {s}"],
+  ["pok[eé]mon center elite trainer box","ETB Pokémon Center {s}"],
+  ["pok[eé]mon center elite trainer box plus","ETB Plus Pokémon Center {s}"],
+  ["(\\d+) elite trainer box case","Carton de {n} ETB {s}"],
+  ["booster bundle","Bundle {s}"],
+  ["booster bundle display","Display de bundles {s}"],
+  ["booster bundle pok[eé]mon center version","Bundle Pokémon Center {s}"],
+  ["booster bundle version (\\d+)","Bundle {s} (version {n})"],
+  ["build & battle box","Kit d'Avant-Première {s}"],
+  ["build & battle box display","Display de kits d'Avant-Première {s}"],
+  ["build & battle stadium box","Stade Avant-Première {s}"],
+  ["prerelease pack","Pack Avant-Première {s}"],
+  ["sampling pack \\((\\d+) cards?\\)","Booster découverte {s} ({n} cartes)"],
+  ["fun pack \\((\\d+) cards?\\)","Fun Pack {s} ({n} cartes)"],
+  ["dollar tree booster \\((\\d+) cards?\\)","Booster Dollar Tree {s} ({n} cartes)"],
+  ["mini tin display","Display de mini-Pokébox {s}"],
+  ["mini tin","Mini-Pokébox {s}"],
+  ["tin","Pokébox {s}"],
+  ["binder collection","Coffret Classeur {s}"],
+  ["poster collection","Coffret Poster {s}"],
+  ["premium collection","Coffret Premium {s}"],
+  ["super-premium collection","Coffret Super-Premium {s}"],
+  ["ultra-premium collection","Coffret Ultra-Premium (UPC) {s}"],
+  ["collector chest","Coffre du collectionneur {s}"],
+  ["pin collection display","Display de coffrets Pin {s}"],
+  ["full set","Set complet {s}"],
+  ["main set","Set principal {s}"],
+  ["reverse holo main set","Set principal reverse {s}"],
+  ["trainer & special energy set","Set Dresseurs et Énergies spéciales {s}"],
+  ["surprise box","Coffret Surprise {s}"],
+  ["tech sticker collection display","Display de coffrets Stickers {s}"]
+].map(([a,b])=>[new RegExp('^'+a+'$','i'),b]);
+function sealedName(n,s){
+  const x=settings.lang==='fr'&&sealedIdx?.x?.[s];if(!x||!x[0]||!x[1])return n;
+  const m=String(n).replace(/^(EX |Pokémon TCG: )/i,'');if(!m.toLowerCase().startsWith(x[1].toLowerCase()))return n;
+  const r=m.slice(x[1].length).replace(/^[\s:–-]+/,'').trim();
+  for(const [re,tp] of SL_FR){const k=re.exec(r);if(k)return tp.replace('{s}',x[0]).replace('{n}',k[1]||'')}
+  return n;
+}
 // logo de l'extension (TCGdex, lu dans le fichier de la nuit, 16 déc.) : dans la langue de l'app, sinon l'autre ; '' si inconnu
 // liste pas encore lue (Collection sans mise à jour des prix) : lue une seule fois, puis la vue est redessinée avec les logos
 let slLogoTry=false;
@@ -78,7 +131,7 @@ function sealedTile(d,p){
     <div class="img sl-img">${sealedArt(p.t,p.s,sn)}<button class="qadd" data-sladd="${p.id}" aria-label="${
       esc(t('qa_title'))}" title="${
       esc(t('qa_title'))}"><svg class="qa-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg><svg class="qa-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4 8-9"/></svg></button></div>
-    <div class="nm" title="${esc(p.n)}">${esc(p.n)}</div>
+    <div class="nm" title="${esc(p.n)}">${esc(sealedName(p.n,p.s))}</div>
     <div class="meta">${esc(sealedType(p.t))}${p.p!=null?` · <span class="money">${fmtEur(p.p)}</span>`:''}</div>
   </div>`;
 }
@@ -106,13 +159,13 @@ function sealedQuickAdd(d,p,btn){
   saveCollection();
   const tile=btn&&btn.closest('.tile');const upd=()=>{if(!tile)return;tile.querySelector('.badge')?.remove();const n=sealedOwned(p.id);if(n)tile.insertAdjacentHTML('afterbegin',`<span class="badge">${n}</span>`)};upd();
   if(btn){btn.classList.add('done');setTimeout(()=>btn.classList.remove('done'),1100)}
-  toast(t('sl_added',{n:p.n}),{label:t('undo'),fn:()=>{undo();saveCollection();upd()}});
+  toast(t('sl_added',{n:sealedName(p.n,p.s)}),{label:t('undo'),fn:()=>{undo();saveCollection();upd()}});
 }
 function sealedQuickWish(d,p,btn){
   const ex=collection.filter(x=>isSealed(x)&&x.cardId==='cm:'+p.id&&x.status==='wish');
   if(ex.length){const now=Date.now();ex.forEach(x=>{deleted[x.uid]=now});LS.set('pf_deleted',deleted);collection=collection.filter(x=>!ex.includes(x));saveCollection();
-    btn.classList.remove('on');toast(t('sl_wish_removed',{n:p.n}));return}
-  collection.push(sealedEntry(d,p,{status:'wish'}));saveCollection();btn.classList.add('on');toast(t('sl_wish_added',{n:p.n}));
+    btn.classList.remove('on');toast(t('sl_wish_removed',{n:sealedName(p.n,p.s)}));return}
+  collection.push(sealedEntry(d,p,{status:'wish'}));saveCollection();btn.classList.add('on');toast(t('sl_wish_added',{n:sealedName(p.n,p.s)}));
 }
 // choix de la langue de l'exemplaire dans un formulaire (drapeaux), lu par slFormLang
 const slLangField=l=>`<div class="sl-langf"><span>${t('sl_lang')}</span><div class="seg langseg" role="group" aria-label="${esc(t('sl_lang'))}">${
@@ -196,7 +249,7 @@ const sealedProd=(d,p)=>({id:p.id,n:p.n,t:p.t,s:p.s||'',sn:sealedSetName(d,p.s),
 const sealedProdOf=e=>({id:+e.cardId.slice(3),n:e.name,t:e.ptype,s:e.setId||'',sn:e.setName||'',v:e.price?.value??null,upd:e.price?.updated||''});
 function openSealedSheet(e){openSealedPage(sealedProdOf(e),e.lang,e)}
 function openSealedPage(P,lang,focus){
-  const cid='cm:'+P.id,m=openModal('');
+  const cid='cm:'+P.id,m=openModal(''),NM=sealedName(P.n,P.s);   // nom affiché (FR si connu), P.n = nom Cardmarket
   const st={lang:SEALED_LANGS.includes(lang)?lang:'fr',tab:'copy',info:false,histOpen:false};
   const copies=()=>collection.filter(x=>isSealed(x)&&x.cardId===cid&&x.lang===st.lang&&x.status!=='wish');
   const wishE=()=>collection.find(x=>isSealed(x)&&x.cardId===cid&&x.lang===st.lang&&x.status==='wish');
@@ -256,7 +309,8 @@ function openSealedPage(P,lang,focus){
     m.innerHTML=`<button class="iconbtn mclose" id="mclose" aria-label="${t('close')}">✕</button>
     <div class="sh sl-page">
       <div class="sh-head">
-        <h1 class="sh-name" id="shName">${esc(P.n)} <span class="sh-flag">${FLAGS[st.lang]}</span></h1>
+        <h1 class="sh-name" id="shName">${esc(NM)} <span class="sh-flag">${FLAGS[st.lang]}</span></h1>
+        ${NM!==P.n?`<div class="sl-en">${esc(P.n)}</div>`:''}
         <div class="sh-meta">${[esc(sealedType(P.t)),esc(P.sn)].filter(Boolean).join(' · ')}</div>
         ${nOwn?`<div class="sh-own">${t('own_n',{n:nOwn})}${tot?`<span class="money"> · ${t('own_tot',{v:fmtEur(tot)})}</span>`:''}</div>`:''}
       </div>
@@ -288,11 +342,11 @@ function openSealedPage(P,lang,focus){
     m.querySelectorAll('[data-sledit]').forEach(b=>b.onclick=()=>{const c=collection.find(x=>x.uid===b.dataset.sledit);if(c)openSealedEdit(c)});
     m.querySelectorAll('[data-slbell]').forEach(b=>b.onclick=()=>openAlertSheet(b.dataset.slbell));   // même alerte que les cartes
     m.querySelectorAll('[data-sldel]').forEach(b=>b.onclick=()=>{const c=collection.find(x=>x.uid===b.dataset.sldel);if(!c)return;drop(c);done();
-      toast(t('sl_deleted',{n:P.n}),{label:t('undo'),fn:()=>{back(c);done()}})});
+      toast(t('sl_deleted',{n:NM}),{label:t('undo'),fn:()=>{back(c);done()}})});
     const w=wishE();
     if(w){q('#shPrio').onclick=()=>{w.prio=!w.prio;w.upd=Date.now();done()};q('#shAlert').onclick=()=>openAlertSheet(w.uid)}
-    q('#shWish').onclick=()=>{const x=wishE();if(x){drop(x);done();toast(t('sl_wish_removed',{n:P.n}));return}
-      collection.push(mk({status:'wish'}));done();toast(t('sl_wish_added',{n:P.n}))};
+    q('#shWish').onclick=()=>{const x=wishE();if(x){drop(x);done();toast(t('sl_wish_removed',{n:NM}));return}
+      collection.push(mk({status:'wish'}));done();toast(t('sl_wish_added',{n:NM}))};
     q('#shCta').onclick=()=>{
       if(!st.addOpen){st.addOpen=true;draw();q('#shAddSec')?.scrollIntoView({block:'start',behavior:'smooth'});return}
       const f=q('#slForm'),n=Math.min(999,Math.max(1,parseInt(f.qty.value)||1)),b=parseFloat(String(f.buy.value).replace(',','.'));
@@ -300,7 +354,7 @@ function openSealedPage(P,lang,focus){
       const e=mk({qty:n,buy:b>0?Math.round(b*100)/100:0,date:/^\d{4}-\d\d-\d\d$/.test(f.date.value)?f.date.value:today()});
       const wx=wishE();if(wx)drop(wx);   // ajouter à la collection retire le produit de la wishlist (comme les cartes)
       collection.push(e);st.addOpen=false;st.tab='copy';done();
-      toast(t('sl_added',{n:P.n}),{label:t('undo'),fn:()=>{drop(e);if(wx)back(wx);done()}});
+      toast(t('sl_added',{n:NM}),{label:t('undo'),fn:()=>{drop(e);if(wx)back(wx);done()}});
     };
   }
   draw();

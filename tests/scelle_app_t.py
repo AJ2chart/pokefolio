@@ -43,7 +43,8 @@ def sealed_view(s, vw=412, settings=None, coll=None, file=FILE):
     pg.evaluate("location.hash='#add'")
     return ctx, pg
 
-def names(pg): return pg.eval_on_selector_all('#slgrid .tile .nm', 'l=>l.map(x=>x.textContent)')
+def names(pg): return pg.eval_on_selector_all('#slgrid .tile .nm', 'l=>l.map(x=>x.title)')   # nom Cardmarket (anglais), gardé en info-bulle
+def shown(pg): return pg.eval_on_selector_all('#slgrid .tile .nm', 'l=>l.map(x=>x.textContent)')   # nom affiché
 def typing(pg, q):
     pg.fill('#slq', q); pg.wait_for_timeout(350)
 
@@ -69,6 +70,18 @@ def ajouter(s):
     s.check(pg.is_hidden('#slNote'), 'ajouter : note « toutes langues confondues » repliée derrière la pastille « i »')
     pg.click('#slNoteI')
     s.check(pg.is_visible('#slNote') and 'toutes langues' in pg.inner_text('#slNote'), 'ajouter : la pastille « i » des résultats ouvre la note')
+    # noms en français (16 déc.) : extension FR + terme courant ; fin inconnue → nom anglais entier
+    s.check(shown(pg)[:3] == ['ETB Évolutions Prismatiques', 'Coffret Surprise Évolutions Prismatiques', 'Display Jungle']
+            and shown(pg)[4] == 'Pikachu Tin', f'ajouter : noms français des produits courants, anglais sinon ({shown(pg)})')
+    r = pg.evaluate("""[['Sv 10 Elite Trainer Box Case','sv08.5'],['Prismatic Evolutions 10 Elite Trainer Box Case','sv08.5'],
+      ['Prismatic Evolutions Booster Box (36 Boosters)','sv08.5'],['EX Jungle Booster','base2'],['Prismatic Evolutions: Eevee 3-Pack Blister','sv08.5'],
+      ['Prismatic Evolutions Ultra-Premium Collection','sv08.5'],['Prismatic Evolutions Booster Bundle','']].map(([n,s])=>sealedName(n,s))""")
+    s.check(r == ['Sv 10 Elite Trainer Box Case', 'Carton de 10 ETB Évolutions Prismatiques', 'Display Évolutions Prismatiques (36 boosters)',
+                  'Booster Jungle', 'Prismatic Evolutions: Eevee 3-Pack Blister', 'Coffret Ultra-Premium (UPC) Évolutions Prismatiques',
+                  'Prismatic Evolutions Booster Bundle'], f'ajouter : traduction des noms, cas limites ({r})')
+    r = pg.evaluate("""sealedFind({...sealedIdx,list:[{id:1,n:'Prismatic Evolutions 10 Elite Trainer Box Case',t:'etb',s:'sv08.5',d:'',p:null},
+      {id:2,n:'Prismatic Evolutions Booster',t:'booster',s:'sv08.5',d:'',p:null}]},{q:'carton',type:'',set:'',sort:'new'}).map(p=>p.id)""")
+    s.check(r == [1], f'ajouter : recherche par un mot du nom français seulement (« carton ») ({r})')
     typing(pg, 'ETB Évolutions Prismatiques')
     s.check(names(pg) == ['Prismatic Evolutions Elite Trainer Box'], f'ajouter : recherche par le nom FR de l\'extension ({names(pg)})')
     typing(pg, 'prismatic surp')
@@ -114,6 +127,9 @@ def ajouter(s):
     # ajout détaillé
     pg.click('[data-slid="798947"] .nm')
     pg.wait_for_selector('.sl-page #slForm')
+    r = [pg.inner_text('#shName'), pg.inner_text('.sl-page .sl-en') if pg.locator('.sl-page .sl-en').count() else '']
+    s.check(r[0].startswith('Coffret Surprise Évolutions Prismatiques') and r[1] == 'Prismatic Evolutions Surprise Box',
+            f'ajouter : fiche, nom français en titre et nom Cardmarket dessous ({r})')
     s.check(pg.locator('.sl-page .sl-hero .sl-ic').count() == 1 and pg.locator('.sheet-cta #shCta').count() == 1
             and pg.locator('.sl-page .sh-tabs').count() == 0, 'ajouter : fiche comme une carte (pictogramme, barre d\'ajout, pas d\'onglets sans exemplaire)')
     s.check(pg.is_hidden('#slInfoMsg'), 'ajouter : « toutes langues confondues » replié derrière la pastille « i »')
@@ -148,6 +164,7 @@ def ajouter(s):
           .map(x=>x.className)})""")
         s.check(not out, f'ajouter {vw} px : nom, type et extension restent dans leur vignette ({out[:3]})')
         pg.click('#slNoteI')
+        s.check(shown(pg)[0] == 'Prismatic Evolutions Elite Trainer Box', f'ajouter {vw} px : app en anglais → noms Cardmarket ({shown(pg)[:1]})')
         s.check('Sealed products' in pg.inner_text('.kindseg') and 'all languages' in pg.inner_text('#main'), f'ajouter {vw} px : textes anglais')
         hw = pg.eval_on_selector('#slgrid .sl-img', 'e=>{const r=e.getBoundingClientRect();return r.height/r.width}')
         s.check(hw <= 1.05, f'ajouter {vw} px : tuiles du scellé moins hautes que le format carte ({hw:.2f})')
@@ -281,6 +298,7 @@ def collection_(s):
     # fiche du produit (15 déc. : comme la fiche d'une carte)
     pg.wait_for_timeout(800)   # fichier du scellé lu au démarrage (prix de la nuit) : le logo apparaît dans la vignette
     s.check(pg.locator('[data-uid="s1"] .sl-logo').count() == 1, 'collection : logo de l\'extension dans la vignette du produit')
+    s.check(pg.inner_text('[data-uid="s1"] .nm') == 'ETB Évolutions Prismatiques', f'collection : nom français du produit ({pg.inner_text("[data-uid=\"s1\"] .nm")!r})')
     pg.click('[data-uid="s1"] .nm')
     pg.wait_for_selector('.sl-page')
     s.check(pg.locator('.sl-page .sl-hero .sl-logo[src$="fr/sv/sv08.5/logo.webp"]').count() == 1, 'collection : logo de l\'extension dans la fiche')
@@ -470,7 +488,7 @@ SABOTAGES = {
     'rapide-toutes-langues': {'js': [("&&x.lang===L&&x.status!=='wish'", "&&x.status!=='wish'")], 'only': 'ajouter'},
     'form-langue-ignoree': {'js': [("      st.lang=slFormLang(f);\n", "")], 'only': 'ajouter'},
     'modif-langue': {'js': [("e.lang=slFormLang(f);e.qty=", "e.qty=")], 'only': 'collection'},
-    'fiche-sans-drapeau': {'js': [("${esc(P.n)} <span class=\"sh-flag\">${FLAGS[st.lang]}</span></h1>", "${esc(P.n)}</h1>")], 'only': 'collection'},
+    'fiche-sans-drapeau': {'js': [("${esc(NM)} <span class=\"sh-flag\">${FLAGS[st.lang]}</span></h1>", "${esc(NM)}</h1>")], 'only': 'collection'},
     'ebay-sans-nom-fr': {'js': [("lang==='fr'&&P.sn?['pokemon',", "lang==='fr'&&false?['pokemon',")], 'only': 'collection'},
     'wish-reste': {'js': [("const wx=wishE();if(wx)drop(wx);", "const wx=null;")], 'only': 'collection'},
     'info-muette': {'js': [("q('#slInfoMsg').hidden=!st.info;", "")], 'only': 'ajouter'},
@@ -478,10 +496,10 @@ SABOTAGES = {
     'sans-onglets': {'js': [("${cs.length?`<div class=\"sh-tabs\"", "${false?`<div class=\"sh-tabs\"")], 'only': 'collection'},
     'sans-priorite': {'js': [("q('#shPrio').onclick=()=>{w.prio=!w.prio;", "q('#shPrio').onclick=()=>{")], 'only': 'collection'},
     'debut-de-mot': {'js': [("return words.every(w=>hay.includes(' '+w));", "return words.every(w=>hay.includes(w));")], 'only': 'ajouter'},
-    'sans-ext-fr': {'js': [("const hay=' '+norm([p.n,st[0],st[1],t('st_'+p.t),p.t].join(' '))+' ';", "const hay=' '+norm([p.n,t('st_'+p.t),p.t].join(' '))+' ';")], 'only': 'ajouter'},
+    'sans-ext-fr': {'js': [("const hay=' '+norm([p.n,sealedName(p.n,p.s),st[0],st[1],t('st_'+p.t),p.t].join(' '))+' ';", "const hay=' '+norm([p.n,t('st_'+p.t),p.t].join(' '))+' ';")], 'only': 'ajouter'},
     'tri-date': {'js': [("const by={new:(a,b)=>(!a.s-!b.s)||b.d.localeCompare(a.d)||", "const by={new:(a,b)=>(!a.s-!b.s)||")], 'only': 'ajouter'},
     'asie-en-tete': {'js': [("const by={new:(a,b)=>(!a.s-!b.s)||", "const by={new:(a,b)=>")], 'only': 'ajouter'},
-    'sans-annuler': {'js': [("toast(t('sl_added',{n:p.n}),{label:t('undo'),fn:()=>{undo();", "toast(t('sl_added',{n:p.n}),{label:t('undo'),fn:()=>{")], 'only': 'ajouter'},
+    'sans-annuler': {'js': [("toast(t('sl_added',{n:sealedName(p.n,p.s)}),{label:t('undo'),fn:()=>{undo();", "toast(t('sl_added',{n:sealedName(p.n,p.s)}),{label:t('undo'),fn:()=>{")], 'only': 'ajouter'},
     'achat-perdu': {'js': [("buy:b>0?Math.round(b*100)/100:0,", "")], 'only': 'ajouter'},
     'champs-libres': {'js': [("for(const k of Object.keys(e))if(!SEALED_KEYS.includes(k))delete e[k];", "")], 'only': 'donnees'},
     'id-libre': {'js': [("if(!/^cm:\\d{1,9}$/.test(String(e.cardId??'')))return null;", "")], 'only': 'donnees'},
@@ -504,6 +522,13 @@ SABOTAGES = {
     'safe-visible': {'js': [("    if(settings.hidePrices)return `<div class=\"sh-price safe\">🛡 ${t('safe_prices')}</div>`;\n", ""),
                             ("<div class=\"sh-pval\">${fmtEur(v)}${info}</div>", "<div class=\"sh-pval\">${v.toFixed(2)+' €'}${info}</div>")], 'only': 'combinaisons'},
     'titre-carte': {'js': [("<h1 class=\"hide-m\">${t('sl_add_title')}</h1>", "<h1 class=\"hide-m\">${t('add_title')}</h1>")], 'only': 'ajouter'},
+    'nom-anglais': {'js': [("const x=settings.lang==='fr'&&sealedIdx?.x?.[s];", "const x=false;")], 'only': 'ajouter'},
+    'nom-melange': {'js': [(".replace('{n}',k[1]||'')}\n  return n;", ".replace('{n}',k[1]||'')}\n  return x[0]+' '+r;")], 'only': 'ajouter'},
+    'nom-fr-en-anglais': {'js': [("const x=settings.lang==='fr'&&sealedIdx?.x?.[s];", "const x=sealedIdx?.x?.[s];")], 'only': 'ajouter'},
+    'nom-sans-nombre': {'js': [(".replace('{n}',k[1]||'')", "")], 'only': 'ajouter'},
+    'recherche-nom-fr': {'js': [("norm([p.n,sealedName(p.n,p.s),st[0]", "norm([p.n,st[0]")], 'only': 'ajouter'},
+    'fiche-sans-nom-en': {'js': [("${NM!==P.n?`<div class=\"sl-en\">${esc(P.n)}</div>`:''}", "")], 'only': 'ajouter'},
+    'collection-nom-en': {'js': [("${esc(isSealed(e)?sealedName(e.name,e.setId):e.name)}</div>", "${esc(e.name)}</div>")], 'only': 'collection'},
     'logo-absent': {'js': [("const L=sealedLogo(s),nm=", "const L='',nm=")], 'only': 'ajouter'},
     'logo-sans-repli': {'js': [("settings.lang==='en'?v[4]||v[3]:v[3]||v[4]", "settings.lang==='en'?v[4]:v[3]")], 'only': 'ajouter'},
     'logo-casse-garde': {'js': [('alt="${esc(nm)}" loading="lazy" data-err="rm">', 'alt="${esc(nm)}" loading="lazy">')], 'only': 'ajouter'},

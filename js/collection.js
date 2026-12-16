@@ -202,7 +202,7 @@ function entryTile(e,opts={}){
         imgTag(e.image,e.setId,e.localId,e.name,'low','',e.lang)}${
         nG?`<span class="gstar" role="img" aria-label="${esc(t('graded_n',{n:nG}))}" title="${esc(t('graded_n',{n:nG}))}"><i>${nG>9?'9+':nG>1?nG:''}</i></span>`:
         e.grade?.co?`<span class="gbadge">${esc(gradeStr(e))}</span>`:!opts.wish&&gcSt(e)?gcBadge(e.gc):''}</div>
-    <div class="nm" title="${esc(e.name)}">${opts.wish?`<button class="prio ${e.prio?'on':''}" data-prio="${e.uid}" aria-pressed="${!!e.prio}" aria-label="${esc(t('prio'))}" title="${esc(t('prio'))}">${e.prio?'★':'☆'}</button>`:''}${e.alert&&!opts.bell?`<span title="${t('alert')}">🔔 </span>`:''}${esc(e.name)}</div>
+    <div class="nm" title="${esc(e.name)}">${opts.wish?`<button class="prio ${e.prio?'on':''}" data-prio="${e.uid}" aria-pressed="${!!e.prio}" aria-label="${esc(t('prio'))}" title="${esc(t('prio'))}">${e.prio?'★':'☆'}</button>`:''}${e.alert&&!opts.bell?`<span title="${t('alert')}">🔔 </span>`:''}${esc(isSealed(e)?sealedName(e.name,e.setId):e.name)}</div>
     <div class="meta">${isSealed(e)?esc(sealedType(e.ptype))+(e.setName?' · '+esc(e.setName):''):`${e.manualCard?`<span class="man-tag">${t('man_tag')}</span> `:''}${esc(e.setName||'')}${e.setName?' · ':''}${esc(numLabel(e.localId,e.official))}${e.variant&&e.variant!=='normal'?' · '+t('v_'+e.variant):''}`}</div>
     <div class="row"><span class="price">${
         (()=>{const ck=!(e.manual>0)&&!(e.myPrice?.v>0)&&priceCheck(e);return ck&&!ck.alt?`<span class="pchk" title="${esc(t('chk_tip'))}">⚠ ${

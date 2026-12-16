@@ -1175,6 +1175,8 @@ canvas{max-width:100%}
 /* tuiles du scellé moins hautes que celles des cartes : un pictogramme n'a pas besoin du format carte (15 déc.) */
 .sl-tile .sl-img{aspect-ratio:1/1}
 .sl-count{display:flex;align-items:center}
+/* fiche : nom anglais de Cardmarket sous le nom français (utile pour chercher sur Cardmarket ou eBay) */
+.sl-en{font-size:13px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
 /* logo de l'extension au-dessus du pictogramme ; le nom en texte ne revient que si le logo manque ou ne charge pas (16 déc.) */
 .sl-logo{display:block;width:84%;height:34%;object-fit:contain}
 .sl-img:has(.sl-logo) .sl-set,.sl-hero:has(.sl-logo) .sl-set{display:none}
