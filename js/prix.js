@@ -69,23 +69,14 @@ const priceSuspects=(list=collection.filter(e=>e.status!=='wish'))=>list.filter(
 const GRADERS=['PSA','CGC','BGS','CCC','PCA','Collect Aura'];
 const GRADES=['10','9.5','9','8.5','8','7.5','7','6','5','4','3','2','1'];
 // formulaire « Ajouter un exemplaire » / « Modifier » (lot 3) : la gradation est dans copyForm (js/fiche.js) ;
-// l'alerte de prix reste ici jusqu'au lot 3b (elle passe alors dans l'onglet « Marché »)
-function alertFields(e={}){
-  const a=e.alert||{};
-  return `<details class="full extra" ${a.dir?'open':''}><summary>🔔 ${t('alert_section')}</summary><div class="form" style="margin-top:4px">
-    <label>${t('alert')}<select name="adir"><option value="">${t('alert_none')}</option><option value="below" ${a.dir==='below'?'selected':''}>${t('alert_below')}</option><option value="above" ${a.dir==='above'?'selected':''}>${t('alert_above')}</option></select></label>
-    <label>${t('alert_price')}<input max="10000000" type="number" name="aprice" min="0" step="0.01" value="${a.price||''}"></label>
-    <p class="full small muted" style="margin:0">${t('alert_hint')}</p>
-  </div></details>`;
-}
+// l'alerte de prix n'y est plus (lot 3b) : elle se règle dans l'onglet « Marché » (openAlertSheet), l'exemplaire garde la sienne
 function readExtra(f,prev){
   const num=v=>parseFloat(String(v).replace(',','.'))||0;
   // Brute / Gradée (lot 3) : une carte brute n'a ni société ni note ; la valeur manuelle ne compte que si son champ est affiché
-  const co=f.gkind.value==='graded'?f.gco.value:'',ap=num(f.aprice.value),dir=f.adir.value;
+  const co=f.gkind.value==='graded'?f.gco.value:'';
   const man=f.querySelector('.af-man')?.hidden?0:num(f.manual.value);
-  const keepHit=prev?.alert&&prev.alert.dir===dir&&prev.alert.price===ap?prev.alert.hit:null;
   // cs (14 déc.) : sous-note de centrage indiquée par la société, facultative ; comparée à la mesure de « Vérifier pour la gradation »
-  return{grade:co?{co,g:f.gg.value,cert:f.gcert.value.trim(),...f.gcs.value?{cs:f.gcs.value}:{}}:null,manual:man,alert:dir&&ap?{dir,price:ap,hit:keepHit}:null};
+  return{grade:co?{co,g:f.gg.value,cert:f.gcert.value.trim(),...f.gcs.value?{cs:f.gcs.value}:{}}:null,manual:man,alert:prev?.alert||null};
 }
 // local notification: through the service worker when there is one (Chrome on Android refuses new Notification())
 function notifyLocal(title,body,url){

@@ -2,7 +2,7 @@
 # https://claude.ai/artifact/HozisELmttFNkLSwengWzd) : Brute / Gradée en tête, aperçu (carte seule ou boîtier de la société),
 # société, note et sous-note en pastilles (plus de liste déroulante pour la gradation), achat sur une ligne, note derrière un lien,
 # valeur manuelle seulement pour une gradée (gardée si une carte brute en avait déjà une) ; les données gardent leur forme.
-#   python3 tests/formulaire_t.py [--only ajout|modifier|ecrans] [--selftest] [--slow] [--shots DIR]
+#   python3 tests/formulaire_t.py [--only ajout|modifier|alerte|ecrans] [--selftest] [--slow] [--shots DIR]
 import io, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from PIL import Image
@@ -48,7 +48,8 @@ def ajout(s):
     s.check(o['kind'] == ['raw'] and o['raw'] and not o['gr'] and not o['cert'] and not o['man'] and not o['hint'],
             f'ajout : « Brute » choisie par défaut, état affiché, ni société, ni note, ni certificat, ni valeur manuelle ({o})')
     s.check(o['kindFirst'] and not o['slab'] and o['pimg'] and 'NM' in o['ptxt'], f'ajout : Brute / Gradée en tête, aperçu de la carte seule avec son état ({o["ptxt"]!r})')
-    s.check(o['selects'] == ['adir'], f'ajout : plus de liste déroulante pour la gradation (reste celle de l\'alerte, lot 3b) ({o["selects"]})')
+    s.check(o['selects'] == [] and pg.locator('#shAdd [name=adir],#shAdd [name=aprice]').count() == 0,
+            f'ajout : plus aucune liste déroulante, l\'alerte de prix n\'est plus dans le formulaire (lot 3b) ({o["selects"]})')
     s.check(o['buyRow'] and not o['note'], f'ajout : prix payé et date sur une ligne, note cachée derrière « + Ajouter une note » ({o["buyRow"]}, {o["note"]})')
     shot(pg, 'ajout-brute')
     pg.click('#shAdd [data-pick=cond][data-val=EX]'); o = state(pg)
@@ -114,16 +115,54 @@ LAYOUT = r"""()=>{const f=document.querySelector('#shAdd'),W=document.documentEl
   if(x.matches('.af-chips button,.af-kind button')&&r.height<40)bad.push('petit '+x.textContent.trim()+' '+Math.round(r.height))});
  return {bad,side:document.getElementById('ov').scrollWidth>document.getElementById('ov').clientWidth+1}}"""
 def ecrans(s):
-    for vw, theme, lang in ((320, 'dark', 'fr'), (412, 'light', 'en'), (1366, 'dark', 'en'), (320, 'light', 'en')):
-        ctx, pg = s.page(vw, 800, coll=COLL, fakes=FAKES, settings={'theme': theme, 'lang': lang})
+    for vw, theme, lang, safe in ((320, 'dark', 'fr', False), (412, 'light', 'en', False), (1366, 'dark', 'en', False), (320, 'light', 'en', False), (412, 'dark', 'fr', True)):
+        ctx, pg = s.page(vw, 800, coll=COLL, fakes=FAKES, settings={'theme': theme, 'lang': lang, 'hidePrices': safe})
         open_add(pg); pg.click('#shAdd [data-pick=gkind][data-val=graded]'); pg.click('#shAdd [data-afopen=af-cs]'); pg.click('#shAdd [data-pick=gco][data-val="Collect Aura"]')
         o = pg.evaluate(f'({LAYOUT})()')
-        s.check(not o['bad'] and not o['side'], f'écrans {vw} {theme} {lang} : rien ne dépasse, pastilles lisibles et ≥ 40 px ({o})')
+        s.check(not o['bad'] and not o['side'], f'écrans {vw} {theme} {lang}{" Mode Safe" if safe else ""} : rien ne dépasse, pastilles lisibles et ≥ 40 px ({o})')
         if vw == 320: shot(pg, f'gradee-320-{theme}-{lang}')
         s.errors(pg, f'écrans {vw}'); ctx.close()
 
+# lot 3b : alerte de prix d'une carte possédée dans l'onglet « Marché », enregistrée sur l'exemplaire du dessus du paquet ;
+# une alerte déjà posée sur un autre exemplaire est montrée et modifiée là où elle est ; « Modifier » ne la perd pas ; Mode Safe
+ALC = [entry(60, uid='a1', cardId='sv08-060', image=IMG), entry(61, uid='a2', cardId='sv08-060', image=IMG, cond='LP'),
+       entry(62, uid='b1', cardId='sv09-062', image=IMG), entry(63, uid='b2', cardId='sv09-062', image=IMG, cond='EX', alert={'dir': 'above', 'price': 40, 'hit': 123})]
+def alrow(pg):
+    pg.click('#modalRoot [data-tab=mkt]'); pg.wait_for_timeout(150)
+    return pg.evaluate("(()=>{const r=document.querySelector('#modalRoot #shPanM .sh-alrow');return r&&r.offsetParent!==null?r.innerText.replace(/\\s+/g,' ').trim():null})()")
+def set_alert(pg, price, d='below'):
+    pg.click('#shAlertOwn'); pg.wait_for_selector('#alForm'); pg.click(f'#alForm [data-dir={d}]'); pg.fill('#alForm [name=price]', price)
+    pg.evaluate("document.querySelector('#alForm').requestSubmit()"); pg.wait_for_timeout(400)
+def alerte(s):
+    ctx, pg = s.page(412, 900, coll=ALC, fakes=FAKES)
+    open_entry(pg, 'a1'); txt = alrow(pg)
+    s.check(txt is not None and 'Alerte de prix' in txt and 'Définir' in txt, f'alerte : onglet « Marché » d\'une carte possédée → « Alerte de prix · Définir » ({txt!r})')
+    s.check(pg.locator('#modalRoot #shPanC .sh-alrow').count() == 0, 'alerte : pas dans l\'onglet « Cet exemplaire »')
+    set_alert(pg, '5')
+    al = pg.evaluate("[collection.find(x=>x.uid==='a1').alert,collection.find(x=>x.uid==='a2').alert]")
+    s.check(al[0] and al[0]['dir'] == 'below' and al[0]['price'] == 5 and al[1] is None, f'alerte : enregistrée sur l\'exemplaire du dessus seulement ({al})')
+    open_entry(pg, 'a1'); txt = alrow(pg); s.check(txt and '≤ 5,00 €' in txt, f'alerte : seuil affiché dans « Marché » ({txt!r})')
+    # « Modifier » garde l'alerte de l'exemplaire (avec son déclenchement)
+    open_entry(pg, 'b2'); pg.click('[data-edit="b2"]'); pg.wait_for_selector('.sh-editor'); pg.evaluate("document.querySelector('.sh-editor').requestSubmit()"); pg.wait_for_timeout(400)
+    al = pg.evaluate("collection.find(x=>x.uid==='b2').alert")
+    s.check(al == {'dir': 'above', 'price': 40, 'hit': 123}, f'alerte : « Modifier » ne perd pas l\'alerte de l\'exemplaire ({al})')
+    # alerte posée sur un autre exemplaire que celui du dessus : montrée, modifiée là où elle est, pas de seconde alerte
+    open_entry(pg, 'b1'); txt = alrow(pg); s.check(txt and '≥ 40,00 €' in txt, f'alerte : alerte d\'un autre exemplaire montrée ({txt!r})')
+    pg.click('#shAlertOwn'); pg.wait_for_selector('#alForm'); v = pg.input_value('#alForm [name=price]')
+    pg.fill('#alForm [name=price]', '45'); pg.evaluate("document.querySelector('#alForm').requestSubmit()"); pg.wait_for_timeout(400)
+    al = pg.evaluate("[collection.find(x=>x.uid==='b1').alert,collection.find(x=>x.uid==='b2').alert]")
+    s.check(v == '40' and al[0] is None and al[1] and al[1]['price'] == 45, f'alerte : modifiée sur son exemplaire, aucune nouvelle ({v}, {al})')
+    s.errors(pg, 'alerte'); ctx.close()
+    ctx, pg = s.page(320, 700, coll=ALC, fakes=FAKES, settings={'hidePrices': True, 'lang': 'en'})
+    open_entry(pg, 'b1'); txt = alrow(pg)
+    o = pg.evaluate("(()=>{const r=document.querySelector('#modalRoot .sh-alrow');return [...r.querySelectorAll('*')].some(x=>x.getBoundingClientRect().right>document.documentElement.clientWidth+0.5)})()")
+    s.check(txt and 'Alert on' in txt and '€' not in txt and '40' not in txt and not o, f'alerte : Mode Safe à 320 px en anglais → « Alert on », aucun montant, rien hors écran ({txt!r})')
+    r = pg.evaluate("(()=>{const r=document.querySelector('#shAlertOwn').getBoundingClientRect();return [r.width,r.height]})()")
+    s.check(r[0] >= 44 and r[1] >= 44, f'alerte : bouton « Set » assez grand pour le doigt à 320 px (≥ 44 × 44, trouvé à 22 px par boitier_t) ({r})')
+    s.errors(pg, 'alerte safe'); ctx.close()
+
 def body(s, only):
-    for name, f in (('ajout', ajout), ('modifier', modifier), ('ecrans', ecrans)):
+    for name, f in (('ajout', ajout), ('modifier', modifier), ('alerte', alerte), ('ecrans', ecrans)):
         if only in (None, name): f(s)
 
 SABOTAGES = {
@@ -137,6 +176,11 @@ SABOTAGES = {
     'valeur-brute-perdue': {'js': [("${gr||c.manual>0?'':' hidden'}", "${gr?'':' hidden'}")], 'only': 'modifier'},
     'valeur-brute-cachee': {'js': [("${c.manual>0?' data-keep':''}", "")], 'only': 'modifier'},
     'modif-pas-reprise': {'js': [("pickSeg('gkind',[['raw',t('af_raw')],['graded',t('af_graded')]],gr?'graded':'raw')", "pickSeg('gkind',[['raw',t('af_raw')],['graded',t('af_graded')]],'raw')")], 'only': 'modifier'},
+    'alerte-ecrasee': {'js': [("manual:man,alert:prev?.alert||null}", "manual:man,alert:null}")], 'only': 'alerte'},
+    'alerte-mauvais-ex': {'js': [("openAlertSheet((cs.find(x=>x.alert)||curCopy(cs)).uid)", "openAlertSheet(curCopy(cs).uid)")], 'only': 'alerte'},
+    'alerte-montant-safe': {'js': [("al?(settings.hidePrices?t('al_active'):", "al?(0?t('al_active'):")], 'only': 'alerte'},
+    'alerte-absente': {'js': [("${tabbed?`<div class=\"sh-alrow\">", "${0?`<div class=\"sh-alrow\">")], 'only': 'alerte'},
+    'alerte-bouton-petit': {'css': '.sh-alrow .linkbtn{min-width:0!important;min-height:0!important;padding:4px 0!important}', 'only': 'alerte'},
     'pastilles-serrees': {'css': '.af-co{grid-template-columns:repeat(6,minmax(0,1fr))!important}', 'only': 'ecrans'},
 }
 

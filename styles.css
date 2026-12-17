@@ -226,6 +226,8 @@ body:has(#ov .sheet-cta) .toast{bottom:90px}
 .af-qty{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding:8px 8px 8px 12px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-weight:500}
 .af-opt{font-weight:400}
 .af-note{margin-top:4px}
+.sh-alrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;padding:6px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:14px}
+.sh-alrow .linkbtn{min-height:44px;min-width:64px;padding:0 10px;margin-right:-10px;text-decoration:none;color:var(--accent-ink);font-size:14px;font-weight:600;white-space:nowrap}
 .sh-copy{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);margin-bottom:8px;cursor:pointer;transition:border-color .15s}
 .sh-copy.focus,.sh-copy.open{border-color:color-mix(in srgb,var(--accent) 60%,var(--line))}
 .sh-copy .q{min-width:36px;height:34px;border-radius:10px;background:var(--card2);display:grid;place-items:center;font-weight:700;font-size:14px}

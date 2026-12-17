@@ -50,7 +50,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 - **Contraintes** : aucune donnée existante ne change de forme (import, synchro, export inchangés) ; Mode Safe ; textes FR et EN ; tests permanents.
 - **Découpage (17 déc., voir `docs/decisions.md`)** : 3a puis 3b.
   - **3a. Formulaire** — fait le 17 déc., non publié : `copyForm` (`js/fiche.js`) sert à Ajouter et à Modifier : Brute / Gradée en tête, aperçu (carte seule avec son état, ou boîtier de la société), société, note 10 à 1 et sous-note en pastilles, certificat et valeur (gradée seulement ; gardée pour une brute qui en avait une), quantité − / +, achat sur une ligne, « + Ajouter une note » ; `readExtra` (`js/prix.js`) ignore la gradation d'une brute. Test `tests/formulaire_t.py` (11 sabotages attrapés), `gradation_t --only notes` adapté.
-  - **3b. Alerte et finitions** : alerte de prix retirée du formulaire (`alertFields`, dernière liste déroulante) et mise dans « Marché », enregistrée sur l'exemplaire du dessus ; Mode Safe ; 320 / 412 ; contrôle complet ; accord avant `git push`.
+  - **3b. Alerte et finitions** — fait le 17 déc., prête en v-190 : alerte de prix retirée du formulaire (plus aucune liste déroulante) ; ligne « 🔔 Alerte de prix » dans « Marché » d'une carte possédée, enregistrée sur l'exemplaire du dessus, ou sur celui qui en a déjà une ; « Modifier » garde l'alerte de l'exemplaire ; Mode Safe (« Alerte active », aucun montant), 320 / 412 / 1366 (partie `alerte` et `ecrans` de `formulaire_t`, 16 sabotages attrapés ; bouton trop petit à 320 px trouvé par `boitier_t` et corrigé).
 - **Critère de fin** : maquette reproduite ; Brute ↔ Gradée testé ; 320 et 412 px ; Mode Safe ; accord de l'utilisateur.
 
 ## 4. Correctifs eBay et logos (lot 1)

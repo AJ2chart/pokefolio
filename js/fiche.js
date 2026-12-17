@@ -279,8 +279,7 @@ async function openSheet(lang,id,opts={}){
         <label>${t('af_date')}<input type="date" name="date" value="${esc(c.uid?c.date||'':today())}"></label>
       </div>
       <button type="button" class="linkbtn af-more" data-afopen="af-note"${c.notes?' hidden':''}>${t('af_note_add')}</button>
-      <label class="af-note"${c.notes?'':' hidden'}>${t('notes')}<input maxlength="2000" type="text" name="notes" value="${esc(c.notes||'')}"></label>
-      ${alertFields(c)}`;
+      <label class="af-note"${c.notes?'':' hidden'}>${t('notes')}<input maxlength="2000" type="text" name="notes" value="${esc(c.notes||'')}"></label>`;
   }
   // aperçu de l'exemplaire : carte seule (avec son état) ou dans le boîtier de sa société
   function afPrev(kind,co,g,cond){
@@ -344,7 +343,12 @@ async function openSheet(lang,id,opts={}){
     const tot=cs.reduce((a,x)=>{const v=entryValue(x);return v!=null?a+v*(x.qty||1):a},0);
     const scroller=document.getElementById('ov'),keep=scroller?scroller.scrollTop:0;
     const tabbed=cs.length>0;st.tab=st.tab||'copy';   // carte non possédée : pas d'onglet « Cet exemplaire », le marché directement
+    // alerte de prix d'une carte possédée (lot 3b, choix du 17 déc.) : dans « Marché », enregistrée sur l'exemplaire du dessus du paquet ;
+    // une alerte déjà posée sur un autre exemplaire est montrée et modifiée là où elle est
+    const al=cs.find(x=>x.alert)?.alert;
     const mkt=`${priceHero()}
+        ${tabbed?`<div class="sh-alrow"><span>🔔 ${t('alert_cfg')}</span><button type="button" class="linkbtn" id="shAlertOwn">${
+          al?(settings.hidePrices?t('al_active'):`${al.dir==='below'?'≤':'≥'} ${fmtEur(al.price)}`):t('al_set')}</button></div>`:''}
         ${w?gcWishBlock(w):''}
         ${w?`<div class="sh-wish"><span>${HEART}${t('in_wish')}</span><button type="button" class="linkbtn sh-prio ${w.prio?'on':''}" id="shPrio">${w.prio?'★':'☆'} ${t('prio')}</button><button type="button" class="linkbtn" id="shAlert">🔔 ${w.alert?(settings.hidePrices?t('al_active'):`${w.alert.dir==='below'?'≤':'≥'} ${fmtEur(w.alert.price)}`):t('al_short')}</button></div>`:''}`;
     m.setAttribute('aria-labelledby','shName');   // the window is announced by the card name
@@ -388,6 +392,7 @@ async function openSheet(lang,id,opts={}){
         const n=tb.length,i=tb.indexOf(document.activeElement),j=e.key==='Home'?0:e.key==='End'?n-1:(i+(e.key==='ArrowRight'?1:-1)+n)%n;sel(tb[j]);tb[j].focus()}})}
     bindPrice();
     const al=m.querySelector('#shAlert');if(al)al.onclick=()=>openAlertSheet(wishE().uid);
+    const ao=m.querySelector('#shAlertOwn');if(ao)ao.onclick=()=>{const cs=copies();openAlertSheet((cs.find(x=>x.alert)||curCopy(cs)).uid)};
     const pr=m.querySelector('#shPrio');if(pr)pr.onclick=()=>{const w=wishE();w.prio=!w.prio;w.upd=Date.now();saveCollection();render();draw()};
   }
   // paquet qui boucle (brief roue-pile-boucle.md) : la carte du dessus suit le doigt ; jetée, elle repasse sous le paquet.
