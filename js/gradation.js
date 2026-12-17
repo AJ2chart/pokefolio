@@ -337,7 +337,7 @@ function gcGradedBlock(c){
   const S=GRADE_CENTER[String(v.co).toLowerCase()],last=S?.grades?.[S.grades.length-1]?.g;
   const pred=!v.scale?t('gc_cmp_noscale',{co:esc(v.co)}):v.need?t(v.need==='b'?'gc_sum_need_b':'gc_sum_need_f'):t('gc_cmp_pred',{g:v.pred!=null?
     `${S.name} ${gcGt(v.pred)}`:t('gc_below',{g:`${S.name} ${gcGt(last)}`})})+(v.lim?` (${t('gc_lim')})`:'');
-  const got=v.cs?t('gc_cmp_got',{g:gcNum(+v.cs)}):t('gc_cmp_add',{e:t('edit'),o:t('more_opts')});
+  const got=v.cs?t('gc_cmp_got',{g:gcNum(+v.cs)}):t('gc_cmp_add',{e:t('edit'),o:t('gc_cs')});
   const gap=v.d==null?'':v.d===0?t('gc_cmp_d0'):t(v.d>0?'gc_cmp_up':'gc_cmp_dn',{n:gcNum(Math.abs(v.d))});
   const st=gcCmpStats(),avg=st.n>=GC_CMP_MIN?t('gc_cmp_avg',{n:st.n,a:gcNum(st.abs),s:t(st.mean>0.05?'gc_cmp_s_up':st.mean<-0.05?'gc_cmp_s_dn':'gc_cmp_s_0')})
     :v.d!=null?t('gc_cmp_few',{n:st.n,m:GC_CMP_MIN}):'';

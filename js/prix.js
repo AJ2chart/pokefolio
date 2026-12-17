@@ -68,17 +68,11 @@ const priceSuspects=(list=collection.filter(e=>e.status!=='wish'))=>list.filter(
 /* ============ grading & alerts ============ */
 const GRADERS=['PSA','CGC','BGS','CCC','PCA','Collect Aura'];
 const GRADES=['10','9.5','9','8.5','8','7.5','7','6','5','4','3','2','1'];
-function extraFields(e={}){
-  const g=e.grade||{},a=e.alert||{};
-  return `<details class="full extra" ${g.co||e.manual?'open':''}><summary>🏅 ${t('more_opts')}</summary><div class="form" style="margin-top:4px">
-    <label>${t('grader')}<select name="gco"><option value="">${t('raw')}</option>${GRADERS.map(x=>`<option ${g.co===x?'selected':''}>${x}</option>`).join('')}</select></label>
-    <label>${t('grade')}<select name="gg">${GRADES.map(x=>`<option ${(g.g||'10')===x?'selected':''}>${x}</option>`).join('')}</select></label>
-    <label>${t('gc_cs')}<select name="gcs"><option value="">${t('gc_cs_none')}</option>${GRADES.map(x=>`<option ${g.cs===x?'selected':''}>${x}</option>`).join('')}</select></label>
-    <label>${t('cert')}<input maxlength="40" type="text" name="gcert" value="${esc(g.cert||'')}"></label>
-    <label>${t('manual_value')}<input max="10000000" type="number" name="manual" min="0" step="0.01" value="${e.manual||''}" placeholder="${t('auto')}"></label>
-    <p class="full small muted" style="margin:0">${t('extra_hint')}</p>
-  </div></details>
-  <details class="full extra" ${a.dir?'open':''}><summary>🔔 ${t('alert_section')}</summary><div class="form" style="margin-top:4px">
+// formulaire « Ajouter un exemplaire » / « Modifier » (lot 3) : la gradation est dans copyForm (js/fiche.js) ;
+// l'alerte de prix reste ici jusqu'au lot 3b (elle passe alors dans l'onglet « Marché »)
+function alertFields(e={}){
+  const a=e.alert||{};
+  return `<details class="full extra" ${a.dir?'open':''}><summary>🔔 ${t('alert_section')}</summary><div class="form" style="margin-top:4px">
     <label>${t('alert')}<select name="adir"><option value="">${t('alert_none')}</option><option value="below" ${a.dir==='below'?'selected':''}>${t('alert_below')}</option><option value="above" ${a.dir==='above'?'selected':''}>${t('alert_above')}</option></select></label>
     <label>${t('alert_price')}<input max="10000000" type="number" name="aprice" min="0" step="0.01" value="${a.price||''}"></label>
     <p class="full small muted" style="margin:0">${t('alert_hint')}</p>
@@ -86,10 +80,12 @@ function extraFields(e={}){
 }
 function readExtra(f,prev){
   const num=v=>parseFloat(String(v).replace(',','.'))||0;
-  const co=f.gco.value,ap=num(f.aprice.value),dir=f.adir.value;
+  // Brute / Gradée (lot 3) : une carte brute n'a ni société ni note ; la valeur manuelle ne compte que si son champ est affiché
+  const co=f.gkind.value==='graded'?f.gco.value:'',ap=num(f.aprice.value),dir=f.adir.value;
+  const man=f.querySelector('.af-man')?.hidden?0:num(f.manual.value);
   const keepHit=prev?.alert&&prev.alert.dir===dir&&prev.alert.price===ap?prev.alert.hit:null;
   // cs (14 déc.) : sous-note de centrage indiquée par la société, facultative ; comparée à la mesure de « Vérifier pour la gradation »
-  return{grade:co?{co,g:f.gg.value,cert:f.gcert.value.trim(),...f.gcs.value?{cs:f.gcs.value}:{}}:null,manual:num(f.manual.value),alert:dir&&ap?{dir,price:ap,hit:keepHit}:null};
+  return{grade:co?{co,g:f.gg.value,cert:f.gcert.value.trim(),...f.gcs.value?{cs:f.gcs.value}:{}}:null,manual:man,alert:dir&&ap?{dir,price:ap,hit:keepHit}:null};
 }
 // local notification: through the service worker when there is one (Chrome on Android refuses new Notification())
 function notifyLocal(title,body,url){

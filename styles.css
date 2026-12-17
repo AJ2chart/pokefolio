@@ -199,6 +199,33 @@ body:has(#ov .sheet-cta) .toast{bottom:90px}
 .sh-step input::-webkit-inner-spin-button,.sh-step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .sh-form details.extra{margin-top:10px;padding:11px 14px;border-radius:12px;background:var(--card)}
 .sh-form details.extra summary{font-size:14px}
+/* formulaire « Ajouter un exemplaire » / « Modifier » (lot 3, maquette du 9 déc.) */
+.sh-form [hidden]{display:none!important}
+.af-prev{display:flex;justify-content:center;padding:4px 0 14px}
+.af-prev .slab-f,.af-card{width:118px}
+.af-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px}
+.af-card .img{position:relative;width:100%;aspect-ratio:63/88}
+.af-prev .af-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.af-prev .slab-f .af-img{box-shadow:none}
+.af-prev .slab-l{font-size:13px;min-height:26px;padding:3px 8px}
+.af-cond{font-size:12.5px;font-weight:600;color:var(--muted)}
+.sh-seg.af-kind button{padding:11px 6px;font-size:15px;font-weight:600}
+.sh-seg.af-kind button.on{background:var(--accent);color:#1a1d24;box-shadow:none}
+.af-chips{display:grid;gap:6px}
+.af-co{grid-template-columns:repeat(3,minmax(0,1fr))}
+.af-grades{grid-template-columns:repeat(5,minmax(0,1fr))}
+.af-chips button{min-height:44px;min-width:0;padding:4px;border-radius:10px;background:var(--card);border:1px solid var(--line);color:var(--muted);font:inherit;font-size:13.5px;font-weight:600;line-height:1.1;cursor:pointer}
+.af-chips button.on{background:color-mix(in srgb,var(--accent) 14%,transparent);border-color:var(--accent);color:var(--accent-ink)}
+.af-co button.on{background:var(--gb);border:2px solid var(--gf);color:var(--gf)}
+.af-csg button:first-of-type{grid-column:span 2}
+.af-more{display:block;min-height:40px;text-decoration:none;color:var(--accent-ink);font-size:14px;font-weight:500}
+.af-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.af-two:not(:has(> label:not([hidden]))){display:none}
+.af-two label,.af-note{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted);min-width:0}
+.af-two input,.af-note input{width:100%;box-sizing:border-box;min-height:44px}
+.af-qty{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding:8px 8px 8px 12px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-weight:500}
+.af-opt{font-weight:400}
+.af-note{margin-top:4px}
 .sh-copy{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);margin-bottom:8px;cursor:pointer;transition:border-color .15s}
 .sh-copy.focus,.sh-copy.open{border-color:color-mix(in srgb,var(--accent) 60%,var(--line))}
 .sh-copy .q{min-width:36px;height:34px;border-radius:10px;background:var(--card2);display:grid;place-items:center;font-weight:700;font-size:14px}

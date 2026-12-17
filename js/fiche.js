@@ -91,6 +91,9 @@ function sparkSvg(vals){
 }
 const pickSeg=(name,opts,val)=>`<input type="hidden" name="${name}" value="${esc(val)}"><div class="sh-seg" role="radiogroup">${opts.map(([v,l])=>`<button type="button" data-pick="${name}" data-val="${esc(v)}" class="${v===val?'on':''}" role="radio" aria-checked="${v===val}">${l}</button>`).join('')}</div>`;
 const pickPills=(name,val)=>`<input type="hidden" name="${name}" value="${esc(val)}"><div class="sh-pills" role="radiogroup">${CONDITIONS.map(c=>`<button type="button" data-pick="${name}" data-val="${c}" class="${c===val?'on':''}" role="radio" aria-checked="${c===val}" title="${esc(t('c_'+c))}">${c}</button>`).join('')}</div><div class="sh-cdesc">${esc(condDesc(val))}</div>`;
+// pastilles en grille (lot 3) : société (couleur de la société), note, sous-note ; même champ caché que pickSeg
+const pickChips=(name,opts,val,cls,lbl)=>`<input type="hidden" name="${name}" value="${esc(val)}"><div class="af-chips ${cls}" role="radiogroup" aria-label="${esc(lbl)}">${
+  opts.map(([v,l,co])=>`<button type="button" data-pick="${name}" data-val="${esc(v)}" class="${v===val?'on':''}"${co?` data-co="${esc(co)}"`:''} role="radio" aria-checked="${v===val}">${l}</button>`).join('')}</div>`;
 const pickQty=(val)=>`<div class="sh-step"><button type="button" data-step="-1" aria-label="−">−</button><input max="9999" type="number" name="qty" min="1" value="${val}" inputmode="numeric"><button type="button" data-step="1" aria-label="+">+</button></div>`;
 function bindPickers(f){
   f.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{
@@ -242,28 +245,66 @@ async function openSheet(lang,id,opts={}){
   function editor(c){
     const vs=[...new Set([...variants,c.variant])];
     return `<form class="sh-form sh-editor" data-ed="${c.uid}">
-      <div class="sh-lbl">${t('variant')}</div>${pickSeg('variant',vs.map(v=>[v,t('v_'+v)]),c.variant)}
-      <div class="sh-lbl">${t('condition')}</div>${pickPills('cond',c.cond||'NM')}
-      <div class="sh-lbl">${t('qty')}</div>${pickQty(c.qty||1)}
-      <details class="extra"${c.buy||c.notes?' open':''}><summary>📝 ${t('buy_notes')}</summary><div class="form" style="margin-top:6px">
-        <label class="money">${t('buy_price')}<input max="10000000" type="number" name="buy" min="0" step="0.01" inputmode="decimal" value="${c.buy||''}"></label>
-        <label>${t('buy_date')}<input type="date" name="date" value="${esc(c.date||'')}"></label>
-        <label class="full">${t('notes')}<input maxlength="2000" type="text" name="notes" value="${esc(c.notes||'')}"></label></div></details>
-      ${extraFields(c)}
+      ${copyForm(c,vs,c.variant)}
       <div class="sh-edbtns"><button type="button" class="btn danger" data-del="${c.uid}" aria-label="${esc(t('delete'))}">🗑<span class="ed-dl"> ${t('delete')}</span></button><span></span><button type="button" class="btn" data-cancel>${t('cancel')}</button><button type="submit" class="btn primary">${t('save')}</button></div>
     </form>`;
   }
+  // formulaire d'un exemplaire, ajout et modification (lot 3, maquette validée le 9 déc. : https://claude.ai/artifact/HozisELmttFNkLSwengWzd)
+  // Brute / Gradée en tête, aperçu dans son boîtier, société et note en pastilles, achat sur une ligne ; les données gardent leur forme
+  function copyForm(c,vs,variant){
+    const g=c.grade||{},gr=!!g.co,num=x=>[x,esc(x)];
+    const kind=pickSeg('gkind',[['raw',t('af_raw')],['graded',t('af_graded')]],gr?'graded':'raw')
+      .replace('class="sh-seg" role="radiogroup"',`class="sh-seg af-kind" role="radiogroup" aria-label="${esc(t('af_kind'))}"`);
+    return `<div class="af-prev" role="img" aria-label="${esc(t('af_preview'))}">${afPrev(gr?'graded':'raw',g.co||'PSA',g.g||'10',c.cond||'NM')}</div>
+      ${kind}
+      <div class="sh-lbl">${t('variant')}</div>${pickSeg('variant',vs.map(v=>[v,t('v_'+v)]),variant)}
+      <div class="af-raw"${gr?' hidden':''}><div class="sh-lbl">${t('condition')}</div>${pickPills('cond',c.cond||'NM')}</div>
+      <div class="af-gr"${gr?'':' hidden'}>
+        <div class="sh-lbl">${t('af_co')}</div>${pickChips('gco',GRADERS.map(x=>[x,esc(x),x]),g.co||'PSA','af-co',t('af_co'))}
+        <div class="sh-lbl">${t('grade')}</div>${pickChips('gg',GRADES.map(num),g.g||'10','af-grades',t('grade'))}
+        <button type="button" class="linkbtn af-more" data-afopen="af-cs"${g.cs?' hidden':''}>${t('af_cs_add')}</button>
+        <div class="af-cs"${g.cs?'':' hidden'}><div class="sh-lbl">${t('gc_cs')}</div>${
+          pickChips('gcs',[['',esc(t('gc_cs_none'))],...GRADES.map(num)],g.cs||'','af-grades af-csg',t('gc_cs'))}</div>
+      </div>
+      <div class="af-two">
+        <label class="af-g"${gr?'':' hidden'}>${t('cert')}<input maxlength="40" type="text" name="gcert" value="${esc(g.cert||'')}"></label>
+        <label class="af-man money"${gr||c.manual>0?'':' hidden'}${c.manual>0?' data-keep':''}>${t('af_val')}<input max="10000000" type="number" name="manual" min="0" step="0.01" inputmode="decimal" value="${
+          c.manual||''}" placeholder="${esc(t('auto'))}"></label>
+      </div>
+      <p class="sh-hint af-g"${gr?'':' hidden'}>${t('af_val_hint')}</p>
+      <div class="af-qty"><span>${t('qty')}</span>${pickQty(c.qty||1)}</div>
+      <div class="sh-lbl">${t('af_buy')} <span class="af-opt">${t('af_opt')}</span></div>
+      <div class="af-two">
+        <label class="money">${t('af_paid')}<input max="10000000" type="number" name="buy" min="0" step="0.01" inputmode="decimal" placeholder="0,00" value="${c.buy||''}"></label>
+        <label>${t('af_date')}<input type="date" name="date" value="${esc(c.uid?c.date||'':today())}"></label>
+      </div>
+      <button type="button" class="linkbtn af-more" data-afopen="af-note"${c.notes?' hidden':''}>${t('af_note_add')}</button>
+      <label class="af-note"${c.notes?'':' hidden'}>${t('notes')}<input maxlength="2000" type="text" name="notes" value="${esc(c.notes||'')}"></label>
+      ${alertFields(c)}`;
+  }
+  // aperçu de l'exemplaire : carte seule (avec son état) ou dans le boîtier de sa société
+  function afPrev(kind,co,g,cond){
+    const img=`<div class="img">${imgTag(card.image,card.setId,card.localId,card.name,'low','cimg af-img',lang)}</div>`;
+    return kind==='graded'?`<div class="slab-f" data-co="${esc(co)}"><div class="slab-l"><span class="lflag">${FLAGS[lang]}</span><span class="slab-g">${
+      esc(co+' '+g)}</span></div>${img}</div>`:`<div class="af-card">${img}<span class="af-cond">${esc(cond)}</span></div>`;
+  }
+  function bindCopyForm(f){
+    bindPickers(f);
+    const val=n=>f.querySelector(`input[name="${n}"]`).value;
+    f.addEventListener('pick',e=>{
+      const n=e.detail.name;if(!['gkind','gco','gg','cond'].includes(n))return;
+      const gr=val('gkind')==='graded';
+      f.querySelector('.af-prev').innerHTML=afPrev(gr?'graded':'raw',val('gco'),val('gg'),val('cond'));
+      if(n!=='gkind')return;
+      f.querySelector('.af-raw').hidden=gr;f.querySelector('.af-gr').hidden=!gr;
+      f.querySelectorAll('.af-g').forEach(x=>x.hidden=!gr);
+      const man=f.querySelector('.af-man');man.hidden=!gr&&!man.hasAttribute('data-keep');
+    });
+    f.querySelectorAll('[data-afopen]').forEach(b=>b.onclick=()=>{
+      const x=f.querySelector('.'+b.dataset.afopen);x.hidden=false;b.hidden=true;(x.querySelector('input:not([type=hidden]),button')||x).focus()});
+  }
   function addForm(){
-    return `<form class="sh-form" id="shAdd">
-      <div class="sh-lbl" style="margin-top:0">${t('variant')}</div>${pickSeg('variant',variants.map(v=>[v,t('v_'+v)]),st.variant)}
-      <div class="sh-lbl">${t('condition')}</div>${pickPills('cond','NM')}
-      <div class="sh-lbl">${t('qty')}</div>${pickQty(1)}
-      <details class="extra"><summary>📝 ${t('buy_notes')}</summary><div class="form" style="margin-top:6px">
-        <label class="money">${t('buy_price')}<input max="10000000" type="number" name="buy" min="0" step="0.01" inputmode="decimal" placeholder="0,00"></label>
-        <label>${t('buy_date')}<input type="date" name="date" value="${today()}"></label>
-        <label class="full">${t('notes')}<input maxlength="2000" type="text" name="notes"></label></div></details>
-      ${extraFields()}
-    </form>`;
+    return `<form class="sh-form" id="shAdd">${copyForm({},variants,st.variant)}</form>`;
   }
   // paquet des exemplaires (briefs fiche-roue-gradees.md puis roue-pile-boucle.md) : un exemplaire gradé dans son boîtier ; un seul exemplaire non gradé → image seule
   function hero(cs){
@@ -477,7 +518,7 @@ async function openSheet(lang,id,opts={}){
     bindRow();
     const ed=m.querySelector('.sh-editor');
     if(ed){
-      bindPickers(ed);
+      bindCopyForm(ed);
       ed.querySelector('[data-cancel]').onclick=()=>{st.editing=null;draw()};
       ed.querySelector('[data-del]').onclick=()=>delCopy(ed.dataset.ed);
       ed.onsubmit=async ev=>{
@@ -492,7 +533,7 @@ async function openSheet(lang,id,opts={}){
     }
     // add form
     const f=m.querySelector('#shAdd');
-    if(f){bindPickers(f);f.addEventListener('pick',e=>{if(e.detail.name==='variant'){st.variant=e.detail.val;const ph=m.querySelector('.sh-price');if(ph){ph.outerHTML=priceHero();bindPrice()}}});f.onsubmit=ev=>{ev.preventDefault();addNow()}}
+    if(f){bindCopyForm(f);f.addEventListener('pick',e=>{if(e.detail.name==='variant'){st.variant=e.detail.val;const ph=m.querySelector('.sh-price');if(ph){ph.outerHTML=priceHero();bindPrice()}}});f.onsubmit=ev=>{ev.preventDefault();addNow()}}
     m.querySelector('#shCta').onclick=()=>{
       if(!st.addOpen){st.addOpen=true;st.editing=null;draw();const sec=m.querySelector('#shAddSec');sec?.scrollIntoView({block:'start',behavior:'smooth'});return}
       addNow();

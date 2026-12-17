@@ -678,7 +678,7 @@ def notes(s):
         return pg.inner_text('.gc-cmp') if pg.locator('.gc-cmp').count() else None
     few = lambda n: T('gc_cmp_few', n=n, m=3)
     txt = fiche('u1')
-    s.check(txt and T('gc_cmp_pred', g='BGS 9,5') in txt and T('gc_cmp_add', e=T('edit'), o=T('more_opts')) in txt and few(2) not in txt,
+    s.check(txt and T('gc_cmp_pred', g='BGS 9,5') in txt and T('gc_cmp_add', e=T('edit'), o=T('gc_cs')) in txt and few(2) not in txt,
             f'notes: BGS sans sous-note → prévision « BGS 9,5 », invitation à l\'ajouter ({txt!r})')
     txt = fiche('u2')
     s.check(txt and T('gc_cmp_got', g='9') in txt and T('gc_cmp_dn', n='1') in txt and few(2) in txt,
@@ -687,15 +687,16 @@ def notes(s):
     txt = fiche('u4'); s.check(txt and T('gc_cmp_d0') in txt and T('gc_cmp_pred', g='CGC Gem Mint 10') in txt, f'notes: CGC 10 prévu, 10 reçu → « vu juste » ({txt!r})')
     s.check(fiche('u5') is None and fiche('u6') is None, 'notes: carte gradée non mesurée, carte non gradée → pas de comparaison')
     # la sous-note s'ajoute dans le formulaire de l'exemplaire ; elle déclenche l'écart moyen (3 cartes comparées)
-    fiche('u1'); pg.click('[data-edit="u1"]'); pg.wait_for_selector('.sh-editor [name="gcs"]')
-    opts = pg.evaluate("[...document.querySelectorAll('.sh-editor [name=gcs] option')].map(o=>o.value)")
+    # lot 3 : pastilles (plus de liste déroulante), cachées derrière « + Sous-note de centrage » tant qu'aucune n'est indiquée
+    fiche('u1'); pg.click('[data-edit="u1"]'); pg.wait_for_selector('.sh-editor [name="gcs"]', state='attached')
+    opts = pg.evaluate("[...document.querySelectorAll('.sh-editor [data-pick=gcs]')].map(o=>o.dataset.val)")
     s.check(opts == [''] + pg.evaluate('GRADES') and pg.input_value('.sh-editor [name="gcs"]') == '', f'notes: champ « Sous-note de centrage » facultatif, de 10 à 1 ({opts})')
-    pg.select_option('.sh-editor [name="gcs"]', '9.5'); pg.evaluate("document.querySelector('.sh-editor').requestSubmit()"); pg.wait_for_timeout(300)
+    pg.click('.sh-editor [data-afopen=af-cs]'); pg.click('.sh-editor [data-pick=gcs][data-val="9.5"]'); pg.evaluate("document.querySelector('.sh-editor').requestSubmit()"); pg.wait_for_timeout(300)
     s.check(pg.evaluate("collection.find(e=>e.uid==='u1').grade") == {'co': 'BGS', 'g': '9.5', 'cert': '1', 'cs': '9.5'}, 'notes: sous-note enregistrée avec la note')
     txt = fiche('u1'); avg = T('gc_cmp_avg', n=3, a='0,3', s=T('gc_cmp_s_dn'))
     s.check(txt and T('gc_cmp_d0') in txt and avg in txt, f'notes: 3 cartes comparées (écarts 0, −1, 0) → « {avg} » ({txt!r})')
-    pg.click('[data-edit="u1"]'); pg.wait_for_selector('.sh-editor [name="gcs"]'); s.check(pg.input_value('.sh-editor [name="gcs"]') == '9.5', 'notes: sous-note reprise à la modification')
-    pg.select_option('.sh-editor [name="gcs"]', ''); pg.evaluate("document.querySelector('.sh-editor').requestSubmit()"); pg.wait_for_timeout(300)
+    pg.click('[data-edit="u1"]'); pg.wait_for_selector('.sh-editor [name="gcs"]', state='attached'); s.check(pg.input_value('.sh-editor [name="gcs"]') == '9.5', 'notes: sous-note reprise à la modification')
+    pg.click('.sh-editor [data-pick=gcs][data-val=""]'); pg.evaluate("document.querySelector('.sh-editor').requestSubmit()"); pg.wait_for_timeout(300)
     s.check('cs' not in pg.evaluate("collection.find(e=>e.uid==='u1').grade"), 'notes: sous-note retirée → plus enregistrée')
     s.errors(pg, 'notes')
     ctx.close()
