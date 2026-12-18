@@ -1,0 +1,54 @@
+# Gleamvault — brief « RETEX 2 : gradation sur photos de vendeurs »
+
+Préparé le 18 déc. 2026 à partir du carnet de tests du 18 déc. (cas 1 à 5, annonces eBay ; détail complet dans le Projet claude.ai). À lire avec `docs/briefs/gradation-deux-modes.md` et le lot C de `docs/briefs/scan-retex-1.md`.
+
+**Constat :** sur le cas de référence (Noctali, bordure jaune, scan), une fois le contour corrigé à la main, la mesure est juste (≈ 51/49). Les défauts viennent de deux étapes : **le contour de la carte** (faux dans 4 cas sur 5) et **les bordures non jaunes** (3 cartes holo récentes sur 3 classées « sans bordure » à tort). Le reste concerne l'affichage.
+
+**Photos de test :** dans `tests/photos/retex2/` (voir `LISEZMOI.md` : captures d'écran et images d'origine WebP ; le recto du Noctali et le verso WebP du Dracaufeu manquent encore). Chacune devient un test permanent avec le résultat attendu.
+
+| Fichier | Cas | Attendu |
+|---|---|---|
+| `noctali-recto-scan` | 5 | contour juste sans aide ; G/D et H/B à ± 1 de 51/49 et 51/49 |
+| `noctali-verso-scan` | 1 | mesuré (pas de « Recule un peu ») |
+| `pikachu-asc-recto-biais` | 2 | alerte de biais ; bordure argentée trouvée ou « place les lignes », jamais « sans bordure » |
+| `pikachu-asc-verso` | 2 | pas d'alerte « bords courbés » si le contour est seulement en trapèze |
+| `dracaufeu-obf-recto-toploader` (capture et WebP 1200 px) | 3 | carte trouvée dans le toploader + avertissement plastique ; jamais « Carte trop petite » ni impasse |
+| `dracaufeu-obf-verso` (capture et WebP) | 3 | même résultat dans les deux modes, G/D ≈ 53–55 |
+| `dracolosse-asc-recto-presentoir` | 4 | carte trouvée dans le présentoir ; bordure sombre trouvée ; H/B ≈ 65–70 avec avertissement « bas peut-être caché » |
+
+## Lot A — Contour de la carte (bloquant)
+
+- **A1. Marge fine d'un scan (cas 1).** Un contour 63/88 net, qui ne touche aucun bord, avec une marge fine (2–4 %) et régulière sur fond uni, est un scan, pas un étui : il est mesuré. On refuse toujours un contour qui touche vraiment un bord ou que `cgRim` reconnaît comme un étui.
+- **A2. Contours imbriqués (cas 3 et 4).** En gradation, ne jamais retenir un contour dont les proportions s'écartent de plus d'environ 5 % de 63/88 après redressement. Chercher le contour intérieur aux bonnes proportions (toploader, présentoir, étui). La carte est derrière du plastique : afficher « Carte derrière du plastique : mesure moins sûre » et élargir la marge.
+- **A3. Un côté décalé (cas 5 et 3).** Sur le Noctali, le côté gauche est à environ 30 px dans la bordure jaune, et le bas descend sur l'ombre du scan. Sur le WebP du Dracaufeu, le côté gauche est sur le bois. Pistes : affiner chaque côté sur la photo en pleine résolution (comme le lot B du RETEX 1) ; refuser un côté qui n'est pas parallèle à l'opposé ou qui coupe une zone de couleur uniforme (la bordure jaune) ; vérifier que les 4 coins tombent sur les coins arrondis.
+- **A4. Jamais d'impasse (cas 3).** Quand la détection échoue ou que la photo est jugée inutilisable, toujours proposer « Placer les coins à la main » et « Passer le recto ». « Carte trop petite » sur le WebP 1200 px du Dracaufeu est faux : trouver pourquoi (contour retenu, taille de décodage du WebP, seuil). En mode photos du vendeur, remplacer « rapproche-toi » par « Carte trop petite sur cette image : demande au vendeur une photo plus proche ».
+- **A5. Reproductibilité (cas 3).** La même photo de verso a donné G/D 54,5/45,5 en mode Collection et 56,7/43,3 en mode Wishlist, avec ± 1,0. Le brief deux modes prévoit un seul moteur : trouver l'écart. Test permanent : chaque photo de `retex2/` analysée 5 fois dans chaque mode donne des résultats dans la marge annoncée.
+
+## Lot B — Bordures non jaunes (bloquant)
+
+- **B1. Bordures argentées, grises ou sombres** (illustrations rares spéciales d'Écarlate et Violet, cas 2, 3 et 4). La détection du cadre intérieur doit trouver une bande uniforme, même peu contrastée et holo, sur les 4 côtés. « Sans bordure » n'est affiché que si le contour est sûr **et** qu'aucune bande n'est trouvée sur les 4 côtés. Sinon : « Bordure non trouvée : place les lignes à la main ».
+- **B2. Aimantation des lignes manuelles.** Une ligne déplacée au doigt se colle au contraste le plus net à quelques pixels. Texte d'aide avec un petit schéma : « la bordure, c'est la bande unie tout autour de l'illustration ». L'utilisateur s'est trompé deux fois sur le Dracolosse.
+- **B3. Marge honnête.** Lignes placées à la main → marge élargie et mention « lignes placées à la main ». Bordure de moins d'environ 15 px sur l'image, ou carte derrière du plastique → marge élargie (≈ ± 3 sur le Dracolosse). Écart au-delà d'environ 75/25 → « Vérifie la ligne du haut » (avertir, jamais bloquer : un vrai 65/35 existe).
+- **B4. Bord caché (cas 4).** Quand un bord de la carte touche directement un décor (présentoir, étui) sans fond visible, prévenir : « Le bas de la carte est peut-être caché : mesure haut/bas incertaine ».
+- **B5. « Bords courbés » à tort (cas 2).** Ne pas confondre une perspective (trapèze, corrigée par le redressement) avec une déformation de l'objectif.
+
+## Lot C — Affichage et parcours (gênant)
+
+- **C1. Verso seul.** Sans recto mesuré, aucune note en vert : couleur neutre et texte « Verso compatible PSA 10 · recto non mesuré ». Jamais « Candidate ».
+- **C2. Couleurs des notes.** Vert seulement pour la note maximale de la société ; une note plus basse (BGS 6) en orange ou en rouge. CGC donne une note chiffrée sous 10, comme PSA et BGS.
+- **C3. Sens du G/D (cas 2).** Vérifier que G est bien la bordure gauche ; si la plus grande valeur est mise en premier, corriger l'affichage.
+- **C4. Alerte de biais (cas 2).** Afficher sous l'alerte la photo avec le contour trouvé et l'écart (« angle 21°, tolérance 12° »).
+- **C5. Accès depuis Ajouter.** Une fois la carte identifiée, proposer « Vérifier pour la gradation (photos d'une annonce) » : mode photos du vendeur, sans ajout à la collection, puis « Ajouter à la wishlist / à la collection ».
+- **C6. Captures d'écran.** En mode photos du vendeur, reconnaître une capture (barre d'état, bandes noires) et la recadrer avant la détection. Carte de moins d'environ 600 px de large → marge élargie et conseil « Sur eBay, ouvre l'annonce dans le navigateur et enregistre la photo en grand ». Ne jamais refuser une capture.
+- **C7. Détails.** Un dos de carte importé à l'étape recto → « Ceci ressemble au verso : l'utiliser pour le verso ? ». Carte importée différente de la fiche → avertissement discret.
+
+## Règles communes
+
+- Ordre : lot A, puis B, puis C. Compte rendu à la fin de chaque lot.
+- Chaque point laisse un test permanent, vérifié en sabotant le calcul.
+- Non-régression : les jeux du RETEX 1 (12 étuis, 36 photos sans étui, 102 photos du scan, 24 pochettes noires) et le test `--only precision` restent au même niveau ou mieux.
+- À la fin des 3 lots : **Contrôle béton**, puis accord de l'utilisateur avant `git push`.
+
+## RETEX
+
+_Retours à noter ici (date, ce qui a marché ou pas)._

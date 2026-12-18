@@ -95,6 +95,13 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 - **Contraintes** : aucune photo gardée ni vidéo, rien d'envoyé ; CSP inchangée, aucun `on…=` ; textes FR et EN ; barèmes `GRADE_CENTER` changés seulement avec une source officielle datée.
 - **Critère de fin** : celui du § 8 du brief (`--only precision` : ≤ 0,5 point sur photos nettes, ≤ 1 avec distorsion ; jamais « Candidate » quand la fourchette touche le seuil ; CCC sans pastille), contrôle béton complet, puis accord de l'utilisateur avant `git push` sur `main`.
 
+## 9. Gradation : RETEX 2 (photos de vendeurs)
+
+- **Objectif** : mesurer correctement les photos d'annonces (scans, toploaders, présentoirs, cartes holo récentes à bordure argentée ou sombre), sans jamais bloquer ni afficher un vert trompeur.
+- **Brief** : `docs/briefs/retex-2.md` (à lire en entier, avec `gradation-deux-modes.md`). Photos : `tests/photos/retex2/`.
+- **Étapes** : lot A (contour de la carte), puis lot B (bordures non jaunes), puis lot C (affichage) ; un lot à la fois, compte rendu à l'utilisateur entre chaque.
+- **Critère de fin** : chaque photo donne le résultat attendu du tableau du brief ; même photo analysée 5 fois dans chaque mode → dans la marge ; jeux du RETEX 1 et `--only precision` sans régression ; contrôle béton, puis accord de l'utilisateur avant `git push` sur `main`.
+
 ## 8. Plus tard (à cadrer un par un)
 
 - **Détection de la carte sur une photo importée** dans la gradation. Piste : aligner `gcFind` (`js/gradation.js`) sur la détection de l'import du scan.
