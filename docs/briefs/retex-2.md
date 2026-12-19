@@ -29,7 +29,7 @@ Avant le lot A : une page de test à part pour enchaîner les photos sans passer
 - **Bilan en haut** : contours justes x/y, lignes justes x/y, écart moyen entre mesure automatique et référence.
 - **Export d'un fichier JSON** (nom du fichier photo, verdicts, références, mesures ; **aucune photo**) : l'utilisateur l'envoie, Claude Code le range dans `tests/photos/retex2/` avec les photos, et il devient le résultat attendu du banc permanent. Les photos ne quittent pas le téléphone.
 - Publier la page demande l'accord de l'utilisateur, comme toute mise en ligne.
-- **Critère de fin** : les 8 photos actuelles de `tests/photos/retex2/` passent dans le labo en une seule importation, le bilan et l'export fonctionnent, et le test permanent vérifie que le labo et la gradation de l'app donnent exactement les mêmes chiffres sur ces photos.
+- **Critère de fin** : toutes les photos actuelles de `tests/photos/retex2/` passent dans le labo en une seule importation, le bilan et l'export fonctionnent, et le test permanent vérifie que le labo et la gradation de l'app donnent exactement les mêmes chiffres sur ces photos.
 
 ## Lot A — Contour de la carte (bloquant)
 
