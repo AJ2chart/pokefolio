@@ -18,6 +18,19 @@ Préparé le 18 déc. 2026 à partir du carnet de tests du 18 déc. (cas 1 à 5,
 | `dracaufeu-mew-recto-toploader-capture` | A6 | carte trouvée dans le toploader et sa pochette, mesurée (pas de refus) ; marge selon la qualité, pas d'office |
 | `dracaufeu-151-recto-toploader` (petite image) | 6 | jamais de retour à l'import sans choix ; message adapté au vendeur ; « image trop petite » si c'est le vrai motif |
 
+## Étape 0 — Labo de gradation (demande de l'utilisateur, 19 déc.)
+
+Avant le lot A : une page de test à part pour enchaîner les photos sans passer par la Wishlist.
+
+- **Page `labo.html`**, non reliée à l'app (aucun lien, `noindex`), qui charge **le même moteur** que la gradation (aucune copie de code). Utilisable sur téléphone et sur ordinateur.
+- **Import de plusieurs photos d'un coup** (sélection multiple dans la galerie, glisser-déposer sur ordinateur). Chaque photo est traitée seule, recto ou verso détecté ou choisi d'un tap.
+- **Pour chaque photo, sur une ligne** : vignette avec le contour et les 4 lignes dessinés, ratios G/D et H/B, marge, messages et codes de raison (étui, trop petite, sans bordure, biais, bords courbés…), temps de calcul.
+- **Verdict en un tap** : « Contour juste / faux », « Lignes justes / fausses ». En cas de faux : correction des coins et des lignes à la main (outils existants), qui donne la **valeur de référence**.
+- **Bilan en haut** : contours justes x/y, lignes justes x/y, écart moyen entre mesure automatique et référence.
+- **Export d'un fichier JSON** (nom du fichier photo, verdicts, références, mesures ; **aucune photo**) : l'utilisateur l'envoie, Claude Code le range dans `tests/photos/retex2/` avec les photos, et il devient le résultat attendu du banc permanent. Les photos ne quittent pas le téléphone.
+- Publier la page demande l'accord de l'utilisateur, comme toute mise en ligne.
+- **Critère de fin** : les 8 photos actuelles de `tests/photos/retex2/` passent dans le labo en une seule importation, le bilan et l'export fonctionnent, et le test permanent vérifie que le labo et la gradation de l'app donnent exactement les mêmes chiffres sur ces photos.
+
 ## Lot A — Contour de la carte (bloquant)
 
 - **A1. Marge fine d'un scan (cas 1).** Un contour 63/88 net, qui ne touche aucun bord, avec une marge fine (2–4 %) et régulière sur fond uni, est un scan, pas un étui : il est mesuré. On refuse toujours un contour qui touche vraiment un bord ou que `cgRim` reconnaît comme un étui.
