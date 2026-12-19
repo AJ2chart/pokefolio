@@ -94,6 +94,7 @@ Les décisions qui ne servent plus au quotidien (de plus d'un mois, ou déjà re
 - 17 déc. 2026 — Lot 3 : notes de 10 à 1 et sous-note de centrage gardées (pastilles, la sous-note derrière « + Sous-note de centrage »), au lieu des notes 10 à 4 de la maquette, pour ne rien perdre de la gradation.
 - 17 déc. 2026 — Lot 3b : l'alerte de prix d'une carte possédée passe dans l'onglet « Marché » et reste enregistrée sur l'exemplaire du dessus du paquet (une alerte déjà posée sur un autre exemplaire reste affichée et modifiable), pour ne pas changer la forme des données.
 - 17 déc. 2026 — v-190 publiée avec l'accord de l'utilisateur (lot 3 : formulaire d'un exemplaire sans listes déroulantes, alerte dans « Marché »), après le contrôle complet à 0 point.
+- 19 déc. 2026 — Gradation, mode photos du vendeur (brief `retex-2.md`, A6) : une carte en étui (toploader, pochette, présentoir) est mesurée au lieu d'être refusée, car la plupart des annonces la montrent ainsi ; la marge dépend de la qualité mesurée de la photo, pas de la présence d'un étui, l'objectif étant une précision telle que l'avertissement ne reste que pour les photos de mauvaise qualité.
 
 ## Idées gardées de côté
 - (aucune pour l'instant)
