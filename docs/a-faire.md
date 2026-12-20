@@ -100,6 +100,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 - **Objectif** : mesurer correctement les photos d'annonces (scans, toploaders, présentoirs, cartes holo récentes à bordure argentée ou sombre), sans jamais bloquer ni afficher un vert trompeur.
 - **Brief** : `docs/briefs/retex-2.md` (à lire en entier, avec `gradation-deux-modes.md`). Photos : `tests/photos/retex2/`.
 - **Étapes** : étape 0 (labo de gradation, page de test à part), puis lot A (contour de la carte), puis lot B (bordures non jaunes), puis lot C (affichage) ; un lot à la fois, compte rendu à l'utilisateur entre chaque.
+- **Étape 0** (20 déc.) : labo de gradation fait (`labo.html`, test `tests/labo_t.py`), non publié ; compte rendu et point de départ du lot A dans le RETEX du brief. Reste à l'utilisateur : donner les verdicts dans le labo et envoyer l'export.
 - **Critère de fin** : chaque photo donne le résultat attendu du tableau du brief ; même photo analysée 5 fois dans chaque mode → dans la marge ; jeux du RETEX 1 et `--only precision` sans régression ; contrôle béton, puis accord de l'utilisateur avant `git push` sur `main`.
 
 ## 8. Plus tard (à cadrer un par un)

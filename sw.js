@@ -5,7 +5,7 @@
 // The app's code and styles are in versioned files (js/*.js, boot.js, i18n.js, icons.js, styles.css ?v=…, named in the page by
 // <script src> and <link rel="stylesheet">): a cached page is only replaced once the files it names are cached, so an offline
 // launch never finds a page without its code or its styles.
-const CACHE = 'gleamvault-v19';
+const CACHE = 'gleamvault-v20';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const LIBS = /^https:\/\/(cdn\.jsdelivr\.net\/npm\/(@supabase\/supabase-js@2[\d.]*\/|tesseract\.js@5[\d.]*\/dist\/tesseract\.min\.js)|cdnjs\.cloudflare\.com\/ajax\/libs\/Chart\.js\/|fonts\.googleapis\.com\/css2|fonts\.gstatic\.com\/)/;
 
@@ -61,6 +61,8 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin === self.location.origin) {
+    // labo de gradation (labo.html, page de test à part) : servi tel quel, jamais remplacé par l'app ni gardé en cache
+    if (url.pathname.endsWith('/labo.html') || url.pathname.includes('/labo/')) return;
     if (req.mode === 'navigate') {
       e.respondWith(staleWhileRevalidate(e, './index.html', new Request(req.url, { cache: 'no-cache' }), true).catch(() => caches.match('./index.html')));
       return;
