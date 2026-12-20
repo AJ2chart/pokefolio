@@ -1,0 +1,27 @@
+{
+ "note": "Vraies annonces envoyées par l'utilisateur (captures d'écran du téléphone, barres comprises). Coins de la carte, ordre haut-gauche, haut-droit, bas-droit, bas-gauche, pixels du fichier : droites calées par Claude sur les 4 bords nets (écart ≤ 1,3 px), proportions vérifiées.",
+ "photos": {
+  "01-mega-gardevoir-verso-capture.jpg": {
+   "coins": [
+    [
+     69.4,
+     719.0
+    ],
+    [
+     1076.8,
+     713.5
+    ],
+    [
+     1095.2,
+     2118.9
+    ],
+    [
+     82.9,
+     2125.8
+    ]
+   ],
+   "valide": true,
+   "source": "Envoyée le 20 déc. 2026 (galerie 1000003335), verso, fond gris à motifs, étiquette « POKEWERZ », barre du bas avec les boutons Android. v-191 : contour faux (ancien chemin)."
+  }
+ }
+}
