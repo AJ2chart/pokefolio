@@ -216,13 +216,18 @@ def egalite(s, rows):
             pg.evaluate('u=>{closeModal();gcOpen(u)}', uid); pg.wait_for_selector('#gcGal', state='attached', timeout=WAIT)
             pg.set_input_files('#gcGal', f)
             pg.wait_for_function(APP_AFTER, timeout=WAIT)
+            # carte non trouvée (RETEX 2, A4, 20 déc.) : le labo le note « nocard », l'app ouvre l'outil des coins sur un rectangle par défaut
+            nocard = pg.evaluate("!!GC.p.f?.nocard")
             if pg.locator('#gcCorners .cg-cv').count():
                 pg.wait_for_timeout(100); pg.click('#gcCorners [data-cgok]')
                 pg.wait_for_function("!document.querySelector('#gcCorners')&&" + APP_AFTER, timeout=WAIT)
             if pg.locator('[data-gcskewgo]').count(): pg.click('[data-gcskewgo]'); pg.wait_for_function(APP_AFTER, timeout=WAIT)
             app = pg.evaluate(APP_READ)
             name = 'photo recadrée au ras' if f == files[-1] else os.path.basename(f)
-            if lb['err'] or app.get('err'):
+            if lb['err'] == 'nocard' or nocard:
+                eq = lb['err'] == 'nocard' and nocard
+                diff = f'labo {lb["err"]} / app {"coins à placer" if nocard else app.get("err") or "mesurée"}'
+            elif lb['err'] or app.get('err'):
                 eq = lb['err'] == app.get('err')
                 diff = f'labo {lb["err"]} / app {app.get("err")}'
             else:

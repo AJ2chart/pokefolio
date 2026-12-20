@@ -198,11 +198,13 @@ function gcWhitening(w,auto){
 }
 // Parcours du 6 déc. : temps 1 = les 4 coins (détection automatique, puis l'outil des coins du scan) ; temps 2 = la mesure sur la
 // carte redressée. gcFind : photo → {C (coins proposés), nocard (rien trouvé : rectangle par défaut à placer)} ou {err} ;
-// err : 'cut' (carte coupée), 'small', 'etui' (carte dans un étui : mesure incertaine), 'recule' (contour au bord de la photo).
+// err : 'cut' (carte coupée), 'small', 'etui' (carte dans un étui : mesure incertaine), 'recule' (contour au bord de la photo),
+// avec C quand un contour a été vu (point de départ de « Placer les coins à la main » / « Continuer quand même »).
 // Principe (3 déc.) : mieux vaut aucune mesure qu'une mesure fausse.
 function gcFind(o,opt={}){
-  // capture d'écran d'une annonce (photos du vendeur) : bandes noires retirées, carte cherchée dans l'image, coins remis sur la photo
-  if(opt.photo&&!opt.crop){const B=gcBars(o);if(B){const c={d:o.d.slice(B.y0*o.w*4,B.y1*o.w*4),w:o.w,h:B.y1-B.y0},r=gcFind(c,{...opt,crop:true});
+  // capture d'écran (d'une annonce, ou d'une photo) : bandes noires retirées, carte cherchée dans l'image, coins remis sur la photo ;
+  // dans les deux modes depuis le 20 déc. (RETEX 2, A5 : la même capture donnait « flou » ou « étui » en main et une mesure en photo fournie)
+  if(!opt.crop){const B=gcBars(o);if(B){const c={d:o.d.slice(B.y0*o.w*4,B.y1*o.w*4),w:o.w,h:B.y1-B.y0},r=gcFind(c,{...opt,crop:true});
     return r.C?{...r,C:r.C.map(([x,y])=>[x,y+B.y0])}:r}}
   const r=gcFindBase(o,opt);
   return opt.photo?gcCaseFind(o,r):r;
@@ -218,17 +220,22 @@ function gcCaseFind(o,r){
   return(r.err||r.nocard)&&k.nl===4&&k.pen===0&&far?{C:k.C,etui:true}:r;
 }
 // détection sans étui (photo ou carte en main) : {C}, {C, nocard} ou {err}
+// « Carte trop petite » seulement si la tache a la forme d'une carte (RETEX 2, A4, 20 déc. 2026) : sur le WebP du Dracaufeu holo argenté
+// sur du bois, la tache ne couvrait que le haut de la carte (13 % de la photo, 1,8 fois plus large que haute) ; ce n'est pas la carte
+const GC_SMALL_RAT=0.1;
+const gcCardLike=Q=>{const r=cgRatioOf(Q);return Math.min(Math.abs(r-63/88),Math.abs(1/r-63/88))<GC_SMALL_RAT};
 function gcFindBase(o,opt){
   let f=cgFindCard(o),d=null;
+  if(f.err==='small'&&f.corners&&!gcCardLike(f.corners))f={err:'cut'};
   // fond en bois ou à motifs (retour du 3 déc. : « Carte coupée ou introuvable ») : la tache de couleur touche le bord de la photo ; la
   // détection par les bords du scan prend alors le relais, précisée sur la photo entière. Carte dans un étui transparent : le plastique
   // et la pochette faussent les bordures (la tache englobait l'étui : centrage faux, sans alerte) ; on demande de sortir la carte
   // (seulement pour l'étui sur fond coloré : la règle de l'étui clair se trompe parfois sur un verso bleu sur fond sombre)
-  if(f.err!=='small'){d=cgDetect(o,{max:560,blob:false});if(d.corners&&!d.why){if(d.etui==='colore')return{err:'etui'};
+  if(f.err!=='small'){d=cgDetect(o,{max:560,blob:false});if(d.corners&&!d.why){if(d.etui==='colore')return{err:'etui',C:d.corners};
     if(f.err==='cut')f={corners:cgRefineEdges(o,d.corners)||d.corners}}else d=null}
   // étui au rebord clair (C2) : signature sûre (double contour, bande claire étroite), pas l'ancienne règle « clair » qui se trompe
   // parfois sur un verso bleu posé sur un fond sombre
-  if(f.corners&&cgRim(o,f.corners))return{err:'etui'};
+  if(f.corners&&cgRim(o,f.corners))return{err:'etui',C:f.corners};
   // contour qui touche ou frôle le bord de la photo (C1) : ce n'est pas la carte ; une carte entière à l'intérieur (proportions 63/88)
   // → elle est dans un étui ; sinon → reculer
   const near=C=>!!C&&C.some(([x,y])=>Math.min(x,y,o.w-x,o.h-y)<Math.min(o.w,o.h)*GC_EDGE);
@@ -237,7 +244,7 @@ function gcFindBase(o,opt){
   // au bord qui a les proportions d'une carte (63 × 88 mm) est la carte (un étui rigide, plus large, garde son refus) ; ses coins sont
   // affinés sur les bords (au ras de la photo, le premier affinage abandonne, et 1 px y vaut près de 2 points de centrage)
   if(outer&&opt.photo&&Math.abs(cgRatioOf(outer)-63/88)<GC_PRAT)return{C:cgRefineEdges(o,outer)||outer};
-  if(outer)return{err:gcInner(d,outer,near)?'etui':'recule'};
+  if(outer)return{err:gcInner(d,outer,near)?'etui':'recule',C:outer};
   // aucune tache assez grande (fond uni sans carte…) : rectangle par défaut et « Carte non trouvée sur la photo : place ses 4 coins. »
   if(f.err==='cut'&&f.area==null)return{C:cgDefault(o.w,o.h),nocard:true};
   if(f.err)return{err:f.err};
@@ -442,8 +449,18 @@ function gcDraw(){
 // demander au vendeur (copiable), même analyse avec l'option photo de gcFind, résultat « indicatif », jamais « Candidate »
 const GC_SELLER=['gc_seller_1','gc_seller_2','gc_seller_3','gc_seller_4'];
 const gcSellerText=()=>[t('gc_seller_t'),...GC_SELLER.map(k=>'- '+t(k))].join('\n');
+// refus d'une photo (RETEX 2, A4, 20 déc. 2026) : jamais d'impasse. Message adapté aux photos du vendeur (on ne peut pas reculer ni
+// sortir la carte de l'étui : « demande au vendeur… ») ; photo gardée (GC.raw) → « Placer les coins à la main », ou pour un étui
+// « Continuer quand même » (mesure à marge élargie, face marquée « carte en étui ») ; et toujours « Passer » la face
+const gcErrK=err=>GC.mode==='photo'&&t('gc_err_'+err+'_p')!=='gc_err_'+err+'_p'?'gc_err_'+err+'_p':'gc_err_'+err;
+function gcErrHtml(f,err){
+  if(!err)return '';const raw=GC.raw?.step===f?GC.raw:null;
+  const hand=raw?`<button type="button" class="btn" data-gchand>${t(err==='etui'?'gc_skew_go':'gc_hand')}</button>`:'';
+  const skip=f==='f'&&GC.second!==f?`<button type="button" class="linkbtn" data-gcskipf>${t('gc_skip_f')}</button>`:'';
+  return `<div class="gc-err" role="alert"><b>⚠ ${t(gcErrK(err))}</b>${hand||skip?`<div class="gc-btns">${hand}${skip}</div>`:''}</div>`;
+}
 function gcSellerStep(f,err){
-  return `${err?`<div class="gc-err" role="alert"><b>⚠ ${t('gc_err_'+err)}</b></div>`:''}<p class="small">${t(f==='f'?'gc_pf_f':'gc_pf_b')}</p>
+  return `${gcErrHtml(f,err)}<p class="small">${t(f==='f'?'gc_pf_f':'gc_pf_b')}</p>
     ${f==='f'?`<div class="gc-seller"><b>${t('gc_seller_t')}</b><ul class="small">${GC_SELLER.map(k=>`<li>${t(k)}</li>`).join('')}</ul>
       <button type="button" class="btn btn-sm" data-gccopy>📋 ${t('gc_copy')}</button></div>`:''}
     <p class="small muted gc-priv">🔒 ${t('gc_private')}</p>
@@ -464,7 +481,7 @@ function gcPhotoStep(f){
   if(GC.mode==='photo')return gcSellerStep(f,err);
   // caméra guidée du scan, dans cette fenêtre : contour en direct, conseils, photo automatique quand la carte est stable et nette
   if(GC.cam)return `<div id="gcCam" class="gc-cam"></div>`;
-  return `${err?`<div class="gc-err" role="alert"><b>⚠ ${t('gc_err_'+err)}</b></div>`:''}
+  return `${gcErrHtml(f,err)}
     ${GC.second===f?`<p class="small gc-warn" role="status">🔄 ${t('gc_2nd_tip')}</p>`:''}<p class="small">${t(f==='f'?'gc_tips_f':'gc_tips_b')}</p>${scanTipsHtml()}
     <p class="small muted gc-priv">🔒 ${t('gc_private')}</p>
     ${GC.busy?`<p class="gc-busy" role="status"><span class="spin"></span> ${t('gc_busy')}</p>`:`<input type="file" accept="image/*" capture="environment" id="gcFile" hidden><input type="file" accept="image/*" id="gcGal" hidden>
@@ -494,6 +511,7 @@ function gcAdjustStep(f){
   if(f==='f'&&F.nb&&!F.manual)return `${nbMsg}<div class="gc-btns"><button type="button" class="btn primary" data-gcnbskip>${t('gc_nb_skip')}</button>${''
     }<button type="button" class="btn" data-gcmanual>${t('gc_manual')}</button>${back}</div>`;
   return `${nbMsg}${F.sk?`<p class="small gc-warn">⚠ ${t('gc_sk_mark')}</p>`:''}${
+    F.etui?`<p class="small gc-warn">⚠ ${t('gc_etui_mark')}</p>`:''}${
     F.dist?`<p class="small gc-warn">⚠ ${t(gcDistK())}</p>`:''}<p class="small"><b>${t('gc_adjust')}</b> — ${t('gc_adjust_d')}</p>
     <div class="gc-ed"><canvas class="gc-cv" id="gcCv" tabindex="0" role="img" aria-label="${esc(t('gc_canvas'))}"></canvas><canvas class="gc-loupe" id="gcLoupe" hidden></canvas></div>
     <div class="cg-bar"><div class="gc-lines" role="group" aria-label="${esc(t('gc_lines'))}">${GC_LINES.map(k=>`<button type="button" class="chip ${
@@ -551,7 +569,8 @@ function gcResult(){
   const g=gcCurrent(),fv=gcWorst(g.f),bv=gcWorst(g.b),P=GRADE_CENTER.psa.grades[0];
   const face=(k,m,v,extra)=>{const st=v==null?'na':gcFaceState(v,k==='f'?P.f:P.b,gcU(m));
     return `<div class="gc-face"><div class="gc-fh"><b>${t('gc_face_'+k)}</b><span>${m?`${t('gc_lr')} ${gcPct(m.lr)} · ${t('gc_tb')} ${gcPct(m.tb)} <span class="gc-pm">${gcPm(gcU(m))}</span>`:extra}</span></div>${
-      m?.sk?`<p class="small gc-warn">⚠ ${t('gc_sk_mark')}</p>`:''}${m&&GC[k]?.dist?`<p class="small gc-warn">⚠ ${t(gcDistK())}</p>`:''}${gc2nd(k,m,st)}${
+      m?.sk?`<p class="small gc-warn">⚠ ${t('gc_sk_mark')}</p>`:''}${m&&GC[k]?.etui?`<p class="small gc-warn">⚠ ${t('gc_etui_mark')}</p>`:''}${
+      m&&GC[k]?.dist?`<p class="small gc-warn">⚠ ${t(gcDistK())}</p>`:''}${gc2nd(k,m,st)}${
       v!=null?`<div class="gc-bar ${st}" role="img" aria-label="${esc(t('gc_face_'+k)+' '+gcPct(v*10))}"><i style="width:${Math.max(4,Math.min(100,(v-50)*2))}%"></i><b class="gc-mark" style="left:${
       ((k==='f'?P.f[0]:P.b)-50)*2}%" title="PSA 10"></b></div>`:''}</div>`};
   const grades=gcGrades(g).map(r=>{const S=GRADE_CENTER[r.co];
@@ -596,7 +615,10 @@ function gcBind(box){
   const gal=q('#gcGal'),gb=q('[data-gcgal]');
   if(gb&&gal){gb.onclick=()=>gal.click();gal.onchange=()=>{const fl=gal.files?.[0];if(fl)gcPhoto(GC.step,fl)}}
   const cp=q('[data-gccopy]');if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(gcSellerText());toast(t('gc_copied'))}catch(_){toast(t('gc_copy_ko'))}};
-  const sk=q('[data-gcskip]');if(sk)sk.onclick=()=>{GC.err=null;GC.step='r';gcDraw()};
+  const sk=q('[data-gcskip]');if(sk)sk.onclick=()=>{GC.err=null;GC.raw=null;GC.step='r';gcDraw()};
+  const sf=q('[data-gcskipf]');if(sf)sf.onclick=()=>{GC.err=null;GC.raw=null;GC.step=GC.b?'r':'b';gcDraw()};
+  const hd=q('[data-gchand]');if(hd)hd.onclick=()=>{const R=GC.raw;GC.raw=null;GC.err=null;
+    GC.p[R.step]={o:R.o,C:R.C||cgDefault(R.o.w,R.o.h),nocard:!R.C,etui:R.err==='etui'};GC.step=R.step+'c';gcDraw()};
   box.querySelectorAll('[data-gc2nd]').forEach(b=>b.onclick=()=>{const k=b.dataset.gc2nd;GC.second=k;GC.first=null;GC.p0=GC.p[k];
     GC.err2=null;GC.err=null;delete GC.p[k];GC.step=k;gcDraw()});
   const no2=q('[data-gc2ndno]');if(no2)no2.onclick=()=>{gc2ndEnd();GC.err=null;GC.step='r';gcDraw()};
@@ -617,7 +639,7 @@ function gcBind(box){
 }
 // photo choisie (file) ou de la caméra guidée (px, déjà en pixels) → coins proposés → temps 1
 async function gcPhoto(step,file,px){
-  GC.busy=true;GC.err=null;gcDraw();
+  GC.busy=true;GC.err=null;GC.raw=null;gcDraw();
   await new Promise(r=>setTimeout(r,40));   // le message « Mesure en cours » s'affiche avant le calcul
   let o=px||null,r;
   try{if(!o){const url=URL.createObjectURL(file);
@@ -626,7 +648,7 @@ async function gcPhoto(step,file,px){
   catch(_){r={err:/hei[cf]/i.test((file&&file.type||'')+' '+(file&&file.name||''))?'heic':'read'}}   // HEIC que ce navigateur ne lit pas : le dire
   if(!GC)return;
   GC.busy=false;
-  if(r.err){GC.err=r.err;gcDraw();return}
+  if(r.err){GC.err=r.err;if(o)GC.raw={step,o,C:r.C||null,err:r.err};gcDraw();return}
   GC.p[step]={o,C:r.C,nocard:!!r.nocard};GC.step=step+'c';gcDraw();
 }
 // coins validés : alerte si la photo est prise de biais, sinon redressement et mesure
@@ -635,10 +657,12 @@ function gcCornersOk(f,C){
   if(gcSkew(C).bad){GC.step=f+'k';gcDraw();return}
   gcMeasureStep(f,false);
 }
+const GC_ETUI_U=1;   // marge ajoutée (points) quand on mesure quand même une carte refusée pour son étui
 function gcMeasureStep(f,sk){
   const P=GC.p[f],r=gcMeasure(P.o,P.C);
   if(r.err){delete GC.p[f];GC.err=r.err;GC.step=f;gcDraw();return}   // floue, reflet : « Reprendre une photo » avec la raison
   const F={w:r.w,auto:r.auto.L,L:{...r.auto.L},nb:r.auto.nb,manual:false,show:!r.auto.nb,sk,u:r.u,dist:!!r.dist};
+  if(P.etui){F.etui=true;F.u=Math.round(10*(r.u+GC_ETUI_U))/10}   // « Continuer quand même » sur une carte en étui (A4)
   F.white=r.auto.nb?null:gcWhitening(r.w,r.auto);   // recto aussi depuis le 13 déc. (étape 8) ; null : non vérifiable
   if(f==='b'&&F.nb){F.manual=true;F.show=true}
   if(GC.second===f&&!GC.first)GC.first=GC[f];   // 2ᵉ photo : la 1ʳᵉ mesure attend, les lignes de la 2ᵉ s'ajustent comme d'habitude

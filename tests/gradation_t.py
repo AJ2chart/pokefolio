@@ -44,7 +44,7 @@
 import base64, io, json, math, random, re
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-from commun import Suite, main, entry, SLOW
+from commun import Suite, main, entry, SLOW, ROOT
 import cartes_synth as cs
 
 K = 16   # carte dessinée à 16 px/mm, puis posée dans la photo
@@ -530,6 +530,7 @@ def body(s, only):
     if part('deuxieme'): deuxieme(s)
     if part('recto'): recto(s)
     if part('fournie'): fournie(s)
+    if part('impasse'): impasse(s)
     if part('notes'): notes(s)
     if part('camera'): camera(s)
     if part('donnees'): donnees(s)
@@ -751,6 +752,47 @@ def fournie(s):
     pg.set_input_files('#gcFile', upload(SELLER(52, 50, (235, 200, 40), (40, 42, 48), 31))); after_photo(pg)
     s.check(pg.locator('.gc-err').count() == 1, 'fournie: en main, la même photo recadrée au ras reste refusée (recule / étui)')
     pg.evaluate('closeModal()'); s.errors(pg, 'fournie')
+    ctx.close()
+
+def impasse(s):
+    # RETEX 2, A4 (20 déc. 2026) : jamais d'impasse après un refus. Photos du vendeur : message « demande au vendeur… », « Placer les coins
+    # à la main » (photo gardée) et « Passer le recto » ; carte en main dans un étui : « Continuer quand même » → coins → mesure à marge
+    # élargie, face marquée « carte en étui »
+    ctx, pg = s.page(412, 915, coll=[entry(1, status='wish'), entry(2)])
+    T = lambda k, **v: pg.evaluate('([k,v])=>t(k,v)', [k, v])
+    pg.evaluate("u=>{closeModal();openEntry(u)}", 'u1'); pg.wait_for_selector('[data-gcgo="u1"]', timeout=15000)
+    pg.click('[data-gcgo="u1"]'); pg.wait_for_selector('#gcBox [data-gcgal]')
+    # vraie photo d'annonce (RETEX 2, cas 6 : Dracaufeu-ex 151 en toploader, encore refusée « étui » en photo fournie)
+    p151 = upload(open(f'{ROOT}/tests/photos/retex2/dracaufeu-151-recto-toploader.jpg', 'rb').read(), 'p.jpg')
+    p151['mimeType'] = 'image/jpeg'
+    pg.set_input_files('#gcGal', p151); after_photo(pg)
+    err = pg.inner_text('#gcBox .gc-err') if pg.locator('#gcBox .gc-err').count() else ''
+    s.check(T('gc_err_etui_p') in err and pg.locator('[data-gchand]').count() == 1 and T('gc_skew_go') in pg.inner_text('[data-gchand]')
+            and pg.locator('[data-gcskipf]').count() == 1,
+            f'impasse: vendeur, carte en étui → « demande au vendeur une photo hors étui », « Continuer quand même », « Passer le recto » ({err!r})')
+    s.check(pg.evaluate("['small','recule','cut','etui'].every(k=>gcErrK(k)==='gc_err_'+k+'_p')&&gcErrK('blur')==='gc_err_blur'"),
+            'impasse: vendeur → messages « demande au vendeur… » pour carte trop petite, au bord, coupée, en étui')
+    pg.click('[data-gchand]'); pg.wait_for_selector('#gcCorners .cg-cv')
+    s.check(pg.evaluate("GC.step==='fc'&&!!GC.p.f&&GC.p.f.C.length===4&&GC.p.f.etui===true"), 'impasse: « Continuer quand même » → outil des coins sur la même photo')
+    pg.click('[data-gcretake]'); pg.wait_for_selector('#gcBox [data-gcgal]')
+    pg.set_input_files('#gcGal', p151); after_photo(pg)
+    pg.click('[data-gcskipf]'); pg.wait_for_selector('#gcBox [data-gcgal]')
+    s.check(pg.evaluate("GC.step") == 'b' and T('gc_pf_b') in pg.inner_text('#gcBox'), 'impasse: « Passer le recto » → photo du verso')
+    pg.evaluate('closeModal()')
+    # carte en main dans un étui : message d'avant, « Continuer quand même »
+    pg.evaluate("u=>{closeModal();openEntry(u)}", 'u2'); pg.wait_for_selector('[data-gcgo="u2"]'); pg.click('[data-gcgo="u2"]'); pg.wait_for_selector('#gcBox [data-gcphoto]')
+    im, tl, tt = card_img(55, 50, border=(235, 200, 40), seed=100)
+    pg.set_input_files('#gcFile', upload(cs.photo(im, bg='sombre', toploader=True, seed=100, rot=0, size=0.7)[0])); after_photo(pg)
+    err = pg.inner_text('#gcBox .gc-err') if pg.locator('#gcBox .gc-err').count() else ''
+    s.check(pg.evaluate("gcErrK('small')") == 'gc_err_small', 'impasse: en main → messages d\'avant (« rapproche-toi »)')
+    s.check(T('gc_err_etui') in err and pg.locator('[data-gchand]').count() == 1 and T('gc_skew_go') in pg.inner_text('[data-gchand]'),
+            f'impasse: en main, carte dans un étui → « sors-la… » et « Continuer quand même » ({err!r})')
+    pg.click('[data-gchand]'); pg.wait_for_selector('#gcCorners .cg-cv'); pg.wait_for_timeout(100); pg.click('[data-cgok]')
+    after_photo(pg)
+    r = pg.evaluate("(()=>{const F=GC.f;if(!F)return null;const o=GC.p.f,m=gcMeasure(o.o,o.C);return{etui:!!F.etui,u:F.u,u0:m.u}})()")
+    s.check(bool(r) and r['etui'] and abs(r['u'] - r['u0'] - 1) < 0.01 and T('gc_etui_mark') in pg.inner_text('#gcBox'),
+            f'impasse: « Continuer quand même » → mesurée, marge élargie d\'1 point, « carte en étui » affiché ({r})')
+    pg.evaluate('closeModal()'); s.errors(pg, 'impasse')
     ctx.close()
 
 def recto(s):
@@ -1208,8 +1250,13 @@ SABOTAGES = {
     'bord-photo-large':  {'js': [('const GC_EDGE=0.02;', 'const GC_EDGE=0.04;')], 'only': 'mesure'},
     'interieur':         {'js': [('  if(!d?.cands)return false;const A=cgArea(outer);', '  return false;const A=cgArea(outer);')], 'only': 'etuis'},
     'interieur-6388':    {'js': [('&&Math.abs(cgRatioOf(Q)-63/88)<0.02})}', '})}')], 'only': 'etuis'},
-    'etui mesuré':       {'js': [("if(d.etui==='colore')return{err:'etui'};", "")], 'only': 'bois'},
-    'etui partout':      {'js': [("if(d.etui==='colore')return{err:'etui'};", "if(d.etui)return{err:'etui'};")], 'only': 'mesure'},
+    'etui mesuré':       {'js': [("if(d.etui==='colore')return{err:'etui',C:d.corners};", "")], 'only': 'bois'},
+    'etui partout':      {'js': [("if(d.etui==='colore')return{err:'etui',C:d.corners};", "if(d.etui)return{err:'etui'};")], 'only': 'mesure'},
+    'impasse coins':     {'js': [("if(r.err){GC.err=r.err;if(o)GC.raw=", "if(r.err){GC.err=r.err;if(0)GC.raw=")], 'only': 'impasse'},
+    'impasse recto':     {'js': [("const skip=f==='f'&&GC.second!==f?", "const skip=0?")], 'only': 'impasse'},
+    'impasse message':   {'js': [("const gcErrK=err=>GC.mode==='photo'&&", "const gcErrK=err=>0&&")], 'only': 'impasse'},
+    'impasse marge':     {'js': [("if(P.etui){F.etui=true;F.u=Math.round(10*(r.u+GC_ETUI_U))/10}", "if(P.etui){F.etui=true}")], 'only': 'impasse'},
+    'impasse étui muet': {'js': [("GC.p[R.step]={o:R.o,C:R.C||cgDefault(R.o.w,R.o.h),nocard:!R.C,etui:R.err==='etui'}", "GC.p[R.step]={o:R.o,C:R.C||cgDefault(R.o.w,R.o.h),nocard:!R.C}")], 'only': 'impasse'},
     'précision perdue':  {'js': [('return{lr:Math.round(Math.max(l,r)/(l+r)*1000)', 'return{lr:Math.round(Math.max(l,r)/(l+r)*1012)')], 'only': 'precision'},
     'ratio faux':        {'js': [('return{lr:Math.round(Math.max(l,r)/(l+r)*1000)', 'return{lr:Math.round(Math.max(l,r)/(l+r)*1040)')], 'only': 'mesure'},
     'bords grossiers':   {'js': [('  C=cgOrder(cgRefine(o,C,bg,S,thr)||C);', '  C=cgOrder(C);')], 'only': 'mesure'},

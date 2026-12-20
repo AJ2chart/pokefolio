@@ -35,8 +35,8 @@ EXPECT = {
 REF = {
     'dracaufeu-151-recto-toploader.jpg': {'err': 'etui'},
     'dracaufeu-mew-recto-toploader-capture.jpg': {'err': 'etui', 'ok': False},
-    'dracaufeu-obf-recto-toploader-capture.jpg': {'err': 'recule', 'ok': True},   # 20 déc., A-1 : mesurée à tort (lignes par défaut) → « recule », accepté par l'utilisateur
-    'dracaufeu-obf-recto-toploader.webp': {'err': 'small', 'ok': False},
+    'dracaufeu-obf-recto-toploader-capture.jpg': {'err': 'nocard', 'ok': True},   # A-1 : mesurée à tort → « recule » (accepté) ; A4 : → coins à la main
+    'dracaufeu-obf-recto-toploader.webp': {'err': 'nocard', 'ok': True},   # 20 déc., A4 : tache = haut de la carte seul (pas « trop petite ») → coins à la main
     'dracaufeu-obf-verso-capture.jpg': {},   # 20 déc., A1 : bandes de la capture retirées → mesurée (était « flou ») ; sans bordure (lot B)
     'dracolosse-asc-recto-fond-blanc-capture.jpg': {'cerr': 0.03, 'dc': 0.72},
     'dracolosse-asc-recto-fond-sombre-capture.jpg': {'cerr': 11.39, 'dc': 48.4},
@@ -166,6 +166,18 @@ def body(s, only):
     ex = [(f, r) for f, r, e in rows if e]
     print(f"INFO bilan : {sum(1 for _, r, _ in rows if not r['err'])}/{n} mesurées ; contours justes (≤ {CTOL} %) {cj}/"
           f"{sum(1 for f, _, _ in rows if (REFS.get(f) or {}).get('reference'))} ; attendus du brief tenus {sum(1 for _, r in ex if r['ok'])}/{len(ex)}", flush=True)
+    # A5 (20 déc. 2026) : chaque photo du brief analysée 5 fois dans chaque mode (photos du vendeur, carte en main) → toujours le même
+    # résultat dans un mode, et les mêmes chiffres dans les deux (à la marge annoncée près) ; seul écart permis : carte en main, un contour
+    # au bord de la photo donne « Recule un peu » (conseil valable quand on tient la carte), là où la photo du vendeur est prise telle quelle
+    for f in PHOTOS:
+        if f.startswith('etuis/') or (only and not f.startswith(only)): continue
+        res = {m: [pg.evaluate(ANALYZE, [f'{ORIGIN}/tests/photos/retex2/{f}', m, None]) for _ in range(5)] for m in ('photo', 'main')}
+        key = lambda r: r['err'] or (r['lr'], r['tb'], r['u'], r['nb'])
+        same = all(len({key(r) for r in res[m]}) == 1 for m in res)
+        a, b = res['photo'][0], res['main'][0]
+        if a['err'] or b['err']: agree = key(a) == key(b) or b['err'] == 'recule'
+        else: agree = abs(a['lr'] - b['lr']) <= 10 * min(a['u'], b['u']) and abs(a['tb'] - b['tb']) <= 10 * min(a['u'], b['u'])
+        s.check(same and agree, f"{f}: 5 analyses par mode, même résultat ; vendeur {key(a)} · en main {key(b)}")
     s.check(not errs, 'aucune erreur de script ' + ' | '.join(errs)[:300])
     ctx.close()
 
@@ -175,5 +187,7 @@ if __name__ == '__main__':
         'cote':   {'js': [("return{C:gcSideFix(o,f.corners)};", "return{C:f.corners};")]},   # A3 : côté sur l'ombre du scan gardé
         'etui':   {'js': [("if(k.etui)return{C:k.C,etui:true};", "if(k.etui)return r;")]},   # A6 : carte trouvée dans l'étui ignorée
         'paroi':  {'js': [("if(!etui)cs=cs.map(()=>[0]);", "cs=cs.map(()=>[0]);")]},   # A6 : bande sombre de la paroi jamais franchie
+        'fragment': {'js': [("if(f.err==='small'&&f.corners&&!gcCardLike(f.corners))", "if(0)")]},   # A4 : bout de carte pris pour une carte trop petite
+        'bandes-main': {'js': [("  if(!opt.crop){const B=gcBars(o);", "  if(opt.photo&&!opt.crop){const B=gcBars(o);")]},   # A5 : captures traitées seulement en photo fournie
         'propor': {'js': [("if(d.p)y1=y0+(x1-x0)/C.asp;", "if(d.p)y1=y0+(x1-x0)/C.asp*1.03;")]},   # A6 : bas déduit des proportions faussé
     })
