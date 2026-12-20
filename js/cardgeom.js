@@ -435,6 +435,151 @@ function cgRim(o,C){
   }
   return Math.max(...ws)<=1.8*Math.min(...ws);
 }
+/* ---------- carte dans un étui (photos du vendeur, RETEX 2 lot A-2, 20 déc. 2026) ----------
+   Toploader, pochette : les bords de l'étui sont parallèles à ceux de la carte. Leurs directions (points de fuite des droites
+   dominantes, caméra de champ CG_CASE.fov) redressent toute la photo : la carte y devient un rectangle droit aux proportions
+   CG_CASE.asp. 1) rectangle aux bords les plus nets, aux bonnes proportions, aux coins arrondis (le coin de ses 4 angles a la
+   couleur du dehors) ; 2) côté par côté, la bande sombre que la paroi de l'étui fait autour de la carte est franchie jusqu'à la
+   montée nette vers la bordure de la carte ; un côté sans bord visible (bordure sombre contre la bande) est déduit des
+   proportions ; 3) chaque côté est affiné point par point. Réglé sur tests/retex2_t.py (20 photos de etuis/). */
+const CG_CASE={band:2,fov:66,asp:0.7175,step:2,K:8,dark:15,gr:8,rise:10,maxr:3.5,rankp:0.5,predp:1,aspp:1,refw:0.6,rg:12};
+// plus petit vecteur propre d'une matrice 3 × 3 symétrique (Jacobi)
+function cgEig3min(M){
+  const A=M.map(r=>[...r]),V=[[1,0,0],[0,1,0],[0,0,1]];
+  for(let it=0;it<30;it++){let p=0,q=1;for(const[i,j]of[[0,2],[1,2]])if(Math.abs(A[i][j])>Math.abs(A[p][q])){p=i;q=j}
+    if(Math.abs(A[p][q])<1e-12)break;
+    const th=0.5*Math.atan2(2*A[p][q],A[q][q]-A[p][p]),c=Math.cos(th),s=Math.sin(th);
+    for(let k=0;k<3;k++){const a=A[k][p],b=A[k][q];A[k][p]=c*a-s*b;A[k][q]=s*a+c*b}
+    for(let k=0;k<3;k++){const a=A[p][k],b=A[q][k];A[p][k]=c*a-s*b;A[q][k]=s*a+c*b}
+    for(let k=0;k<3;k++){const a=V[k][p],b=V[k][q];V[k][p]=c*a-s*b;V[k][q]=s*a+c*b}}
+  let m=0;for(let i=1;i<3;i++)if(A[i][i]<A[m][m])m=i;
+  return[V[0][m],V[1][m],V[2][m]];
+}
+const cgX3=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+// photo → vue redressée {img (RVB), L (gris), w, h, fwd(i, j) → point de la photo} ; null sans assez de droites
+function cgCaseView(o){
+  const G=cgGray(o,560),E=cgEdges(G),Ls=cgLines(G,E,60),s=G.s,w=o.w,h=o.h,f=Math.max(w,h)/2/Math.tan(CG_CASE.fov*Math.PI/360);
+  const V=Ls.filter(l=>Math.min(l.k,180-l.k)<20),H=Ls.filter(l=>Math.abs(l.k-90)<20);if(V.length<2||!H.length)return null;
+  const M=[[0,0,0],[0,0,0],[0,0,0]];for(const l of V){const a=[l.c,l.s,-l.r*s];for(let i=0;i<3;i++)for(let j=0;j<3;j++)M[i][j]+=l.v*a[i]*a[j]}
+  const v2=cgEig3min(M),Ki=p=>[(p[0]-w/2*p[2])/f,(p[1]-h/2*p[2])/f,p[2]];
+  // droite des points orthogonaux à v2 (ω v2, ω = Kiᵀ Ki), coupée par la droite presque horizontale la plus forte : v1
+  const k2=Ki(v2),lo=[k2[0]/f,k2[1]/f,-w/2/f*k2[0]-h/2/f*k2[1]+k2[2]],lh=H.reduce((a,b)=>b.v>a.v?b:a),v1=cgX3([lh.c,lh.s,-lh.r*s],lo);
+  const nz=v=>{const m=Math.hypot(...v)||1;return v.map(x=>x/m)};
+  let d1=nz(Ki(v1)),d2=nz(Ki(v2));if(d1[0]<0)d1=d1.map(x=>-x);if(d2[1]<0)d2=d2.map(x=>-x);
+  const dd=d2[0]*d1[0]+d2[1]*d1[1]+d2[2]*d1[2];d2=nz(d2.map((x,i)=>x-dd*d1[i]));
+  const st=Math.max(CG_CASE.step,Math.ceil(Math.max(w,h)/1200)),u0=-0.5*w,v0=-0.5*h,W=Math.floor(w/st),Hh=Math.floor(h/st);
+  const fwd=(i,j)=>{const u=u0+i*st,v=v0+j*st,X=(u*d1[0]+v*d2[0])/f,Y=(u*d1[1]+v*d2[1])/f,Z=1+(u*d1[2]+v*d2[2])/f;return Z>0.05?[f*X/Z+w/2,f*Y/Z+h/2]:null};
+  const img=new Float32Array(W*Hh*3),L=new Float32Array(W*Hh),px=[0,0,0];
+  for(let j=0;j<Hh;j++)for(let i=0;i<W;i++){const p=fwd(i,j),k=j*W+i;if(!p)continue;cgAt(o,p[0]+0.5,p[1]+0.5,px);
+    img[3*k]=px[0];img[3*k+1]=px[1];img[3*k+2]=px[2];L[k]=0.299*px[0]+0.587*px[1]+0.114*px[2]}
+  return{img,L,w:W,h:Hh,fwd};
+}
+const cgCI=(v,n)=>Math.min(n-1,Math.max(0,Math.round(v)));
+// pics d'un profil : les n plus grandes valeurs absolues, à plus de sep l'une de l'autre
+function cgPeaks(p,a0,a1,n,sep=4){const a=Array.from(p.slice(a0,a1),Math.abs),out=[];
+  for(let k=0;k<n;k++){let b=-1,bv=0;for(let i=0;i<a.length;i++)if(a[i]>bv){bv=a[i];b=i}if(b<0)break;out.push(b+a0);for(let i=Math.max(0,b-sep);i<=Math.min(a.length-1,b+sep);i++)a[i]=0}
+  return out}
+// note d'un rectangle r = [xl, xr, yt, yb] de la vue redressée : bords nets et cohérents, coins arrondis, proportions, taille
+function cgCaseScore(R,r){
+  const[xl,xr,yt,yb]=r,mm=(yb-yt)/88,{w,h,img}=R;if(mm<1.5)return null;
+  const S=[[0,xl,1,yt,yb],[0,xr,-1,yt,yb],[1,yt,1,xl,xr],[1,yb,-1,xl,xr]].map(([ax,pos,inw,lo,hi])=>{
+    const band=(o0,o1)=>{const c=[];for(let t=0;t<30;t++){const tt=Math.trunc(lo+0.12*(hi-lo)+(0.76*(hi-lo))*t/29),m=[0,0,0];let n=0;
+        for(let o=o0;o<o1;o+=Math.max(1,mm*0.2)){const x=ax?cgCI(tt,w):cgCI(pos+inw*o,w),y=ax?cgCI(pos+inw*o,h):cgCI(tt,h),k=3*(y*w+x);m[0]+=img[k];m[1]+=img[k+1];m[2]+=img[k+2];n++}
+        c.push(m.map(v=>v/n))}return c};
+    const bi=band(0.3*mm,1.2*mm),bo=band(-1.2*mm,-0.3*mm),lu=c=>0.299*c[0]+0.587*c[1]+0.114*c[2],stp=bi.map((c,i)=>lu(c)-lu(bo[i]));
+    const mean=stp.reduce((a,b)=>a+b,0)/stp.length,abs=stp.reduce((a,b)=>a+Math.abs(b),0)/stp.length;
+    return{st:cgMedian(stp),coh:Math.abs(mean)/(abs+1e-6),bin:[0,1,2].map(q=>cgMedian(bi.map(c=>c[q]))),bout:[0,1,2].map(q=>cgMedian(bo.map(c=>c[q])))}});
+  let csc=0;
+  for(const[cx,cy,sx,sy,a,b]of[[xl,yt,1,1,0,2],[xr,yt,-1,1,1,2],[xr,yb,-1,-1,1,3],[xl,yb,1,-1,0,3]]){const p=[0,0,0];
+    for(const d of[0.25,0.4])for(const e of[0.25,0.4]){const k=3*(cgCI(cy+sy*e*mm,h)*w+cgCI(cx+sx*d*mm,w));for(let q=0;q<3;q++)p[q]+=img[k+q]/4}
+    const inn=[0,1,2].map(q=>(S[a].bin[q]+S[b].bin[q])/2),out=[0,1,2].map(q=>(S[a].bout[q]+S[b].bout[q])/2),di=cgDist(p,inn),dout=cgDist(p,out);
+    csc+=(di-dout)/(di+dout+1e-6)/4}
+  const ssc=S.reduce((a,s)=>a+Math.min(1,Math.abs(s.st)/40)*s.coh,0)/4,asp=(xr-xl)/(yb-yt);
+  return ssc+0.6*csc-Math.abs(asp-CG_CASE.asp)/0.02*0.3+(xr-xl)*(yb-yt)/(w*h);
+}
+// meilleur rectangle de la vue : pics des profils de gradient (lignes du milieu de init, ou de la photo), combinaisons aux bonnes
+// proportions (le 4ᵉ côté peut être déduit)
+function cgCaseSearch(R,init){
+  const{w,h,L}=R,A=CG_CASE.asp,K=CG_CASE.K;let r0,r1,c0,c1,xm,ym;
+  if(!init){r0=Math.trunc(0.3*h);r1=Math.trunc(0.7*h);c0=Math.trunc(0.3*w);c1=Math.trunc(0.7*w);xm=w/2;ym=h/2}
+  else{const[xl,xr,yt,yb]=init;r0=Math.trunc(yt+0.12*(yb-yt));r1=Math.trunc(yb-0.12*(yb-yt));c0=Math.trunc(xl+0.12*(xr-xl));c1=Math.trunc(xr-0.12*(xr-xl));xm=(xl+xr)/2;ym=(yt+yb)/2}
+  r0=Math.max(0,r0);r1=Math.min(h,r1);c0=Math.max(0,c0);c1=Math.min(w,c1);
+  const Px=new Float32Array(w),Py=new Float32Array(h);
+  for(let y=r0;y<r1;y++)for(let x=1;x<w-1;x++)Px[x]+=(L[y*w+x+1]-L[y*w+x-1])/(r1-r0);
+  for(let y=1;y<h-1;y++)for(let x=c0;x<c1;x++)Py[y]+=(L[(y+1)*w+x]-L[(y-1)*w+x])/(c1-c0);
+  const G=cgPeaks(Px,0,Math.trunc(xm),K),D=cgPeaks(Px,Math.trunc(xm),w,K),T=cgPeaks(Py,0,Math.trunc(ym),K),B=cgPeaks(Py,Math.trunc(ym),h,K);
+  let best=null;const tryR=r=>{const s=cgCaseScore(R,r);if(s!=null&&(!best||s>best.s))best={s,r}};
+  for(const xl of G)for(const xr of D){const wd=xr-xl;if(wd<0.2*w)continue;
+    for(const yt of T){for(const yb of[...B.filter(b=>Math.abs((b-yt)*A/wd-1)<0.03),yt+wd/A])if(yb<h)tryR([xl,xr,yt,yb])}
+    for(const yb of B){const yt=yb-wd/A;if(yt>=0)tryR([xl,xr,yt,yb])}}
+  return best;
+}
+// luminosité médiane le long du côté k (gauche, droit, haut, bas) de r, à la distance d (px, vers l'intérieur), d de d0 à d1
+function cgCaseSide(R,r,k,d0,d1){
+  const[xl,xr,yt,yb]=r,{w,h,L}=R,[ax,pos,inw,lo,hi]=[[0,xl,1,yt,yb],[0,xr,-1,yt,yb],[1,yt,1,xl,xr],[1,yb,-1,xl,xr]][k],ts=[],ds=[],p=[];
+  for(let t=0;t<40;t++)ts.push(Math.trunc(lo+0.12*(hi-lo)+0.76*(hi-lo)*t/39));
+  for(let d=d0;d<=d1;d++){ds.push(d);p.push(cgMedian(ts.map(t=>ax?L[cgCI(pos+inw*d,h)*w+cgCI(t,w)]:L[cgCI(t,h)*w+cgCI(pos+inw*d,w)])))}
+  return{ds,p};
+}
+// côté par côté : bords candidats vers l'intérieur (px), du plus extérieur au plus intérieur ; [0] = rien à franchir
+function cgCaseInward(R,r){
+  const mm=(r[3]-r[2])/88,C=CG_CASE;
+  return[0,1,2,3].map(k=>{const{ds,p}=cgCaseSide(R,r,k,Math.trunc(-1.5*mm),Math.trunc(5.5*mm)),n=p.length,g=new Float32Array(n);
+    for(let i=2;i<n-2;i++)g[i]=(p[i+1]+p[i+2]-p[i-1]-p[i-2])/2;
+    const o=cgMedian(p.filter((_,i)=>ds[i]<-0.3*mm));let im=-1;
+    for(let i=0;i<n;i++)if(ds[i]>=0.1*mm&&ds[i]<=2.5*mm&&(im<0||p[i]<p[im]))im=i;
+    if(im<0||o-p[im]<=C.dark)return[0];
+    const cs=[];
+    for(let i=im+1;i<n-2;i++){if(ds[i]>ds[im]+C.maxr*mm)break;
+      if(g[i]>=C.gr&&g[i]>=g[i-1]&&g[i]>=g[i+1]&&p[Math.min(n-1,i+Math.trunc(0.5*mm))]-p[im]>=C.rise){
+        const a=g[i-1],b=g[i],c=g[i+1],den=a-2*b+c,f=den<0?0.5*(a-c)/den:0;cs.push(ds[i]+Math.max(-0.5,Math.min(0.5,f)))}}
+    return cs})}
+// une combinaison des bords candidats (un côté au plus déduit des proportions, de préférence le bas, que l'étui cache le plus
+// souvent) : la plus proche de 63/88, aux bords les plus extérieurs
+function cgCaseReconcile(r,cands){
+  const[xl,xr,yt,yb]=r,C=CG_CASE,opt=cands.map(cs=>[...cs.map((c,i)=>({c,i})),{c:null,i:9,p:true}]);let best=null;
+  for(const a of opt[0])for(const b of opt[1])for(const c of opt[2])for(const d of opt[3]){const t=[a,b,c,d],np=t.filter(x=>x.p).length;if(np>1)continue;
+    let x0=xl+(a.c||0),x1=xr-(b.c||0),y0=yt+(c.c||0),y1=yb-(d.c||0);
+    if(a.p)x0=x1-(y1-y0)*C.asp;if(b.p)x1=x0+(y1-y0)*C.asp;if(c.p)y0=y1-(x1-x0)/C.asp;if(d.p)y1=y0+(x1-x0)/C.asp;
+    const err=Math.abs((x1-x0)/(y1-y0)-C.asp)/C.asp*88,pen=t.reduce((s,x,k)=>s+(x.p?C.predp+(k<3?0.2:0):Math.min(x.i,3)*C.rankp),0)+C.aspp*(err<1e-6?0:err);
+    if(!best||pen<best.pen)best={pen,r:[x0,x1,y0,y1],kinds:t.map((x,k)=>x.p?'deduit':cands[k].length===1&&cands[k][0]===0?'plat':'monte')}}
+  return best;
+}
+// chaque côté affiné point par point (40 profils, passage le plus net dans le bon sens à ± refw mm) → 4 droites → 4 coins de la vue
+function cgCaseRefine(R,r,kinds){
+  const[xl,xr,yt,yb]=r,{w,h,L}=R,mm=(yb-yt)/88,C=CG_CASE,lines=[];let nl=0;
+  const at=(x,y)=>{x=Math.min(w-1.001,Math.max(0,x));y=Math.min(h-1.001,Math.max(0,y));const x0=Math.trunc(x),y0=Math.trunc(y),fx=x-x0,fy=y-y0,i=y0*w+x0;
+    return L[i]*(1-fx)*(1-fy)+L[i+1]*fx*(1-fy)+L[i+w]*(1-fx)*fy+L[i+w+1]*fx*fy};
+  [[0,xl,1,yt,yb],[0,xr,-1,yt,yb],[1,yt,1,xl,xr],[1,yb,-1,xl,xr]].forEach(([ax,pos,inw,lo,hi],k)=>{
+    const base=ax?{mx:(xl+xr)/2,my:pos,dx:1,dy:0}:{mx:pos,my:(yt+yb)/2,dx:0,dy:1};
+    if(kinds[k]==='deduit'){lines.push(base);return}
+    const offs=[];for(let o=-1.4*mm;o<1.6*mm;o+=0.5)offs.push(o);
+    const ts=[];for(let t=0;t<40;t++)ts.push(lo+0.1*(hi-lo)+0.8*(hi-lo)*t/39);
+    const Pr=ts.map(t=>offs.map(o=>ax?at(t,pos+inw*o):at(pos+inw*o,t)));
+    const inn=cgMedian(Pr.flatMap(p=>p.filter((_,i)=>offs[i]>0.6*mm&&offs[i]<1.4*mm))),out=cgMedian(Pr.flatMap(p=>p.filter((_,i)=>offs[i]<-0.6*mm)));
+    const sg=kinds[k]==='monte'||inn>=out?1:-1,pts=[];
+    Pr.forEach((p,j)=>{const n=p.length,g=new Float32Array(n);for(let i=2;i<n-2;i++)g[i]=sg*(p[i+1]+p[i+2]-p[i-1]-p[i-2]);
+      let bi=-1;for(let i=0;i<n;i++)if(Math.abs(offs[i])<=C.refw*mm&&(bi<0||g[i]>g[bi]))bi=i;
+      if(bi<1||bi>=n-1||g[bi]<C.rg)return;
+      const a=g[bi-1],b=g[bi],c=g[bi+1],den=a-2*b+c,f=den<0?0.5*(a-c)/den:0,o=offs[bi]+0.5*Math.max(-0.5,Math.min(0.5,f));
+      pts.push(ax?[ts[j],pos+inw*o]:[pos+inw*o,ts[j]])});
+    if(pts.length<15)lines.push(base);else{lines.push(cgFitLine(pts));nl++}});
+  const Q=[cgCross(lines[0],lines[2]),cgCross(lines[1],lines[2]),cgCross(lines[1],lines[3]),cgCross(lines[0],lines[3])];
+  return Q.some(q=>!q)?null:{Q,nl};
+}
+// photo → {C (coins dans la photo), sides (combien franchissent une bande sombre), pen, nl} ou null
+function cgCase(o){
+  const R=cgCaseView(o);if(!R)return null;
+  let b=cgCaseSearch(R,null);if(!b)return null;
+  b=cgCaseSearch(R,b.r)||b;
+  // étui : au moins 2 côtés parmi gauche, droit et haut franchissent une bande sombre étroite (la paroi du toploader) ; sinon (carte
+  // nue sur un fond clair, sa bordure sombre ressemble à une bande) rien n'est franchi
+  let cs=cgCaseInward(R,b.r);const mm=(b.r[3]-b.r[2])/88,etui=cs.slice(0,3).filter(c=>c.length&&c[0]>0&&c[0]<=CG_CASE.band*mm).length>=2;
+  if(!etui)cs=cs.map(()=>[0]);
+  const rc=cgCaseReconcile(b.r,cs),F=rc&&cgCaseRefine(R,rc.r,rc.kinds);if(!F)return null;
+  const C=F.Q.map(([i,j])=>R.fwd(i,j));if(C.some(p=>!p))return null;
+  return{C:C.map(([x,y])=>[x+0.5,y+0.5]),etui,kinds:rc.kinds,pen:rc.pen,nl:F.nl,score:b.s};
+}
 // la carte tournée d'un demi-tour (photo prise à l'envers) : mêmes coins, dans l'autre sens
 const cgTurn=C=>[C[2],C[3],C[0],C[1]];
 // rectangle centré aux proportions d'une carte (coins à placer à la main quand rien n'est trouvé)

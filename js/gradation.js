@@ -204,6 +204,21 @@ function gcFind(o,opt={}){
   // capture d'écran d'une annonce (photos du vendeur) : bandes noires retirées, carte cherchée dans l'image, coins remis sur la photo
   if(opt.photo&&!opt.crop){const B=gcBars(o);if(B){const c={d:o.d.slice(B.y0*o.w*4,B.y1*o.w*4),w:o.w,h:B.y1-B.y0},r=gcFind(c,{...opt,crop:true});
     return r.C?{...r,C:r.C.map(([x,y])=>[x,y+B.y0])}:r}}
+  const r=gcFindBase(o,opt);
+  return opt.photo?gcCaseFind(o,r):r;
+}
+// carte dans un étui, photos du vendeur (RETEX 2, lot A6, 20 déc. 2026 : on mesure au lieu de refuser) : cgCase trouve la carte dans
+// le toploader. Bande sombre de la paroi franchie (signature sûre d'un étui) : sa carte est retenue. Sans cette signature, seulement
+// à la place d'un refus, avec 4 côtés nets et loin du bord de la photo (sinon c'est le contour de l'étui lui-même, ou de la photo).
+const GC_CASE_EDGE=0.05;
+function gcCaseFind(o,r){
+  const k=cgCase(o);if(!k||k.nl<3)return r;
+  if(k.etui)return{C:k.C,etui:true};
+  const far=k.C.every(([x,y])=>Math.min(x,y,o.w-x,o.h-y)>=Math.min(o.w,o.h)*GC_CASE_EDGE);
+  return(r.err||r.nocard)&&k.nl===4&&k.pen===0&&far?{C:k.C,etui:true}:r;
+}
+// détection sans étui (photo ou carte en main) : {C}, {C, nocard} ou {err}
+function gcFindBase(o,opt){
   let f=cgFindCard(o),d=null;
   // fond en bois ou à motifs (retour du 3 déc. : « Carte coupée ou introuvable ») : la tache de couleur touche le bord de la photo ; la
   // détection par les bords du scan prend alors le relais, précisée sur la photo entière. Carte dans un étui transparent : le plastique

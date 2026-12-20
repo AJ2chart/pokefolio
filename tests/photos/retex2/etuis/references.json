@@ -1,5 +1,5 @@
 {
- "note": "Coins de la carte (pas de l'étui), placés par Claude le 20 déc. 2026 (à l'œil, puis calés sur les bords nets), à valider par l'utilisateur sur la planche. Ordre : haut-gauche, haut-droit, bas-droit, bas-gauche ; pixels du fichier. 20 déc. : 13 contours de Claude validés par l'utilisateur ; les 7 autres (02, 03, 06, 07, 14, 16, 20) placés par l'utilisateur dans le labo (labo-2026-12-20-etuis.json, coins remis à la taille des fichiers).",
+ "note": "Coins de la carte (pas de l'étui), placés par Claude le 20 déc. 2026 (à l'œil, puis calés sur les bords nets), à valider par l'utilisateur sur la planche. Ordre : haut-gauche, haut-droit, bas-droit, bas-gauche ; pixels du fichier. 20 déc. : 13 contours de Claude validés par l'utilisateur ; les 7 autres (02, 03, 06, 07, 14, 16, 20) placés par l'utilisateur dans le labo (labo-2026-12-20-etuis.json, coins remis à la taille des fichiers). 20 déc. (A-2) : 11 et 12 recalés par Claude (contour précédent en partie sur l'illustration), à valider.",
  "photos": {
   "01-psykokwak-toploader.jpg": {
    "coins": [
@@ -226,44 +226,46 @@
   "11-zekrom-toploader.jpg": {
    "coins": [
     [
-     238.0,
-     379.9
+     236.6,
+     368.5
     ],
     [
-     1368.2,
-     430.8
+     1368.7,
+     423.2
     ],
     [
-     1296.4,
-     1858.1
+     1296.6,
+     1923.4
     ],
     [
-     224.4,
-     1925.0
+     225.7,
+     1923.4
     ]
    ],
-   "valide": true
+   "valide": false,
+   "source": "Claude, recalé le 20 déc. (A-2) sur les bords nets de la photo redressée : coin bas-droit sur l'illustration ; à valider"
   },
   "12-plumeline-toploader.jpg": {
    "coins": [
     [
-     185.4,
-     310.0
+     172.6,
+     314.8
     ],
     [
-     1287.9,
-     306.2
+     1353.0,
+     296.5
     ],
     [
-     1275.6,
-     1811.3
+     1321.6,
+     1872.7
     ],
     [
-     216.2,
-     1824.7
+     237.7,
+     1869.2
     ]
    ],
-   "valide": true
+   "valide": false,
+   "source": "Claude, recalé le 20 déc. (A-2) sur les bords nets de la photo redressée : côtés droit et bas sur l'illustration, bas déduit des proportions (bord invisible) ; à valider"
   },
   "13-zeraora-toploader.jpg": {
    "coins": [

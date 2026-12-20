@@ -47,27 +47,28 @@ REF = {
     'pikachu-asc-recto-biais-capture.jpg': {},
     'pikachu-asc-recto-capture.jpg': {'cerr': 1.38, 'dc': 7.37},   # 20 déc., A1 : 6,65 → 1,38 %
     'pikachu-asc-verso-capture.jpg': {},
-    # étuis (20 déc., moteur de départ de A-2) : refus, ou coins à la référence (cerr, %) et centrage dû au contour (dc, points)
+    # étuis (20 déc., A-2 : carte cherchée dans l'étui, cgCase) : coins à la référence (cerr, %) et centrage dû au contour (dc, points) ;
+    # au départ de A-2 : 11 refusées (« étui », « coupée »), 9 mesurées de 3,9 à 13,8 % (01 et 05 : inchangées, contour mêlé de l'ancien moteur)
     'etuis/01-psykokwak-toploader.jpg': {'cerr': 3.86, 'dc': 8.55},
-    'etuis/02-mega-lucario-toploader.jpg': {'err': 'cut'},
-    'etuis/03-mega-dracolosse-1-toploader.jpg': {'err': 'cut'},
-    'etuis/04-victini-toploader.jpg': {'err': 'etui'},
+    'etuis/02-mega-lucario-toploader.jpg': {'cerr': 1.79, 'dc': 10.7},
+    'etuis/03-mega-dracolosse-1-toploader.jpg': {'cerr': 1.59, 'dc': 5.36},
+    'etuis/04-victini-toploader.jpg': {'cerr': 0.15, 'dc': 0.79},
     'etuis/05-elekable-toploader.jpg': {'cerr': 3.96, 'dc': 19.28},
-    'etuis/06-mega-dracolosse-2-toploader.jpg': {'err': 'cut'},
-    'etuis/07-mega-brutalibre-toploader.jpg': {'err': 'etui'},
-    'etuis/08-raikou-toploader.jpg': {'err': 'cut'},
-    'etuis/09-metalosse-toploader.jpg': {'err': 'etui'},
-    'etuis/10-metamorph-toploader.jpg': {'err': 'etui'},
-    'etuis/11-zekrom-toploader.jpg': {'err': 'etui'},
-    'etuis/12-plumeline-toploader.jpg': {'err': 'etui'},
-    'etuis/13-zeraora-toploader.jpg': {'err': 'etui'},
-    'etuis/14-mega-sarmurai-toploader.jpg': {'cerr': 12.97, 'dc': 27.41},
-    'etuis/15-mega-dracaufeu-x-toploader.jpg': {'cerr': 12.26, 'dc': 98.94},
-    'etuis/16-pikachu-ex-1-toploader.jpg': {'cerr': 13.07, 'dc': 46.7},
-    'etuis/17-mew-ex-toploader.jpg': {'cerr': 12.09, 'dc': 38.8},
-    'etuis/18-chochodile-toploader.jpg': {'cerr': 13.81, 'dc': 45.37},
-    'etuis/19-kyogre-toploader.jpg': {'err': 'etui'},
-    'etuis/20-pikachu-ex-2-toploader.jpg': {'cerr': 8.03, 'dc': 2.33},
+    'etuis/06-mega-dracolosse-2-toploader.jpg': {'cerr': 2.11, 'dc': 5.85},
+    'etuis/07-mega-brutalibre-toploader.jpg': {'cerr': 0.95, 'dc': 4.27},
+    'etuis/08-raikou-toploader.jpg': {'cerr': 0.18, 'dc': 0.69},
+    'etuis/09-metalosse-toploader.jpg': {'cerr': 0.2, 'dc': 0.95},
+    'etuis/10-metamorph-toploader.jpg': {'cerr': 0.12, 'dc': 0.91},
+    'etuis/11-zekrom-toploader.jpg': {'cerr': 0.57, 'dc': 0.62},
+    'etuis/12-plumeline-toploader.jpg': {'cerr': 0.74, 'dc': 5.9},
+    'etuis/13-zeraora-toploader.jpg': {'cerr': 0.07, 'dc': 0.79},
+    'etuis/14-mega-sarmurai-toploader.jpg': {'cerr': 0.79, 'dc': 1.72},
+    'etuis/15-mega-dracaufeu-x-toploader.jpg': {'cerr': 1.03, 'dc': 2.96},
+    'etuis/16-pikachu-ex-1-toploader.jpg': {'cerr': 1.42, 'dc': 3.47},
+    'etuis/17-mew-ex-toploader.jpg': {'cerr': 1.26, 'dc': 1.91},
+    'etuis/18-chochodile-toploader.jpg': {'cerr': 0.82, 'dc': 5.4},
+    'etuis/19-kyogre-toploader.jpg': {'cerr': 0.13, 'dc': 0.7},
+    'etuis/20-pikachu-ex-2-toploader.jpg': {'cerr': 0.6, 'dc': 0.65},
 }
 
 # R : coins de référence (pixels du fichier) → aussi la mesure du moteur sur ces coins (rm) ; k : échelle fichier → photo lue
@@ -172,4 +173,7 @@ if __name__ == '__main__':
     main('Banc du RETEX 2 (retex2_t)', body, {
         'bandes': {'js': [("const B=gcBars(o);if(B){", "const B=null;if(B){")]},   # A1 : bandes d'une capture gardées
         'cote':   {'js': [("return{C:gcSideFix(o,f.corners)};", "return{C:f.corners};")]},   # A3 : côté sur l'ombre du scan gardé
+        'etui':   {'js': [("if(k.etui)return{C:k.C,etui:true};", "if(k.etui)return r;")]},   # A6 : carte trouvée dans l'étui ignorée
+        'paroi':  {'js': [("if(!etui)cs=cs.map(()=>[0]);", "cs=cs.map(()=>[0]);")]},   # A6 : bande sombre de la paroi jamais franchie
+        'propor': {'js': [("if(d.p)y1=y0+(x1-x0)/C.asp;", "if(d.p)y1=y0+(x1-x0)/C.asp*1.03;")]},   # A6 : bas déduit des proportions faussé
     })
