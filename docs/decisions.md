@@ -99,6 +99,7 @@ Les décisions qui ne servent plus au quotidien (de plus d'un mois, ou déjà re
 - 20 déc. 2026 — Lot 9, lot A coupé en trois morceaux d'une heure (A-1 : banc, A1, A3 ; A-2 : A2 + A6 ; A-3 : A4, A5). Après A-1, l'utilisateur accepte deux changements du banc sur des photos fausses avant comme après (Dracaufeu OBF en toploader, capture : mesure fausse → « recule » ; Pharamp : contour faux de 22,65 à 27,32 %), traitées dans A-2.
 - 20 déc. 2026 — Banc des étuis (A-2) : l'utilisateur fournit seulement les photos ; Claude place les coins de référence (à l'œil puis précisés sur les bords nets de l'image) et rend une planche des contours que l'utilisateur valide d'un coup d'œil, car c'est plus rapide et plus précis que de placer les coins au doigt.
 - 20 déc. 2026 — A-2 (carte cherchée dans l'étui) : l'utilisateur valide les contours de référence des photos d'étuis 11 et 12 recalés par Claude (l'ancien avait un coin posé sur l'illustration), et juge le résultat beaucoup plus précis ; publication sur `main` toujours soumise à son accord.
+- 20 déc. 2026 — v-192 publiée avec l'accord de l'utilisateur (A-3 : plus d'impasse après un refus de photo, messages « demande au vendeur… », mêmes chiffres dans les deux modes), après le contrôle complet à 0 point.
 
 ## Idées gardées de côté
 - (aucune pour l'instant)
