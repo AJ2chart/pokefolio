@@ -188,6 +188,8 @@ function lbGap(R){
 }
 
 /* ---------- correction à la main : outil des coins de l'app, puis éditeur des lignes de l'app ---------- */
+// des coins ont bougé de plus d'un demi-pixel par rapport à ceux de la mesure automatique (aucun coin automatique : bougé)
+const lbMoved=(C,A)=>!A||C.some((p,i)=>Math.hypot(p[0]-A[i][0],p[1]-A[i][1])>0.5);
 async function lbFix(i,from){
   const R=LB.rows[i],ed=document.getElementById('lbEd'),box=document.getElementById('lbEdBox');
   const p=await lbPixels(R.file);if(p.err)return;const o=p.o;
@@ -207,7 +209,9 @@ async function lbFix(i,from){
     box.querySelectorAll('[data-gccorners]').forEach(b=>b.onclick=()=>corners(m.C));
     box.querySelector('[data-gcnext]').onclick=()=>{
       const L={...F.L},r=gcRatio(L),ml=GC_LINES.some(k=>Math.abs(L[k]-m.L[k])>1e-9);
-      R.ref={lr:r?.lr??null,tb:r?.tb??null,C:m.C,L,manual:true,mc,ml};close()};
+      // coins « corrigés » seulement s'ils ont vraiment bougé ; lignes bougées → verdict « Lignes : fausses » (retour du 20 déc. : bilan à 0/1
+      // alors que 7 photos avaient leurs lignes corrigées)
+      R.ref={lr:r?.lr??null,tb:r?.tb??null,C:m.C,L,manual:true,mc:lbMoved(m.C,R.a.C),ml};if(ml)R.v.l=false;close()};
   };
   const corners=C=>{
     GC=null;box.innerHTML=head('les 4 coins de la carte')+'<div id="lbCorners" class="gc-corners"></div>';
@@ -249,7 +253,7 @@ function lbData(){
       auto:a.err?{err:a.err,coins:lbQ(a.C0)}:{coins:lbQ(a.C),lignes:lbL(a.L),lr:a.lr,tb:a.tb,u:a.u,codes:lbCodes(a),biais:{ang:lbR(a.sk.ang),cotes:lbR(a.sk.side)},
         courbure:lbR(a.curve)},
       verdict:{contour:R.v.c,lignes:R.v.l},
-      reference:R.ref?{coins:lbQ(R.ref.C),lignes:lbL(R.ref.L),lr:R.ref.lr,tb:R.ref.tb,main:R.ref.manual}:null,ecart:lbR(lbGap(R))}})};
+      reference:R.ref?{coins:lbQ(R.ref.C),lignes:lbL(R.ref.L),lr:R.ref.lr,tb:R.ref.tb,main:R.ref.manual,coinsMain:!!R.ref.mc,lignesMain:!!R.ref.ml}:null,ecart:lbR(lbGap(R))}})};
 }
 function lbExport(){
   const blob=new Blob([JSON.stringify(lbData(),null,1)],{type:'application/json'}),a=document.createElement('a');

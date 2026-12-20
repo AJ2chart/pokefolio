@@ -5,8 +5,10 @@ Photos d'annonces eBay testées par l'utilisateur. Brief : `docs/briefs/retex-2.
 - `*-capture.jpg` : capture d'écran de la galerie du téléphone (barre d'état et bandes noires comprises), c'est ce que l'utilisateur a importé.
 - `*.webp` : image d'origine téléchargée depuis eBay (format servi par eBay).
 
-Manquent encore (à ajouter par l'utilisateur) : le recto du Noctali en scan (`noctali-recto-scan`), le verso du Dracaufeu en WebP (`dracaufeu-obf-verso.webp`).
+Manque encore (à ajouter par l'utilisateur) : le verso du Dracaufeu en WebP (`dracaufeu-obf-verso.webp`). Le recto du Noctali en scan est arrivé le 20 déc. (`noctali-recto-scan-capture.jpg`).
 
 ## Verdicts du labo
 
-- `labo-2026-12-20.json` : export du labo de gradation fait par l'utilisateur le 20 déc. 2026 (8 photos, mode photos du vendeur, moteur v-190) : 7 contours jugés faux, 7 références corrigées à la main. Les photos y portent le nom de la galerie du téléphone : `1000003183.webp` = `dracolosse-asc-recto-presentoir.webp` et `1000003179.webp` = `dracaufeu-obf-recto-toploader.webp` (même taille, mêmes mesures automatiques) ; les 5 captures `.jpg` (1220 × 2712) et `1000003158.jpg` ne sont pas encore dans ce dossier (à ajouter par l'utilisateur, puis renommer).
+- `labo-2026-12-20.json` : export brut du labo de gradation fait par l'utilisateur le 20 déc. 2026 (8 photos, mode photos du vendeur, moteur v-190), noms de la galerie du téléphone.
+- `references.json` : le même, rangé par fichier de ce dossier (résultat attendu du banc permanent) : mesure automatique v-190, verdicts, référence corrigée à la main (coins ramenés à la taille du fichier, lignes, G/D et H/B) et `coinsMain` (coins vraiment déplacés). Correspondance : `1000003237` = `pharamp-cri-recto-capture.jpg`, `1000003196` = `dracaufeu-mew-recto-toploader-capture.jpg`, `1000003183` = `dracolosse-asc-recto-presentoir.webp`, `1000003179` = `dracaufeu-obf-recto-toploader.webp`, `1000003167` = `pikachu-asc-recto-capture.jpg`, `1000003165` = `dracolosse-asc-recto-fond-sombre-capture.jpg`, `1000003163` = `dracolosse-asc-recto-fond-blanc-capture.jpg` (contour jugé faux mais coins non déplacés : seules les lignes sont corrigées), `1000003158` = `noctali-recto-scan-capture.jpg` (pas encore jugé).
+- Les captures ont été réduites à l'envoi (1159 × 2576 au lieu de 1220 × 2712) : coins de référence remis à l'échelle ; G/D et H/B inchangés.

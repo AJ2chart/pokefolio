@@ -157,22 +157,33 @@ def bilan(s, pg):
     pg.click('#lbEd [data-gcnext]'); pg.wait_for_selector('#lbEd', state='hidden')
     r = pg.evaluate(f'(()=>{{const R=LB.rows[{bad}];return{{ref:R.ref,a:{{lr:R.a.lr,tb:R.a.tb,L:R.a.L}},gap:lbGap(R)}}}})()')
     ref = r['ref'] or {}
-    s.check(ref.get('manual') and ref.get('mc') and ref.get('ml') and abs(ref['L']['il'] - r['a']['L']['il'] - 12) < 1e-6 and ref['lr'] != r['a']['lr'],
+    s.check(ref.get('manual') and ref.get('ml') and abs(ref['L']['il'] - r['a']['L']['il'] - 12) < 1e-6 and ref['lr'] != r['a']['lr'],
             f'bilan: référence = mesure corrigée à la main (ligne gauche +12 px, G/D {r["a"]["lr"]} → {ref.get("lr")})')
+    # retour du 20 déc. : coins validés sans les bouger → pas « coins corrigés » ; lignes bougées → verdict « Lignes : fausses »
+    s.check(ref.get('mc') is False, f'bilan: coins validés sans les bouger → non comptés comme corrigés (mc {ref.get("mc")})')
+    s.check(pg.evaluate(f'LB.rows[{bad}].v.l') is False, 'bilan: lignes bougées à la main → verdict « Lignes : fausses » mis tout seul')
     want = (abs(r['a']['lr'] - ref.get('lr', 0)) + abs(r['a']['tb'] - ref.get('tb', 0))) / 20
     s.check(r['gap'] is not None and abs(r['gap'] - want) < 1e-9 and r['gap'] > 0, f'bilan: écart = moyenne des écarts G/D et H/B en points ({r["gap"]} ; attendu {want})')
     st = stats(pg); g = (0 + want) / 2
-    s.check(st['c'] == '1/2' and st['l'] == '1/1' and st['gap'] == lbn(g) + ' pt',
+    s.check(st['c'] == '1/2' and st['l'] == '1/2' and st['gap'] == lbn(g) + ' pt',
             f'bilan: 1 contour juste sur 2, écart moyen {g:.2f} pt affiché ({st})')
     s.check('corrigés à la main' in pg.inner_text(row(bad) + '.lb-ref'), 'bilan: la ligne de la photo montre la référence corrigée à la main')
     # même verdict re-touché : effacé
     pg.click(row(ok) + '[data-lbv="l1"]'); st = stats(pg)
-    s.check(st['l'] == '0/0', f'bilan: un second tap sur le même verdict l\'efface ({st})')
+    s.check(st['l'] == '0/1', f'bilan: un second tap sur le même verdict l\'efface ({st})')
     pg.click(row(ok) + '[data-lbv="l1"]')
     # grande vue
     pg.click(row(bad) + '[data-lbzoom]'); pg.wait_for_selector('#lbEd .lb-bigimg', timeout=WAIT)
     s.check('jaune' in pg.inner_text('#lbEd'), 'bilan: grande vue d\'une photo, avec la référence corrigée')
     pg.click('#lbEd [data-lbcancel]')
+    # correction reprise, un coin déplacé au clavier : compté comme « coins corrigés »
+    pg.click(row(bad) + '[data-lbfix]'); pg.wait_for_selector('#lbEd:not([hidden]) #lbCorners .cg-cv', timeout=WAIT)
+    pg.focus('#lbCorners .cg-cv')
+    for _ in range(8): pg.keyboard.press('ArrowRight')
+    pg.click('#lbCorners [data-cgok]'); pg.wait_for_selector('#lbEd #gcCv', timeout=WAIT)
+    pg.click('#lbEd [data-gcnext]'); pg.wait_for_selector('#lbEd', state='hidden')
+    mc = pg.evaluate(f'LB.rows[{bad}].ref.mc')
+    s.check(mc is True and 'coins' in pg.inner_text(row(bad) + '.lb-ref'), f'bilan: un coin déplacé → « coins corrigés à la main » (mc {mc})')
 
 def export(s, pg):
     with pg.expect_download() as d: pg.click('[data-lbexp]')
@@ -183,7 +194,8 @@ def export(s, pg):
     s.check(not re.search(r'data:image|base64|"d":', raw) and len(raw) < 4000 * n, f'export: aucune image dans le fichier ({len(raw)} octets)')
     ex = sum(1 for p in ph if p['verdict']['contour'] is not None)
     refs = [p for p in ph if p['reference']]
-    s.check(ex == 2 and len(refs) == 2 and any(p['reference']['main'] for p in refs) and all('auto' in p and 'ecart' in p for p in ph),
+    s.check(ex == 2 and len(refs) == 2 and any(p['reference']['main'] for p in refs)
+            and all('coinsMain' in p['reference'] and 'lignesMain' in p['reference'] for p in refs) and all('auto' in p and 'ecart' in p for p in ph),
             'export: verdicts, références (dont une corrigée à la main), mesures automatiques et écarts')
     s.check(data['bilan']['cOk'] == 1 and data['bilan']['cN'] == 2, 'export: le bilan du fichier est celui de la page')
 
@@ -223,6 +235,9 @@ def egalite(s, rows):
     ctx.close()
 
 SABOTAGES = {
+    'coins bouges':  {'labo': [("mc:lbMoved(m.C,R.a.C)", "mc:true")], 'only': 'bilan'},
+    'verdict lignes': {'labo': [("if(ml)R.v.l=false;", "")], 'only': 'bilan'},
+    'export main':  {'labo': [(",coinsMain:!!R.ref.mc,lignesMain:!!R.ref.ml}", "}")], 'only': 'export'},
     'sw':          {'sw': [("if (url.pathname.endsWith('/labo.html') || url.pathname.includes('/labo/')) return;", "")], 'only': 'sw'},
     'version':     {'labo': [(".filter(s=>LB_ENGINE.test(s.split('?')[0]))", ".filter(s=>LB_ENGINE.test(s.split('?')[0])).map(s=>s.split('?')[0])")], 'only': 'import'},
     'multiple':    {'labo': [('<input type="file" accept="image/*" multiple id="lbFiles" hidden>', '<input type="file" accept="image/*" id="lbFiles" hidden>')], 'only': 'import'},
