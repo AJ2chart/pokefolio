@@ -201,6 +201,9 @@ function gcWhitening(w,auto){
 // err : 'cut' (carte coupée), 'small', 'etui' (carte dans un étui : mesure incertaine), 'recule' (contour au bord de la photo).
 // Principe (3 déc.) : mieux vaut aucune mesure qu'une mesure fausse.
 function gcFind(o,opt={}){
+  // capture d'écran d'une annonce (photos du vendeur) : bandes noires retirées, carte cherchée dans l'image, coins remis sur la photo
+  if(opt.photo&&!opt.crop){const B=gcBars(o);if(B){const c={d:o.d.slice(B.y0*o.w*4,B.y1*o.w*4),w:o.w,h:B.y1-B.y0},r=gcFind(c,{...opt,crop:true});
+    return r.C?{...r,C:r.C.map(([x,y])=>[x,y+B.y0])}:r}}
   let f=cgFindCard(o),d=null;
   // fond en bois ou à motifs (retour du 3 déc. : « Carte coupée ou introuvable ») : la tache de couleur touche le bord de la photo ; la
   // détection par les bords du scan prend alors le relais, précisée sur la photo entière. Carte dans un étui transparent : le plastique
@@ -223,7 +226,41 @@ function gcFind(o,opt={}){
   // aucune tache assez grande (fond uni sans carte…) : rectangle par défaut et « Carte non trouvée sur la photo : place ses 4 coins. »
   if(f.err==='cut'&&f.area==null)return{C:cgDefault(o.w,o.h),nocard:true};
   if(f.err)return{err:f.err};
-  return{C:f.corners};
+  return{C:gcSideFix(o,f.corners)};
+}
+// un côté décalé (RETEX 2, lot A3, 20 déc. 2026) : sur la carte redressée, trois côtés ont une bande de bordure de la même couleur et
+// le quatrième une autre (l'ombre grise d'un scan sous la bordure jaune) avec un passage net à moins de GC_SIDEFIX.max mm : ce côté
+// est sur le fond, son bord est ramené sur ce passage. Rend les coins corrigés (les mêmes s'il n'y a rien à corriger).
+const GC_SIDEFIX={same:60,odd:120,max:2.5};
+function gcSideFix(o,C){
+  const w=cgWarp(o,C,GC_W,GC_H);if(!w)return C;
+  const s=gcAutoLines(w).bc,K=['l','r','t','b'];if(K.some(k=>!s[k]))return C;
+  const odd=K.filter(k=>K.filter(j=>j!==k).every(j=>cgDist(s[k].bc,s[j].bc)>GC_SIDEFIX.odd));
+  if(odd.length!==1)return C;
+  const k=odd[0],rest=K.filter(j=>j!==k);
+  if(rest.some(a=>rest.some(b=>cgDist(s[a].bc,s[b].bc)>GC_SIDEFIX.same))||s[k].p>GC_SIDEFIX.max*GC_K)return C;
+  // derrière le passage, la couleur de bordure des trois autres côtés (le jaune sous l'ombre du scan) ; sinon c'est une bordure fine
+  // qui laisse voir l'illustration (carte en main, bordure blanche de 1,4 mm décentrée : rien à corriger)
+  const px=[0,0,0],a=[[],[],[]],horiz=k==='l'||k==='r',far=k==='r'||k==='b',len=horiz?GC_W:GC_H,span=horiz?GC_H:GC_W;
+  for(let n=0;n<21;n++){const j=span*(0.2+0.6*n/20);for(let i=s[k].p+0.5*GC_K;i<=s[k].p+1*GC_K;i+=1){const x=far?len-i:i,c=horiz?cgAt(w,x,j,px):cgAt(w,j,x,px);
+    for(let q=0;q<3;q++)a[q].push(c[q])}}
+  if(cgDist(a.map(cgMedian),s[rest[0]].bc)>GC_SIDEFIX.same)return C;
+  const p=s[k].p,Hm=cgHomography(C,GC_W,GC_H),D=C.map(q=>[...q]);
+  if(k==='t'){D[0]=Hm(0,p);D[1]=Hm(GC_W,p)}else if(k==='b'){D[3]=Hm(0,GC_H-p);D[2]=Hm(GC_W,GC_H-p)}
+  else if(k==='l'){D[0]=Hm(p,0);D[3]=Hm(p,GC_H)}else{D[1]=Hm(GC_W-p,0);D[2]=Hm(GC_W-p,GC_H)}
+  return D;
+}
+// capture d'écran (RETEX 2, lot A1, 20 déc. 2026) : en haut et en bas, bandes presque noires (barre d'état, barre de la galerie, bandes
+// du format, quelques icônes claires) au-dessus d'une image claire d'un bord à l'autre (un scan sur fond blanc) : le rectangle blanc
+// du scan, qui touche les bords, était pris pour la carte (« Recule un peu », « étui »). Rend {y0, y1}, les lignes gardées, ou null.
+// Une carte sur fond sombre n'est pas touchée : la 1ʳᵉ ligne gardée doit être claire sur toute la largeur.
+const GC_BAR={dark:40,bar:0.7,clear:0.1,min:0.03};
+function gcBars(o){
+  const d=o.d,W=o.w,H=o.h,dark=y=>{let n=0,c=0;for(let x=0;x<W;x+=2){const i=(y*W+x)*4;c++;if(0.299*d[i]+0.587*d[i+1]+0.114*d[i+2]<GC_BAR.dark)n++}return n/c};
+  const edge=(y,s)=>{while(y>=0&&y<H&&dark(y)>=GC_BAR.bar)y+=s;return y};
+  const t=edge(0,1),b=edge(H-1,-1)+1;
+  const y0=t>=H*GC_BAR.min&&dark(Math.min(H-1,t+2))<=GC_BAR.clear?t:0,y1=H-b>=H*GC_BAR.min&&dark(Math.max(0,b-3))<=GC_BAR.clear?b:H;
+  return(y0||y1<H)&&y1-y0>H*0.3?{y0,y1}:null;
 }
 // coins validés → carte redressée (homographie vers 63 × 88 mm, 1 056 px de haut) et contrôle de la photo : {err 'blur'|'glare'|'cut'} ou {w, q, auto}
 function gcMeasure(o,C){
