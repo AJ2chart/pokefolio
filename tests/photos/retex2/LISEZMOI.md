@@ -17,5 +17,5 @@ Manque encore (à ajouter par l'utilisateur) : le verso du Dracaufeu en WebP (`d
 20 photos de l'utilisateur, cartes en toploader (avec un cadre noir derrière la carte), fond jaune, lumière faible. Nom = numéro + carte.
 Correspondance avec les fichiers envoyés : 01 = 1000003315, 02 = 3314, 03 = 3313, 04 = 3311, 05 = 3310, 06 = 3312, 07 = 3307, 08 = 3309,
 09 = 3308, 10 = 3306, 11 = 3305, 12 = 3304, 13 = 3300, 14 = 3302, 15 = 3303, 16 = 3297, 17 = 3298, 18 = 3295, 19 = 3296, 20 = 3299.
-`references.json` : coins de la carte placés par Claude, à valider par l'utilisateur sur `planche-a-valider.jpg`.
+`references.json` : coins de la carte placés par Claude ; sur `planche-a-valider.jpg`, l'utilisateur en a validé 13 (02, 03, 06, 14, 16, 20 faux, 07 douteux : `valide: false`).
 État de l'app au départ (mode photos du vendeur) : 11 refusées (« étui » ou « coupée »), 9 mesurées avec un contour faux (3,9 à 13,8 % de la hauteur de la carte).
