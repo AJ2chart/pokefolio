@@ -97,6 +97,7 @@ Les décisions qui ne servent plus au quotidien (de plus d'un mois, ou déjà re
 - 19 déc. 2026 — Gradation, mode photos du vendeur (brief `retex-2.md`, A6) : une carte en étui (toploader, pochette, présentoir) est mesurée au lieu d'être refusée, car la plupart des annonces la montrent ainsi ; la marge dépend de la qualité mesurée de la photo, pas de la présence d'un étui, l'objectif étant une précision telle que l'avertissement ne reste que pour les photos de mauvaise qualité.
 - 20 déc. 2026 — Labo de gradation (`labo.html`, RETEX 2 étape 0) mis en ligne sur `main` avec l'accord de l'utilisateur, pour donner les verdicts depuis son téléphone ; l'app elle-même ne change pas (contrôle complet à 0 point).
 - 20 déc. 2026 — Lot 9, lot A coupé en trois morceaux d'une heure (A-1 : banc, A1, A3 ; A-2 : A2 + A6 ; A-3 : A4, A5). Après A-1, l'utilisateur accepte deux changements du banc sur des photos fausses avant comme après (Dracaufeu OBF en toploader, capture : mesure fausse → « recule » ; Pharamp : contour faux de 22,65 à 27,32 %), traitées dans A-2.
+- 20 déc. 2026 — Banc des étuis (A-2) : l'utilisateur fournit seulement les photos ; Claude place les coins de référence (à l'œil puis précisés sur les bords nets de l'image) et rend une planche des contours que l'utilisateur valide d'un coup d'œil, car c'est plus rapide et plus précis que de placer les coins au doigt.
 
 ## Idées gardées de côté
 - (aucune pour l'instant)
