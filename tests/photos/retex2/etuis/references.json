@@ -242,8 +242,8 @@
      1923.4
     ]
    ],
-   "valide": false,
-   "source": "Claude, recalé le 20 déc. (A-2) sur les bords nets de la photo redressée : coin bas-droit sur l'illustration ; à valider"
+   "valide": true,
+   "source": "Claude, recalé le 20 déc. (A-2) sur les bords nets de la photo redressée : coin bas-droit sur l'illustration ; à valider Validé par l'utilisateur le 20 déc. 2026."
   },
   "12-plumeline-toploader.jpg": {
    "coins": [
@@ -264,8 +264,8 @@
      1869.2
     ]
    ],
-   "valide": false,
-   "source": "Claude, recalé le 20 déc. (A-2) sur les bords nets de la photo redressée : côtés droit et bas sur l'illustration, bas déduit des proportions (bord invisible) ; à valider"
+   "valide": true,
+   "source": "Claude, recalé le 20 déc. (A-2) sur les bords nets de la photo redressée : côtés droit et bas sur l'illustration, bas déduit des proportions (bord invisible) ; à valider Validé par l'utilisateur le 20 déc. 2026."
   },
   "13-zeraora-toploader.jpg": {
    "coins": [
