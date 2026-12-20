@@ -1,5 +1,5 @@
 {
- "note": "Coins de la carte (pas de l'étui), placés par Claude le 20 déc. 2026 (à l'œil, puis calés sur les bords nets), à valider par l'utilisateur sur la planche. Ordre : haut-gauche, haut-droit, bas-droit, bas-gauche ; pixels du fichier. 20 déc. : l'utilisateur valide 13 contours ; 02, 03, 06, 14, 16, 20 sont faux et 07 douteux (valide: false), à reprendre.",
+ "note": "Coins de la carte (pas de l'étui), placés par Claude le 20 déc. 2026 (à l'œil, puis calés sur les bords nets), à valider par l'utilisateur sur la planche. Ordre : haut-gauche, haut-droit, bas-droit, bas-gauche ; pixels du fichier. 20 déc. : 13 contours de Claude validés par l'utilisateur ; les 7 autres (02, 03, 06, 07, 14, 16, 20) placés par l'utilisateur dans le labo (labo-2026-12-20-etuis.json, coins remis à la taille des fichiers).",
  "photos": {
   "01-psykokwak-toploader.jpg": {
    "coins": [
@@ -25,44 +25,50 @@
   "02-mega-lucario-toploader.jpg": {
    "coins": [
     [
-     330.1,
-     373.8
+     330.7,
+     381.0
     ],
     [
-     1376.0,
-     421.3
+     1439.2,
+     423.9
     ],
     [
-     1380.8,
-     1795.7
+     1305.8,
+     1853.0
     ],
     [
-     325.7,
-     1791.6
+     329.2,
+     1818.2
     ]
    ],
-   "valide": false
+   "valide": true,
+   "source": "utilisateur (labo, 20 déc.)",
+   "lr": 555,
+   "tb": 576
   },
   "03-mega-dracolosse-1-toploader.jpg": {
    "coins": [
     [
-     419.3,
-     404.1
+     372.5,
+     409.8
     ],
     [
-     1433.2,
-     456.1
+     1428.0,
+     457.6
     ],
     [
-     1351.9,
-     1797.8
+     1340.6,
+     1849.0
     ],
     [
-     399.0,
-     1811.6
+     359.5,
+     1835.0
     ]
    ],
-   "valide": false
+   "valide": true,
+   "source": "utilisateur (labo, 20 déc.)",
+   "lr": 571,
+   "tb": 626
   },
   "04-victini-toploader.jpg": {
    "coins": [
@@ -109,44 +115,50 @@
   "06-mega-dracolosse-2-toploader.jpg": {
    "coins": [
     [
-     241.4,
-     297.8
+     206.8,
+     305.4
     ],
     [
-     1328.8,
-     376.6
+     1399.7,
+     389.4
     ],
     [
-     1345.5,
-     1863.9
+     1253.5,
+     1919.8
     ],
     [
-     221.2,
-     1860.0
+     199.9,
+     1885.1
     ]
    ],
-   "valide": false
+   "valide": true,
+   "source": "utilisateur (labo, 20 déc.)",
+   "lr": 671,
+   "tb": 584
   },
   "07-mega-brutalibre-toploader.jpg": {
    "coins": [
     [
-     208.9,
-     304.6
+     202.7,
+     309.6
     ],
     [
-     1360.1,
-     339.5
+     1354.1,
+     345.9
     ],
     [
-     1314.0,
-     1889.6
+     1310.2,
+     1888.7
     ],
     [
-     211.3,
-     1897.3
+     207.1,
+     1892.4
     ]
    ],
-   "valide": false
+   "valide": true,
+   "source": "utilisateur (labo, 20 déc.)",
+   "lr": 546,
+   "tb": 530
   },
   "08-raikou-toploader.jpg": {
    "coins": [
@@ -277,23 +289,26 @@
   "14-mega-sarmurai-toploader.jpg": {
    "coins": [
     [
-     208.2,
-     266.6
+     214.3,
+     258.6
     ],
     [
-     1341.2,
-     256.4
+     1399.6,
+     282.9
     ],
     [
-     1346.7,
-     1802.5
+     1364.4,
+     1886.2
     ],
     [
-     209.2,
-     1854.0
+     214.1,
+     1883.1
     ]
    ],
-   "valide": false
+   "valide": true,
+   "source": "utilisateur (labo, 20 déc.)",
+   "lr": 532,
+   "tb": 549
   },
   "15-mega-dracaufeu-x-toploader.jpg": {
    "coins": [
@@ -319,23 +334,26 @@
   "16-pikachu-ex-1-toploader.jpg": {
    "coins": [
     [
-     268.0,
-     264.6
+     295.6,
+     274.2
     ],
     [
-     1399.0,
-     314.1
+     1389.5,
+     317.9
     ],
     [
-     1346.6,
-     1809.6
+     1347.6,
+     1817.0
     ],
     [
-     335.5,
-     1803.0
+     274.4,
+     1795.6
     ]
    ],
-   "valide": false
+   "valide": true,
+   "source": "utilisateur (labo, 20 déc.)",
+   "lr": 557,
+   "tb": 585
   },
   "17-mew-ex-toploader.jpg": {
    "coins": [
@@ -403,23 +421,26 @@
   "20-pikachu-ex-2-toploader.jpg": {
    "coins": [
     [
-     258.9,
-     363.6
+     225.8,
+     370.2
     ],
     [
-     1346.7,
-     401.2
+     1340.8,
+     403.5
     ],
     [
-     1291.8,
-     1887.4
+     1287.9,
+     1885.0
     ],
     [
-     219.8,
-     1896.3
+     234.3,
+     1891.7
     ]
    ],
-   "valide": false
+   "valide": true,
+   "source": "utilisateur (labo, 20 déc.)",
+   "lr": 515,
+   "tb": 505
   }
  }
 }
