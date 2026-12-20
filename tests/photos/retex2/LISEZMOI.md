@@ -6,3 +6,7 @@ Photos d'annonces eBay testées par l'utilisateur. Brief : `docs/briefs/retex-2.
 - `*.webp` : image d'origine téléchargée depuis eBay (format servi par eBay).
 
 Manquent encore (à ajouter par l'utilisateur) : le recto du Noctali en scan (`noctali-recto-scan`), le verso du Dracaufeu en WebP (`dracaufeu-obf-verso.webp`).
+
+## Verdicts du labo
+
+- `labo-2026-12-20.json` : export du labo de gradation fait par l'utilisateur le 20 déc. 2026 (8 photos, mode photos du vendeur, moteur v-190) : 7 contours jugés faux, 7 références corrigées à la main. Les photos y portent le nom de la galerie du téléphone : `1000003183.webp` = `dracolosse-asc-recto-presentoir.webp` et `1000003179.webp` = `dracaufeu-obf-recto-toploader.webp` (même taille, mêmes mesures automatiques) ; les 5 captures `.jpg` (1220 × 2712) et `1000003158.jpg` ne sont pas encore dans ce dossier (à ajouter par l'utilisateur, puis renommer).
