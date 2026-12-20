@@ -29,7 +29,7 @@ EXPECT = {
 REF = {
     'dracaufeu-151-recto-toploader.jpg': {'err': 'etui'},
     'dracaufeu-mew-recto-toploader-capture.jpg': {'err': 'etui', 'ok': False},
-    'dracaufeu-obf-recto-toploader-capture.jpg': {'ok': True},
+    'dracaufeu-obf-recto-toploader-capture.jpg': {'err': 'recule', 'ok': True},   # 20 déc., A-1 : mesurée à tort (lignes par défaut) → « recule », accepté par l'utilisateur
     'dracaufeu-obf-recto-toploader.webp': {'err': 'small', 'ok': False},
     'dracaufeu-obf-verso-capture.jpg': {},   # 20 déc., A1 : bandes de la capture retirées → mesurée (était « flou ») ; sans bordure (lot B)
     'dracolosse-asc-recto-fond-blanc-capture.jpg': {'cerr': 0.03},
@@ -37,7 +37,7 @@ REF = {
     'dracolosse-asc-recto-presentoir.webp': {'cerr': 40.84},
     'noctali-recto-scan-capture.jpg': {'lr': 512, 'tb': 522, 'ok': False},   # 20 déc., A1 + A3 : était « étui » ; attendu ≈ 51/49 · 51/49
     'noctali-verso-scan-capture.jpg': {'err': 'glare', 'ok': False},   # 20 déc., A1 : était « recule » ; blanc imprimé pris pour un reflet (A6)
-    'pharamp-cri-recto-capture.jpg': {'cerr': 22.65},
+    'pharamp-cri-recto-capture.jpg': {'cerr': 27.32},   # 20 déc., A-1 : 22,65 → 27,32 % (faux avant comme après), accepté par l'utilisateur
     'pikachu-asc-recto-biais-capture.jpg': {},
     'pikachu-asc-recto-capture.jpg': {'cerr': 1.38},   # 20 déc., A1 : 6,65 → 1,38 %
     'pikachu-asc-verso-capture.jpg': {},
