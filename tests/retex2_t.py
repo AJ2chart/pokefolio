@@ -4,14 +4,20 @@
 # en % de la hauteur de la carte), centrage G/D et H/B, et le résultat attendu du tableau du brief quand il est chiffrable.
 #   REF : état de chaque photo au dernier lot accepté. Une photo qui se dégrade (contour trouvé → refusé, coins plus loin de la
 #   référence, attendu du brief perdu) est une ALERTE ; une photo qui s'améliore est signalée en INFO (mettre REF à jour).
-#   python3 tests/retex2_t.py [--only <début du nom d'une photo>]
+#   Étuis (lot A-2, 20 déc. 2026) : les 20 photos de etuis/ (cartes en toploader, coins de la carte dans etuis/references.json).
+#   Pour chacune : refus ou contour, écart des coins (juste ≤ CTOL %), et écart G/D + H/B (points sur 100) à la mesure du moteur
+#   faite sur les coins de référence (même moteur, seuls les coins changent : c'est l'erreur due au contour).
+#   python3 tests/retex2_t.py [--only <début du nom d'une photo, « etuis/ » pour les étuis>]
 import json, os, re, sys
+import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from commun import ROOT, ORIGIN, SLOW, main
 
 DIR = f'{ROOT}/tests/photos/retex2'
 REFS = json.load(open(f'{DIR}/references.json', encoding='utf-8'))['photos']
-PHOTOS = sorted(f for f in os.listdir(DIR) if re.search(r'\.(jpe?g|png|webp)$', f, re.I))
+REFS.update({'etuis/' + f: {'reference': {'coins': v['coins']}} for f, v in json.load(open(f'{DIR}/etuis/references.json', encoding='utf-8'))['photos'].items()})
+IMG = lambda d: sorted(f for f in os.listdir(d) if re.search(r'\.(jpe?g|png|webp)$', f, re.I) and not f.startswith('planche'))
+PHOTOS = IMG(DIR) + ['etuis/' + f for f in IMG(f'{DIR}/etuis')]
 CTOL = 1.0    # coins « justes » : chacun à moins de 1 % de la hauteur de la carte de la référence (≈ 0,9 mm)
 
 # attendu du brief, vérifiable par la machine : (description, fonction(r) → bool) ; r = résultat de l'analyse
@@ -32,20 +38,63 @@ REF = {
     'dracaufeu-obf-recto-toploader-capture.jpg': {'err': 'recule', 'ok': True},   # 20 déc., A-1 : mesurée à tort (lignes par défaut) → « recule », accepté par l'utilisateur
     'dracaufeu-obf-recto-toploader.webp': {'err': 'small', 'ok': False},
     'dracaufeu-obf-verso-capture.jpg': {},   # 20 déc., A1 : bandes de la capture retirées → mesurée (était « flou ») ; sans bordure (lot B)
-    'dracolosse-asc-recto-fond-blanc-capture.jpg': {'cerr': 0.03},
-    'dracolosse-asc-recto-fond-sombre-capture.jpg': {'cerr': 11.39},
-    'dracolosse-asc-recto-presentoir.webp': {'cerr': 40.84},
+    'dracolosse-asc-recto-fond-blanc-capture.jpg': {'cerr': 0.03, 'dc': 0.72},
+    'dracolosse-asc-recto-fond-sombre-capture.jpg': {'cerr': 11.39, 'dc': 48.4},
+    'dracolosse-asc-recto-presentoir.webp': {'cerr': 40.84, 'dc': 6.27},
     'noctali-recto-scan-capture.jpg': {'lr': 512, 'tb': 522, 'ok': False},   # 20 déc., A1 + A3 : était « étui » ; attendu ≈ 51/49 · 51/49
     'noctali-verso-scan-capture.jpg': {'err': 'glare', 'ok': False},   # 20 déc., A1 : était « recule » ; blanc imprimé pris pour un reflet (A6)
-    'pharamp-cri-recto-capture.jpg': {'cerr': 27.32},   # 20 déc., A-1 : 22,65 → 27,32 % (faux avant comme après), accepté par l'utilisateur
+    'pharamp-cri-recto-capture.jpg': {'cerr': 27.32, 'dc': 99.0},   # 20 déc., A-1 : 22,65 → 27,32 % (faux avant comme après), accepté par l'utilisateur
     'pikachu-asc-recto-biais-capture.jpg': {},
-    'pikachu-asc-recto-capture.jpg': {'cerr': 1.38},   # 20 déc., A1 : 6,65 → 1,38 %
+    'pikachu-asc-recto-capture.jpg': {'cerr': 1.38, 'dc': 7.37},   # 20 déc., A1 : 6,65 → 1,38 %
     'pikachu-asc-verso-capture.jpg': {},
+    # étuis (20 déc., moteur de départ de A-2) : refus, ou coins à la référence (cerr, %) et centrage dû au contour (dc, points)
+    'etuis/01-psykokwak-toploader.jpg': {'cerr': 3.86, 'dc': 8.55},
+    'etuis/02-mega-lucario-toploader.jpg': {'err': 'cut'},
+    'etuis/03-mega-dracolosse-1-toploader.jpg': {'err': 'cut'},
+    'etuis/04-victini-toploader.jpg': {'err': 'etui'},
+    'etuis/05-elekable-toploader.jpg': {'cerr': 3.96, 'dc': 19.28},
+    'etuis/06-mega-dracolosse-2-toploader.jpg': {'err': 'cut'},
+    'etuis/07-mega-brutalibre-toploader.jpg': {'err': 'etui'},
+    'etuis/08-raikou-toploader.jpg': {'err': 'cut'},
+    'etuis/09-metalosse-toploader.jpg': {'err': 'etui'},
+    'etuis/10-metamorph-toploader.jpg': {'err': 'etui'},
+    'etuis/11-zekrom-toploader.jpg': {'err': 'etui'},
+    'etuis/12-plumeline-toploader.jpg': {'err': 'etui'},
+    'etuis/13-zeraora-toploader.jpg': {'err': 'etui'},
+    'etuis/14-mega-sarmurai-toploader.jpg': {'cerr': 12.97, 'dc': 27.41},
+    'etuis/15-mega-dracaufeu-x-toploader.jpg': {'cerr': 12.26, 'dc': 98.94},
+    'etuis/16-pikachu-ex-1-toploader.jpg': {'cerr': 13.07, 'dc': 46.7},
+    'etuis/17-mew-ex-toploader.jpg': {'cerr': 12.09, 'dc': 38.8},
+    'etuis/18-chochodile-toploader.jpg': {'cerr': 13.81, 'dc': 45.37},
+    'etuis/19-kyogre-toploader.jpg': {'err': 'etui'},
+    'etuis/20-pikachu-ex-2-toploader.jpg': {'cerr': 8.03, 'dc': 2.33},
 }
 
-ANALYZE = """async ([url,mode])=>{const b=await (await fetch(url)).blob(),f=new File([b],url.split('/').pop(),{type:b.type});
-  const{a}=await lbAnalyze(f,mode);const{w,auto,...r}=a;return{err:a.err||null,C:a.C||null,lr:a.lr??null,tb:a.tb??null,u:a.u??null,
-  nb:!!a.nb,dist:!!a.dist,sk:!!a.sk?.bad,ms:a.ms}}"""
+# R : coins de référence (pixels du fichier) → aussi la mesure du moteur sur ces coins (rm) ; k : échelle fichier → photo lue
+ANALYZE = """async ([url,mode,R])=>{const b=await (await fetch(url)).blob(),f=new File([b],url.split('/').pop(),{type:b.type});
+  const{a,o}=await lbAnalyze(f,mode),bm=await createImageBitmap(b),k=o?o.w/bm.width:1;let rm=null;
+  if(R&&o){const m=lbMeasure(o,R.map(([x,y])=>[x*k,y*k]));rm={err:m.err||null,lr:m.lr??null,tb:m.tb??null,nb:!!m.nb}}
+  return{err:a.err||null,C:a.C?a.C.map(([x,y])=>[x/k,y/k]):null,lr:a.lr??null,tb:a.tb??null,u:a.u??null,
+  nb:!!a.nb,dist:!!a.dist,sk:!!a.sk?.bad,ms:a.ms,rm}}"""
+
+def homog(C, W=63, H=88):   # carte (mm) → photo, d'après ses 4 coins (même calcul que cgHomography)
+    A, B = [], []
+    for (u, v), (x, y) in zip([(0, 0), (W, 0), (W, H), (0, H)], C):
+        A += [[u, v, 1, 0, 0, 0, -u * x, -v * x], [0, 0, 0, u, v, 1, -u * y, -v * y]]; B += [x, y]
+    return np.append(np.linalg.solve(np.array(A, float), np.array(B, float)), 1).reshape(3, 3)
+
+def dcent(C, R, b=3.0):
+    """Écart de centrage dû au contour seul, en points (G/D + H/B) : un cadre intérieur fictif à b mm du bord de la carte de
+    référence est remesuré dans le contour trouvé ; avec le contour de référence, 50/50 exactement. Indépendant de la détection
+    des lignes (lot B) : c'est ce que le contour coûte à la mesure."""
+    if not C or not R: return None
+    M = np.linalg.inv(homog(C)) @ homog(R)
+    def P(u, v): q = M @ [u, v, 1]; return q[:2] / q[2]
+    t = np.linspace(10, 78, 9); s_ = np.linspace(8, 55, 9)
+    l = np.mean([P(b, y)[0] for y in t]); r = 63 - np.mean([P(63 - b, y)[0] for y in t])
+    tp = np.mean([P(x, b)[1] for x in s_]); bt = 88 - np.mean([P(x, 88 - b)[1] for x in s_])
+    if min(l + r, tp + bt) <= 0: return 99.0
+    return round(min(99.0, abs(100 * l / (l + r) - 50) + abs(100 * tp / (tp + bt) - 50)), 2)
 
 def cerr(C, R, h):   # plus grand écart d'un coin à la référence, en % de la hauteur de la carte sur la photo
     if not C or not R: return None
@@ -67,17 +116,20 @@ def body(s, only):
     rows = []
     for f in PHOTOS:
         if only and not f.startswith(only): continue
-        r = pg.evaluate(ANALYZE, [f'{ORIGIN}/tests/photos/retex2/{f}', 'photo'])
         ref = (REFS.get(f) or {}).get('reference') or {}
+        r = pg.evaluate(ANALYZE, [f'{ORIGIN}/tests/photos/retex2/{f}', 'photo', ref.get('coins') if f.startswith('etuis/') else None])
+        if r['rm']: ref = {**ref, 'lr': r['rm']['lr'], 'tb': r['rm']['tb']} if not r['rm']['err'] and not r['rm']['nb'] else ref
         R = ref.get('coins'); h = None
         if R: h = (((R[3][0] - R[0][0]) ** 2 + (R[3][1] - R[0][1]) ** 2) ** 0.5 + ((R[2][0] - R[1][0]) ** 2 + (R[2][1] - R[1][1]) ** 2) ** 0.5) / 2
         r['cerr'] = cerr(r['C'], R, h) if h else None
+        r['dc'] = dcent(r['C'], R) if R and not r['err'] else None
         r['gap'] = round((abs(r['lr'] - ref['lr']) + abs(r['tb'] - ref['tb'])) / 20, 2) if ref.get('lr') and r['lr'] is not None and not r['nb'] else None
         e = EXPECT.get(f); r['ok'] = e[1](r) if e else None
         rows.append((f, r, e))
         print(f"INFO {f:46} {r['err'] or 'mesurée':9} coins {'—' if r['cerr'] is None else str(r['cerr']) + ' %':>8} "
-              f"G/D {r['lr'] if r['lr'] is not None else '—'} H/B {r['tb'] if r['tb'] is not None else '—'} ± {r['u']}"
+              f"{'' if r['dc'] is None else 'centrage ' + str(r['dc']) + ' pt '}G/D {r['lr'] if r['lr'] is not None else '—'} H/B {r['tb'] if r['tb'] is not None else '—'} ± {r['u']}"
               f"{' sans-bordure' if r['nb'] else ''}{' biais' if r['sk'] else ''}{' bords-courbes' if r['dist'] else ''}"
+              f"{'' if not r['rm'] else ' [réf. ' + (r['rm']['err'] or ('sans-bordure' if r['rm']['nb'] else f"{r['rm']['lr']}/{r['rm']['tb']}")) + ']'}"
               f"{'' if r['gap'] is None else ' écart ' + str(r['gap'])}{'' if e is None else ' | attendu : ' + e[0] + (' ✓' if r['ok'] else ' ✗')}", flush=True)
         was = REF.get(f)
         if was is None: s.check(False, f'{f}: absente de REF (état de référence à noter)'); continue
@@ -86,13 +138,28 @@ def body(s, only):
         if was.get('cerr') is not None and (r['cerr'] is None or r['cerr'] > was['cerr'] + 0.3): worse.append(f"coins à {r['cerr']} % de la référence (avant {was['cerr']} %)")
         for k in ('lr', 'tb'):
             if was.get(k) is not None and (r[k] is None or abs(r[k] - was[k]) > 10): worse.append(f"{'G/D' if k == 'lr' else 'H/B'} {r[k]} (avant {was[k]}, ± 1 point toléré)")
+        if was.get('dc') is not None and (r['dc'] is None or r['dc'] > was['dc'] + 0.5): worse.append(f"centrage dû au contour {r['dc']} pt (avant {was['dc']})")
+        if was.get('gap') is not None and (r['gap'] is None or r['gap'] > was['gap'] + 0.5): worse.append(f"écart G/D + H/B {r['gap']} (avant {was['gap']})")
         if was.get('ok') and not r['ok']: worse.append(f'attendu du brief perdu ({e[0]})')
         s.check(not worse, f'{f}: pas de régression' + ('' if not worse else ' — ' + ' ; '.join(worse)))
         better = []
         if was.get('err') and not r['err']: better.append('mesurée (était refusée)')
         if was.get('cerr') is not None and r['cerr'] is not None and r['cerr'] < was['cerr'] - 0.3: better.append(f"coins {was['cerr']} → {r['cerr']} %")
+        if was.get('dc') is not None and r['dc'] is not None and r['dc'] < was['dc'] - 0.5: better.append(f"centrage {was['dc']} → {r['dc']} pt")
+        if was.get('err') and r['dc'] is not None and r['dc'] <= 2: better.append(f"centrage dû au contour {r['dc']} pt")
+        if was.get('gap') is not None and r['gap'] is not None and r['gap'] < was['gap'] - 0.5: better.append(f"écart {was['gap']} → {r['gap']}")
         if e and not was.get('ok') and r['ok']: better.append('attendu du brief tenu')
         if better: print(f'INFO {f}: mieux que REF ({", ".join(better)}) : mettre REF à jour', flush=True)
+    for grp, sel in (('photos du brief', lambda f: not f.startswith('etuis/')), ('étuis', lambda f: f.startswith('etuis/'))):
+        g = [(f, r) for f, r, _ in rows if sel(f)]
+        if not g: continue
+        gp = [r['gap'] for _, r in g if r['gap'] is not None]; dc = sorted(r['dc'] for _, r in g if r['dc'] is not None)
+        print(f"INFO bilan {grp} : centrage dû au contour (points G/D + H/B) : ≤ 1 pt {sum(1 for x in dc if x <= 1)}, ≤ 2 pt "
+              f"{sum(1 for x in dc if x <= 2)}, ≤ 5 pt {sum(1 for x in dc if x <= 5)} sur {len(dc)} mesurées ; médiane {dc[len(dc) // 2] if dc else '—'}", flush=True)
+        print(f"INFO bilan {grp} : {sum(1 for _, r in g if not r['err'])}/{len(g)} mesurées ; contours justes (≤ {CTOL} %) "
+              f"{sum(1 for _, r in g if r['cerr'] is not None and r['cerr'] <= CTOL)}/{sum(1 for f, _ in g if (REFS.get(f) or {}).get('reference'))} ; "
+              f"écart G/D + H/B à la mesure sur les coins de référence : moyen {round(sum(gp) / len(gp), 2) if gp else '—'} sur {len(gp)}, "
+              f"pire {max(gp) if gp else '—'}", flush=True)
     n = len(rows); cj = sum(1 for _, r, _ in rows if r['cerr'] is not None and r['cerr'] <= CTOL)
     nc = sum(1 for _, r, _ in rows if r['cerr'] is not None or (REFS.get(_) or {}).get('reference'))
     ex = [(f, r) for f, r, e in rows if e]
