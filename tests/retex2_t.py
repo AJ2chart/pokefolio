@@ -7,6 +7,7 @@
 #   Étuis (lot A-2, 20 déc. 2026) : les 20 photos de etuis/ (cartes en toploader, coins de la carte dans etuis/references.json).
 #   Pour chacune : refus ou contour, écart des coins (juste ≤ CTOL %), et écart G/D + H/B (points sur 100) à la mesure du moteur
 #   faite sur les coins de référence (même moteur, seuls les coins changent : c'est l'erreur due au contour).
+#   Annonces (20 déc. 2026) : vraies annonces de l'utilisateur dans annonces/, mêmes mesures que les étuis.
 #   python3 tests/retex2_t.py [--only <début du nom d'une photo, « etuis/ » pour les étuis>]
 import json, os, re, sys
 import numpy as np
@@ -15,9 +16,11 @@ from commun import ROOT, ORIGIN, SLOW, main
 
 DIR = f'{ROOT}/tests/photos/retex2'
 REFS = json.load(open(f'{DIR}/references.json', encoding='utf-8'))['photos']
-REFS.update({'etuis/' + f: {'reference': {'coins': v['coins']}} for f, v in json.load(open(f'{DIR}/etuis/references.json', encoding='utf-8'))['photos'].items()})
+SUB = ('etuis/', 'annonces/')   # sous-dossiers à coins de référence (la mesure du moteur sur ces coins donne G/D et H/B de référence)
+for sd in SUB:
+    REFS.update({sd + f: {'reference': {'coins': v['coins']}} for f, v in json.load(open(f'{DIR}/{sd}references.json', encoding='utf-8'))['photos'].items()})
 IMG = lambda d: sorted(f for f in os.listdir(d) if re.search(r'\.(jpe?g|png|webp)$', f, re.I) and not f.startswith('planche'))
-PHOTOS = IMG(DIR) + ['etuis/' + f for f in IMG(f'{DIR}/etuis')]
+PHOTOS = IMG(DIR) + [sd + f for sd in SUB for f in IMG(f'{DIR}/{sd}')]
 CTOL = 1.0    # coins « justes » : chacun à moins de 1 % de la hauteur de la carte de la référence (≈ 0,9 mm)
 
 # attendu du brief, vérifiable par la machine : (description, fonction(r) → bool) ; r = résultat de l'analyse
@@ -69,6 +72,8 @@ REF = {
     'etuis/18-chochodile-toploader.jpg': {'cerr': 0.82, 'dc': 5.4},
     'etuis/19-kyogre-toploader.jpg': {'cerr': 0.13, 'dc': 0.7},
     'etuis/20-pikachu-ex-2-toploader.jpg': {'cerr': 0.6, 'dc': 0.65},
+    # annonces (20 déc., v-191 : état de départ)
+    'annonces/01-mega-gardevoir-verso-capture.jpg': {'cerr': 15.56, 'dc': 99.0},
 }
 
 # R : coins de référence (pixels du fichier) → aussi la mesure du moteur sur ces coins (rm) ; k : échelle fichier → photo lue
@@ -118,7 +123,7 @@ def body(s, only):
     for f in PHOTOS:
         if only and not f.startswith(only): continue
         ref = (REFS.get(f) or {}).get('reference') or {}
-        r = pg.evaluate(ANALYZE, [f'{ORIGIN}/tests/photos/retex2/{f}', 'photo', ref.get('coins') if f.startswith('etuis/') else None])
+        r = pg.evaluate(ANALYZE, [f'{ORIGIN}/tests/photos/retex2/{f}', 'photo', ref.get('coins') if f.startswith(SUB) else None])
         if r['rm']: ref = {**ref, 'lr': r['rm']['lr'], 'tb': r['rm']['tb']} if not r['rm']['err'] and not r['rm']['nb'] else ref
         R = ref.get('coins'); h = None
         if R: h = (((R[3][0] - R[0][0]) ** 2 + (R[3][1] - R[0][1]) ** 2) ** 0.5 + ((R[2][0] - R[1][0]) ** 2 + (R[2][1] - R[1][1]) ** 2) ** 0.5) / 2
@@ -151,7 +156,7 @@ def body(s, only):
         if was.get('gap') is not None and r['gap'] is not None and r['gap'] < was['gap'] - 0.5: better.append(f"écart {was['gap']} → {r['gap']}")
         if e and not was.get('ok') and r['ok']: better.append('attendu du brief tenu')
         if better: print(f'INFO {f}: mieux que REF ({", ".join(better)}) : mettre REF à jour', flush=True)
-    for grp, sel in (('photos du brief', lambda f: not f.startswith('etuis/')), ('étuis', lambda f: f.startswith('etuis/'))):
+    for grp, sel in (('photos du brief', lambda f: not f.startswith(SUB)), ('étuis', lambda f: f.startswith('etuis/')), ('annonces', lambda f: f.startswith('annonces/'))):
         g = [(f, r) for f, r, _ in rows if sel(f)]
         if not g: continue
         gp = [r['gap'] for _, r in g if r['gap'] is not None]; dc = sorted(r['dc'] for _, r in g if r['dc'] is not None)

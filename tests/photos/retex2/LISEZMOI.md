@@ -20,3 +20,7 @@ Correspondance avec les fichiers envoyés : 01 = 1000003315, 02 = 3314, 03 = 331
 `references.json` : 13 contours placés par Claude et validés par l'utilisateur ; les 7 autres (02, 03, 06, 07, 14, 16, 20, que Claude avait faux de 2 à 7 %) placés par l'utilisateur dans le labo (`labo-2026-12-20-etuis.json`).
 Recalées par Claude le 20 déc. (session A-2), validées par l'utilisateur le même jour : 11 (coin bas droit posé sur l'illustration) et 12 (droite et bas sur l'illustration ; bas invisible, déduit des proportions).
 État de l'app au départ (mode photos du vendeur) : 11 refusées (« étui » ou « coupée »), 9 mesurées avec un contour faux (3,9 à 13,8 % de la hauteur de la carte).
+
+## annonces/ (vraies annonces)
+Captures d'écran d'annonces envoyées par l'utilisateur, barres du téléphone comprises ; `annonces/references.json` = coins de la carte calés par Claude sur les 4 bords nets.
+- 01 Méga-Gardevoir-ex, verso (20 déc. 2026) : bordure bleue sur fond gris à motifs de même luminosité (bord visible seulement par la couleur), étiquette « POKEWERZ », barre du bas avec les boutons Android (non retirée par `gcBars` : la ligne au-dessus a 27 % de pixels sombres). v-191 : contour faux (15,6 %).
