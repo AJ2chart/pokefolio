@@ -219,8 +219,32 @@ function gcFind(o,opt={}){
   // dans les deux modes depuis le 20 déc. (RETEX 2, A5 : la même capture donnait « flou » ou « étui » en main et une mesure en photo fournie)
   if(!opt.crop){const B=gcBars(o);if(B){const c={d:o.d.slice(B.y0*o.w*4,B.y1*o.w*4),w:o.w,h:B.y1-B.y0},r=gcFind(c,{...opt,crop:true});
     return r.C?{...r,C:r.C.map(([x,y])=>[x,y+B.y0])}:r}}
-  const r=gcFindBase(o,opt);
+  const r=gcFull(o,gcFindBase(o,opt));
   return opt.photo?gcCaseFind(o,r):r;
+}
+// carte nue qui remplit presque la photo (RETEX 2, cas 7, 21 déc. 2026 : Méga-Dracolosse sur un fond clair à motif, ombré en bas) :
+// la tache de couleur touche le bord (fond non uni) et la détection par les bords ne trouve rien → « coupée ». cgCase y trouve la
+// carte : sans étui, 4 côtés vus (aucun déduit), proportions d'une carte, coins à plus de GC_FULL.edge du bord de la photo, et le même
+// passage fond → bordure sur les 4 côtés (gcFullSides : une bordure a la même couleur tout autour ; sur la capture du cas 7, le bas
+// posé sur le cadre clair de l'illustration passait du sombre au clair, les trois autres du clair au sombre : refusé, jamais une
+// mesure au contour faux). Les deux modes (A5 : mêmes chiffres partout).
+const GC_FULL={edge:0.01,pen:0.5,st:20};
+function gcFull(o,r){
+  if(r.err!=='cut')return r;
+  const k=cgCase(o);if(!k||k.etui||k.nl!==4||k.pen>GC_FULL.pen||k.kinds.includes('deduit')||!gcCardLike(k.C))return r;
+  if(k.C.some(([x,y])=>Math.min(x,y,o.w-x,o.h-y)<Math.min(o.w,o.h)*GC_FULL.edge))return r;
+  const st=gcFullSides(o,k.C),sg=Math.sign(st.reduce((a,b)=>a+b,0));
+  if(!sg||st.some(v=>Math.abs(v)>=GC_FULL.st&&Math.sign(v)===-sg))return r;
+  return{C:k.C,cc:{ded:[],pen:k.pen}};
+}
+// passage dehors → dedans de chaque côté (gauche, droit, haut, bas) : luminosité médiane de 0,3 à 1,2 mm dedans, moins dehors
+function gcFullSides(o,C){
+  const H=cgHomography(C,GC_W,GC_H),px=[0,0,0],lu=([x,y])=>{cgAt(o,Math.min(o.w-1,Math.max(0,x)),Math.min(o.h-1,Math.max(0,y)),px);return 0.299*px[0]+0.587*px[1]+0.114*px[2]};
+  return['l','r','t','b'].map(k=>{const v=k==='l'||k==='r',len=v?GC_H:GC_W,d=[];
+    for(let n=0;n<30;n++){const a=len*(0.12+0.76*n/29),band=(d0,d1)=>{const q=[];
+        for(let e=d0;e<=d1;e+=0.3*GC_K){const p=k==='l'?[e,a]:k==='r'?[GC_W-e,a]:k==='t'?[a,e]:[a,GC_H-e];q.push(lu(H(...p)))}return cgMedian(q)};
+      d.push(band(0.3*GC_K,1.2*GC_K)-band(-1.2*GC_K,-0.3*GC_K))}
+    return cgMedian(d)});
 }
 // carte dans un étui, photos du vendeur (RETEX 2, lot A6, 20 déc. 2026 : on mesure au lieu de refuser) : cgCase trouve la carte dans
 // le toploader. Bande sombre de la paroi franchie (signature sûre d'un étui) : sa carte est retenue. Sans cette signature, seulement
