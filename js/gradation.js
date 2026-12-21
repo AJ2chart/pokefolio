@@ -224,18 +224,43 @@ function gcFind(o,opt={}){
 }
 // carte nue qui remplit presque la photo (RETEX 2, cas 7, 21 déc. 2026 : Méga-Dracolosse sur un fond clair à motif, ombré en bas) :
 // la tache de couleur touche le bord (fond non uni) et la détection par les bords ne trouve rien → « coupée ». cgCase y trouve la
-// carte : sans étui, 4 côtés vus (aucun déduit), proportions d'une carte, coins à plus de GC_FULL.edge du bord de la photo, et le même
-// passage fond → bordure sur les 4 côtés (gcFullSides : une bordure a la même couleur tout autour ; sur la capture du cas 7, le bas
-// posé sur le cadre clair de l'illustration passait du sombre au clair, les trois autres du clair au sombre : refusé, jamais une
-// mesure au contour faux). Les deux modes (A5 : mêmes chiffres partout).
-const GC_FULL={edge:0.01,pen:0.5,st:20};
+// carte : sans étui, 4 côtés vus (aucun déduit), proportions d'une carte ; chaque côté est ensuite reposé sur la photo (gcFullSnap) ;
+// coins à plus de GC_FULL.edge du bord de la photo, et le même passage fond → bordure sur les 4 côtés (gcFullSides : une bordure a la
+// même couleur tout autour ; un côté posé sur le cadre clair de l'illustration passe du sombre au clair : refusé, jamais une mesure au
+// contour faux). Les deux modes (A5 : mêmes chiffres partout).
+const GC_FULL={edge:0.01,pen:0.5,st:20,out:6,in:3,step:40,pts:8,rel:0.6,q:0.25};
 function gcFull(o,r){
   if(r.err!=='cut')return r;
   const k=cgCase(o);if(!k||k.etui||k.nl!==4||k.pen>GC_FULL.pen||k.kinds.includes('deduit')||!gcCardLike(k.C))return r;
   if(k.C.some(([x,y])=>Math.min(x,y,o.w-x,o.h-y)<Math.min(o.w,o.h)*GC_FULL.edge))return r;
-  const st=gcFullSides(o,k.C),sg=Math.sign(st.reduce((a,b)=>a+b,0));
-  if(!sg||st.some(v=>Math.abs(v)>=GC_FULL.st&&Math.sign(v)===-sg))return r;
-  return{C:k.C,cc:{ded:[],pen:k.pen}};
+  const sg=Math.sign(gcFullSides(o,k.C).reduce((a,b)=>a+b,0));if(!sg)return r;
+  const C=gcFullSnap(o,k.C,sg);if(!C||!gcCardLike(C))return r;
+  if(C.some(([x,y])=>Math.min(x,y,o.w-x,o.h-y)<Math.min(o.w,o.h)*GC_FULL.edge))return r;
+  const st=gcFullSides(o,C);if(st.some(v=>Math.abs(v)>=GC_FULL.st&&Math.sign(v)===-sg))return r;
+  return{C,cc:{ded:[],pen:k.pen}};
+}
+// chaque côté reposé sur la photo, sur le passage fond → bordure le plus net dans le sens sg (celui des côtés de cgCase), de GC_FULL.out mm
+// dehors à GC_FULL.in mm dedans (RETEX 2, cas 7 : sur la capture, le redressement de cgCase, faussé de 2 %, posait le bas sur l'illustration
+// et le côté gauche, bordure argentée sombre seulement en haut et en bas, sur une raie de la bordure) ; profils sans passage net
+// (≥ GC_FULL.step de luminosité entre 1 mm dehors et 1 mm dedans) écartés ; null si un côté a moins de GC_FULL.pts points
+function gcFullSnap(o,C,sg){
+  const H=cgHomography(C,GC_W,GC_H),px=[0,0,0],F=GC_FULL,dE=0.1*GC_K,e0=-F.out*GC_K,n=Math.round((F.out+F.in)*10),bw=10;
+  const lu=([x,y])=>{cgAt(o,Math.min(o.w-1,Math.max(0,x)),Math.min(o.h-1,Math.max(0,y)),px);return 0.299*px[0]+0.587*px[1]+0.114*px[2]};
+  const lines=['l','r','t','b'].map(k=>{const v=k==='l'||k==='r',len=v?GC_H:GC_W,pts=[];
+    const at=(a,e)=>k==='l'?[e,a]:k==='r'?[GC_W-e,a]:k==='t'?[a,e]:[a,GC_H-e];
+    for(let j=0;j<40;j++){const a=len*(0.1+0.8*j/39),P=[];for(let i=0;i<=n;i++)P.push(lu(H(...at(a,e0+i*dE))));
+      const S=new Float32Array(n+1);for(let i=bw;i<=n-bw;i++)S[i]=sg*(cgMedian(P.slice(i,i+bw))-cgMedian(P.slice(i-bw,i)));
+      let m=bw;for(let i=bw;i<=n-bw;i++)if(S[i]>S[m])m=i;
+      if(S[m]<F.step)continue;
+      // bord = début du passage (un quart du chemin depuis le fond), là où l'œil voit commencer la carte, comme les coins placés à la main
+      const out=cgMedian(P.slice(m-bw,m)),inn=cgMedian(P.slice(m,m+bw));let q=m;while(q>m-bw&&(P[q-1]-out)/(inn-out)>=F.q)q--;
+      pts.push([...H(...at(a,e0+q*dE)),S[m]])}
+    // seuls les passages nets au regard des plus nets du côté (bout du côté dans l'ombre portée, bordure argentée pâle : écartés)
+    const top=pts.map(p=>p[2]).sort((a,b)=>b-a)[Math.floor(pts.length*0.1)]||0,keep=pts.filter(p=>p[2]>=F.rel*top).map(p=>[p[0],p[1]]);
+    return keep.length>=F.pts?cgFitLine(keep):null});
+  if(lines.some(l=>!l))return null;
+  const Q=[cgCross(lines[0],lines[2]),cgCross(lines[1],lines[2]),cgCross(lines[1],lines[3]),cgCross(lines[0],lines[3])];
+  return Q.some(q=>!q)?null:Q;
 }
 // passage dehors → dedans de chaque côté (gauche, droit, haut, bas) : luminosité médiane de 0,3 à 1,2 mm dedans, moins dehors
 function gcFullSides(o,C){

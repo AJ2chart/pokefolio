@@ -31,7 +31,7 @@ EXPECT = {
     'dracaufeu-mew-recto-toploader-capture.jpg': ('mesuré (pas de refus)', NOERR),
     # cas 7 (21 déc. 2026) : carte nue plein cadre sur fond clair à motif ; jamais une mesure au contour faux
     'dracolosse-asc-recto-plein-cadre.jpg': (f'contour juste (≤ {CTOL} %)', lambda r: r['cerr'] is not None and r['cerr'] <= CTOL),
-    'dracolosse-asc-recto-plein-cadre-capture.jpg': ('jamais mesurée au contour faux', lambda r: bool(r['err']) or (r['cerr'] is not None and r['cerr'] <= CTOL)),
+    'dracolosse-asc-recto-plein-cadre-capture.jpg': (f'contour juste (≤ {CTOL} %)', lambda r: r['cerr'] is not None and r['cerr'] <= CTOL),
 }
 
 # état au 20 déc. 2026 (moteur v-190, avant le lot A) : err, ou coins à la référence (cerr, %) ; ok : attendu du brief tenu
@@ -44,10 +44,10 @@ REF = {
     'dracolosse-asc-recto-fond-blanc-capture.jpg': {'cerr': 0.03, 'dc': 0.72},
     'dracolosse-asc-recto-fond-sombre-capture.jpg': {'cerr': 11.39, 'dc': 48.4},
     'dracolosse-asc-recto-presentoir.webp': {'cerr': 40.84, 'dc': 6.27},
-    # cas 7 (21 déc. 2026, gcFull) : « coupée » en v-194 ; le WebP d'origine est mesuré, contour à 0,46 % ; la capture (même photo,
-    # bordure gauche argentée en dégradé, redressement faussé de 2 %) donne un bas posé sur l'illustration : refusée (« coupée »)
-    'dracolosse-asc-recto-plein-cadre.jpg': {'cerr': 0.46, 'dc': 5.97, 'ok': True},
-    'dracolosse-asc-recto-plein-cadre-capture.jpg': {'err': 'cut', 'ok': True},
+    # cas 7 (21 déc. 2026, gcFull + gcFullSnap) : « coupée » en v-194 (carte nue plein cadre, fond clair à motif ombré en bas) ; la capture
+    # (bordure gauche argentée en dégradé, redressement de cgCase faussé de 2 %) : côtés reposés sur la photo
+    'dracolosse-asc-recto-plein-cadre.jpg': {'cerr': 0.68, 'dc': 3.73, 'ok': True},
+    'dracolosse-asc-recto-plein-cadre-capture.jpg': {'cerr': 0.85, 'dc': 6.11, 'ok': True},
     'noctali-recto-scan-capture.jpg': {'lr': 512, 'tb': 522, 'ok': False},   # 20 déc., A1 + A3 : était « étui » ; attendu ≈ 51/49 · 51/49
     'noctali-verso-scan-capture.jpg': {'lr': 541, 'tb': 528, 'ok': True},   # 21 déc., A6 : était « reflet » (blanc imprimé de la Pokéball) ; bas sur le fond ramené (± 9,9 : « bords courbés » à tort, B5)
     'pharamp-cri-recto-capture.jpg': {'cerr': 27.32, 'dc': 99.0},   # 20 déc., A-1 : 22,65 → 27,32 % (faux avant comme après), accepté par l'utilisateur
@@ -226,5 +226,7 @@ if __name__ == '__main__':
         'reflet-centre': {'js': [("if(q.glare>GC_GLARE&&!opt.photo)", "if(q.glare>GC_GLARE)")], 'only': 'noctali-verso'},   # A6 : blanc imprimé du verso pris pour un reflet
         'propor': {'js': [("if(d.p)y1=y0+(x1-x0)/C.asp;", "if(d.p)y1=y0+(x1-x0)/C.asp*1.03;")]},   # A6 : bas déduit des proportions faussé
         'plein-cadre': {'js': [("const r=gcFull(o,gcFindBase(o,opt));", "const r=gcFindBase(o,opt);")], 'only': 'dracolosse-asc-recto-plein'},   # cas 7 : carte plein cadre « coupée »
-        'plein-polarite': {'js': [("if(!sg||st.some(", "if(0&&st.some(")], 'only': 'dracolosse-asc-recto-plein'},   # cas 7 : bas sur l'illustration accepté
+        'plein-cotes': {'js': [("const C=gcFullSnap(o,k.C,sg);", "const C=k.C;")], 'only': 'dracolosse-asc-recto-plein'},   # cas 7 : côtés de cgCase gardés (bas sur l'illustration)
+        'plein-ombre': {'js': [(",rel:0.6,", ",rel:0,")], 'only': 'dracolosse-asc-recto-plein'},   # cas 7 : bout de côté dans l'ombre portée gardé
+        'plein-debut': {'js': [(",q:0.25};", ",q:9};")], 'only': 'dracolosse-asc-recto-plein'},   # cas 7 : bord au milieu du passage, pas à son début
     })
