@@ -17,6 +17,8 @@
 # etuis       : RETEX 1 du 3 déc. : étui qui remplit la photo → « sors-la de son étui », carte qui frôle le bord → « Recule un peu » (C1) ;
 #               étui au rebord clair sur fond sombre → reconnu ; verso bleu, bordure blanche étroite sur fond sombre, sans étui → mesurés (C2)
 # photo       : photo floue / reflet / carte coupée / carte trop petite → bonne raison et « Reprendre une photo ».
+# refletbord  : reflet sur un bord → mesuré, ce côté seul incertain (marge + raison) ; bordure blanche jamais prise pour un reflet ;
+#               blanc au milieu : photos du vendeur mesurées, carte en main refusée (RETEX 2, A6).
 # sansbordure : recto sans bordure → message, aucun chiffre au recto, verso mesuré quand même ; placement à la main possible.
 # galerie     : 6 déc. : « Importer une photo » (galerie) à côté de l'appareil photo, au recto et au verso, même analyse ;
 #               fichier non image et HEIC illisible → message clair.
@@ -128,7 +130,7 @@ def upload(data, name='photo.png'): return {'name': name, 'mimeType': 'image/png
 MEASURE = """async([b64,photo])=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
   const url=URL.createObjectURL(new Blob([u],{type:'image/png'})),img=new Image();await new Promise((a,b)=>{img.onload=a;img.onerror=b;img.src=url});
   const r=gcAnalyze(cgPixels(img,GC_MAXPX),{photo});URL.revokeObjectURL(url);if(r.err)return{err:r.err};const m=gcRatio(r.auto.L);
-  return{nb:r.auto.nb,lr:m?m.lr/10:null,tb:m?m.tb/10:null,u:r.u,dist:r.dist,white:r.auto.nb?[]:gcWhitening(r.w,r.auto)}}"""
+  return{nb:r.auto.nb,lr:m?m.lr/10:null,tb:m?m.tb/10:null,u:r.u,dist:r.dist,white:r.auto.nb?[]:gcWhitening(r.w,r.auto),why:r.why}}"""
 def measure(pg, png, photo=False): return pg.evaluate(MEASURE, [base64.b64encode(png).decode(), photo])   # photo : mode photo fournie (étape 10)
 # temps 1 puis 2, comme dans l'app : coins trouvés, biais, redressement par ces coins, lignes automatiques
 SKEWM = """async b64=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
@@ -522,6 +524,29 @@ def body(s, only):
                                ('léger flou accepté', photo(im, blur=1.2), None)):
             r = measure(pg, png)
             s.check(r.get('err') == want, f'photo {lab}: raison « {want} » ({r.get("err")})')
+    if part('refletbord'):
+        # RETEX 2, A6 (21 déc. 2026) : reflet (tache blanche) sur un bord → ce côté seul incertain (marge + raison), mesure juste ; un reflet
+        # de 2 mm faisait perdre la bordure des 4 côtés (« sans bordure »). Bordure blanche : jamais prise pour un reflet. Blanc au milieu de
+        # la carte : photos du vendeur mesurées (centrage lu sur les bordures), carte en main refusée comme avant.
+        i = 0
+        for bc in ((235, 200, 40), (32, 84, 190)):
+            for side in 'lrtb':
+                for size, off in ((2, 0.2), (7, 0.7)):
+                    i += 1; lr, tb = (45, 55, 58, 50)[i % 4], (52, 47, 56, 50)[i % 4]
+                    im, tl, tt = card_img(lr, tb, border=bc, seed=400 + i); W, H = im.size; r_ = size * K; c = 0.2 + 0.6 * off
+                    x, y = {'l': (1.5 * K, c * H), 'r': (W - 1.5 * K, c * H), 't': (c * W, 1.5 * K), 'b': (c * W, H - 1.5 * K)}[side]
+                    ImageDraw.Draw(im).ellipse([x - r_, y - r_ * 1.6, x + r_, y + r_ * 1.6], fill=(255, 255, 255))
+                    r = measure(pg, photo(im, rot=(i % 7) - 3, seed=500 + i), i % 2 == 0)
+                    e = None if r.get('err') or r.get('nb') else max(abs(r['lr'] - tl), abs(r['tb'] - tt))
+                    s.check(e is not None and e <= r['u'] and {'k': 'glare', 's': side} in (r.get('why') or []),
+                            f"refletbord: bordure {bc} reflet {size} mm côté {side} → mesuré, erreur {e} ≤ ± {r.get('u')}, raison {r.get('why')} {r.get('err') or ''}")
+        for lab, bc in (('blanche éclatante (scan)', (253, 253, 251)), ('jaune', (235, 200, 40))):
+            r = measure(pg, photo(card_img(55, 50, border=bc, seed=450)[0], seed=451), True)
+            s.check(not r.get('err') and not [w for w in r.get('why') or [] if w['k'] == 'glare'], f'refletbord: bordure {lab} sans reflet → aucun côté « reflet » ({r.get("why")})')
+        im = card_img(55, 50, glare=True)[0]
+        rp, rm = measure(pg, photo(im), True), measure(pg, photo(im))
+        s.check(not rp.get('err') and not rp.get('nb') and abs(rp['lr'] - 55) <= rp['u'] and rm.get('err') == 'glare',
+                f'refletbord: blanc au milieu de la carte → photos du vendeur mesurées ({rp.get("err") or rp.get("lr")}), en main « reflet » ({rm.get("err")})')
     if part('sansbordure'):
         r = measure(pg, photo(card_img(borderless=True, seed=9)[0], rot=4))
         s.check(r.get('nb') is True, f'sansbordure: recto sans bordure reconnu ({r})')
@@ -1298,6 +1323,10 @@ SABOTAGES = {
     'statut laxiste':    {'js': [('return okF&&okB&&clean&&list?\'cand\':\'check\';', "return okF&&okB?'cand':'check';")], 'only': 'bareme'},
     'blanchiment muet':  {'js': [('  return GC_ZONES.filter(z=>cnt[z]&&hit[z]/cnt[z]>0.03);', '  return [];')], 'only': 'blanchiment'},
     'flou accepté':      {'js': [('if(q.sharp<GC_SHARP)return{err:\'blur\',q};', '')], 'only': 'photo'},
+    'reflet bord perdu': {'js': [("if(g&&g<=41*GC_SATMAX){for(let c=0;", "if(0){for(let c=0;")], 'only': 'refletbord'},
+    'reflet bord muet':  {'js': [("return GC_SIDES.filter(k=>f[k]-lo>GC_GSIDE.min);", "return[];")], 'only': 'refletbord'},
+    'reflet bordure blanche': {'js': [("if(GC_SIDES.some(k=>auto?.bc?.[k]&&lum(auto.bc[k].bc)>GC_WLIGHT))return[];", "")], 'only': 'refletbord'},
+    'reflet vendeur refusé': {'js': [("if(q.glare>GC_GLARE&&!opt.photo)", "if(q.glare>GC_GLARE)")], 'only': 'refletbord'},
     'reflet accepté':    {'js': [('if(q.glare>GC_GLARE)return{err:\'glare\',q};', '')], 'only': 'photo'},
     'sans bordure chiffré': {'js': [('const nb=Object.values(s).some(x=>!x);', 'const nb=false;')], 'only': 'sansbordure'},
     'clavier inopérant': {'js': [('ev.preventDefault();set(k,F.L[k]+d);paint()};', 'ev.preventDefault()};')], 'only': 'parcours'},

@@ -42,7 +42,7 @@ REF = {
     'dracolosse-asc-recto-fond-sombre-capture.jpg': {'cerr': 11.39, 'dc': 48.4},
     'dracolosse-asc-recto-presentoir.webp': {'cerr': 40.84, 'dc': 6.27},
     'noctali-recto-scan-capture.jpg': {'lr': 512, 'tb': 522, 'ok': False},   # 20 déc., A1 + A3 : était « étui » ; attendu ≈ 51/49 · 51/49
-    'noctali-verso-scan-capture.jpg': {'err': 'glare', 'ok': False},   # 20 déc., A1 : était « recule » ; blanc imprimé pris pour un reflet (A6)
+    'noctali-verso-scan-capture.jpg': {'lr': 541, 'tb': 528, 'ok': True},   # 21 déc., A6 : était « reflet » (blanc imprimé de la Pokéball) ; bas sur le fond ramené (± 9,9 : « bords courbés » à tort, B5)
     'pharamp-cri-recto-capture.jpg': {'cerr': 27.32, 'dc': 99.0},   # 20 déc., A-1 : 22,65 → 27,32 % (faux avant comme après), accepté par l'utilisateur
     'pikachu-asc-recto-biais-capture.jpg': {},
     'pikachu-asc-recto-capture.jpg': {'cerr': 1.38, 'dc': 7.37},   # 20 déc., A1 : 6,65 → 1,38 %
@@ -215,5 +215,7 @@ if __name__ == '__main__':
         'bandes-main': {'js': [("  if(!opt.crop){const B=gcBars(o);", "  if(opt.photo&&!opt.crop){const B=gcBars(o);")]},   # A5 : captures traitées seulement en photo fournie
         'marge-deduit': {'js': [("const GC_CU={ded:5,", "const GC_CU={ded:0,")], 'only': 'etuis/'},   # A6 : côté déduit sans marge
         'marge-petite': {'js': [("if(h<GC_RES.h0){", "if(0){")], 'only': 'etuis/'},   # A6 : image trop petite sans marge
+        'cote-vendeur': {'js': [("return{C:gcSideFix(o,cgRefineEdges(o,outer)||outer)};", "return{C:cgRefineEdges(o,outer)||outer};")], 'only': 'noctali-verso'},   # A6 : bas du verso sur le fond du scan
+        'reflet-centre': {'js': [("if(q.glare>GC_GLARE&&!opt.photo)", "if(q.glare>GC_GLARE)")], 'only': 'noctali-verso'},   # A6 : blanc imprimé du verso pris pour un reflet
         'propor': {'js': [("if(d.p)y1=y0+(x1-x0)/C.asp;", "if(d.p)y1=y0+(x1-x0)/C.asp*1.03;")]},   # A6 : bas déduit des proportions faussé
     })

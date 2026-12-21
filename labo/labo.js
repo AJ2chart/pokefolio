@@ -64,8 +64,8 @@ async function lbPixels(file){
 // coins tels que « Valider » de l'outil des coins les rend (bornés à la photo, remis dans l'ordre)
 const lbClamp=(o,C)=>cgOrder(C.map(([x,y])=>[Math.max(0,Math.min(o.w,x)),Math.max(0,Math.min(o.h,y))]));
 // mesure d'une face à partir de coins validés : ce que gcCornersOk puis gcMeasureStep calculent
-function lbMeasure(o,C,cc){
-  const sk=gcSkew(C),r=gcMeasure(o,C,cc);
+function lbMeasure(o,C,cc,mode){
+  const sk=gcSkew(C),r=gcMeasure(o,C,cc,{photo:mode==='photo'});
   if(r.err)return{C,sk,err:r.err};
   const m=gcRatio(r.auto.L);
   return{C,sk,w:r.w,auto:r.auto,L:{...r.auto.L},nb:r.auto.nb,u:r.u,uc:r.uc,why:r.why,dist:!!r.dist,curve:r.curve,lr:m?m.lr:null,tb:m?m.tb:null};
@@ -76,7 +76,7 @@ async function lbAnalyze(file,mode){
   if(p.err)return{a:{err:p.err,ms:Math.round(performance.now()-t0)},o:null};
   const o=p.o,f=gcFind(o,{photo:mode==='photo'});
   let a;
-  if(f.err)a={err:f.err};else if(f.nocard)a={err:'nocard',C0:f.C};else a=lbMeasure(o,lbClamp(o,f.C),f.cc);
+  if(f.err)a={err:f.err};else if(f.nocard)a={err:'nocard',C0:f.C};else a=lbMeasure(o,lbClamp(o,f.C),f.cc,mode);
   a.ms=Math.round(performance.now()-t0);
   return{a,o};
 }
@@ -133,7 +133,7 @@ const lbN=x=>String(Math.round(x*10)/10).replace('.',',');
 // codes de raison d'une analyse automatique : erreur (étui, recule, small, cut, nocard, blur, glare, read, heic), biais, sans bordure, bords courbés
 function lbCodes(a){
   if(!a)return[];if(a.err)return[a.err];
-  return[...a.sk?.bad?['biais']:[],...(a.why||[]).map(w=>w.k==='ded'?'deduit-'+w.s:'petite-image'),...a.nb?['sans-bordure']:[],...a.dist?['bords-courbes']:[]];
+  return[...a.sk?.bad?['biais']:[],...(a.why||[]).map(w=>w.k==='ded'?'deduit-'+w.s:w.k==='glare'?'reflet-'+w.s:'petite-image'),...a.nb?['sans-bordure']:[],...a.dist?['bords-courbes']:[]];
 }
 function lbMsgs(a){
   if(!a)return '';const out=[];
@@ -216,11 +216,11 @@ async function lbFix(i,from){
   const corners=C=>{
     GC=null;box.innerHTML=head('les 4 coins de la carte')+'<div id="lbCorners" class="gc-corners"></div>';
     box.querySelector('[data-lbcancel]').onclick=close;
-    cgCornerEditor(box.querySelector('#lbCorners'),o,C,Cn=>lines(lbMeasure(o,Cn),true),{big:true});
+    cgCornerEditor(box.querySelector('#lbCorners'),o,C,Cn=>lines(lbMeasure(o,Cn,null,R.mode),true),{big:true});
   };
   const ref=R.ref?.manual?R.ref:null;
   if(from==='c'||!R.a.C)corners(ref?.C||R.a.C||R.a.C0||cgDefault(o.w,o.h));
-  else lines(lbMeasure(o,ref?.C||R.a.C),!!ref?.mc,ref?.L);
+  else lines(lbMeasure(o,ref?.C||R.a.C,null,R.mode),!!ref?.mc,ref?.L);
 }
 
 /* ---------- bilan et export ---------- */

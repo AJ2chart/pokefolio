@@ -109,25 +109,38 @@ const GC_EDGE=0.02;   // contour à moins de 2 % du bord de la photo : étui qui
 const GC_SHARP=0.11,GC_GLARE=0.012;   // réglés sur les images de tests/gradation_t.py : flou de 0,4 mm accepté (± 1 point tenu), 0,6 mm refusé
 // cadre intérieur de chaque côté, en px depuis le bord de la carte redressée : couleur de la bordure (bande de 0,5 à 1 mm), puis
 // premier passage net vers une autre couleur sur 41 lignes, au dixième de pixel ; médiane. null = pas de bordure unie de ce côté.
+// Ligne éblouie (RETEX 2, A6, 21 déc. 2026 : un reflet de 2 mm sur un bord faisait perdre la bordure des 4 côtés) : juste après le
+// passage trouvé, presque blanc (≥ GC_SATL sur les 3 couleurs), ou bande nettement plus claire que celle des autres lignes (bord du
+// reflet) ; ignorée, sauf si c'est le cas de la plupart des lignes (bordure blanche ou argentée). Il faut alors encore GC_SATMIN
+// lignes au lieu de 25. g : nombre de lignes ignorées.
+const GC_SATL=245,GC_SATMAX=0.6,GC_SATMIN=12,GC_SATLUM=35;
 function gcFrameSide(w,side){
   const horiz=side==='l'||side==='r',len=horiz?w.w:w.h,span=horiz?w.h:w.w,far=side==='r'||side==='b',px=[0,0,0];
   const at=(i,j)=>{const a=far?len-i:i;return horiz?cgAt(w,a,j,px):cgAt(w,j,a,px)};
-  const b0=0.5*GC_K,b1=1.0*GC_K,max=Math.round(18*GC_K),pos=[],band=[[],[],[]],ln=new Array(41).fill(NaN);
+  const b0=0.5*GC_K,b1=1.0*GC_K,max=Math.round(18*GC_K),pos=[],band=[[],[],[]],ln=new Array(41).fill(NaN),sat=[];
+  const hot=c=>c[0]>=GC_SATL&&c[1]>=GC_SATL&&c[2]>=GC_SATL;
   for(let k=0;k<41;k++){
     const j=span*(0.2+0.6*k/40),bc=[0,0,0];let nb=0;
     for(let i=b0;i<=b1;i+=0.5){const c=at(i,j);bc[0]+=c[0];bc[1]+=c[1];bc[2]+=c[2];nb++}
     for(let c=0;c<3;c++){bc[c]/=nb;band[c].push(bc[c])}
+    sat[k]=false;
     const d=new Float32Array(max);for(let i=0;i<max;i++)d[i]=cgDist(at(i+0.5,j),bc);
     const sm=d.map((v,i)=>i&&i<max-1?(d[i-1]+2*v+d[i+1])/4:v);
     let nz=0,nn=0;for(let i=Math.floor(b0);i<=b1;i++){nz+=sm[i];nn++}
     const tau=Math.min(70,Math.max(35,3*nz/nn+25));   // seuil : au-dessus du grain de la bordure elle-même
-    for(let i=Math.ceil(b1);i<max-1;i++)if(sm[i]>=tau&&sm[i+1]>=tau){const f=(tau-sm[i-1])/Math.max(1e-6,sm[i]-sm[i-1]);ln[k]=i-1+Math.max(0,Math.min(1,f))+0.5;pos.push(ln[k]);break}
+    for(let i=Math.ceil(b1);i<max-1;i++)if(sm[i]>=tau&&sm[i+1]>=tau){const f=(tau-sm[i-1])/Math.max(1e-6,sm[i]-sm[i-1]);ln[k]=i-1+Math.max(0,Math.min(1,f))+0.5;
+      pos.push(ln[k]);if(hot(at(ln[k]+0.5*GC_K,j)))sat[k]=true;break}
   }
+  const lum=c=>0.299*c[0]+0.587*c[1]+0.114*c[2],lb=band[0].map((_,k)=>lum([band[0][k],band[1][k],band[2][k]])),lm=cgMedian(lb);
+  lb.forEach((v,k)=>{if(v>lm+GC_SATLUM)sat[k]=true});
+  const g=sat.filter(Boolean).length;
+  if(g&&g<=41*GC_SATMAX){for(let c=0;c<3;c++)band[c]=band[c].filter((_,k)=>!sat[k]);
+    for(let k=0;k<41;k++)if(sat[k])ln[k]=NaN;pos.length=0;for(const v of ln)if(v===v)pos.push(v)}
   const sd=band.map(a=>{const m=a.reduce((x,y)=>x+y,0)/a.length;return Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/a.length)});
-  if(pos.length<25||Math.max(...sd)>22)return null;
+  if(pos.length<(g&&g<=41*GC_SATMAX?GC_SATMIN:25)||Math.max(...sd)>22)return null;
   pos.sort((a,b)=>a-b);const med=pos[pos.length>>1],iqr=pos[Math.floor(pos.length*0.75)]-pos[Math.floor(pos.length*0.25)];
   if(med<0.8*GC_K||iqr>1.2*GC_K)return null;
-  return{p:med,bc:band.map(cgMedian),iqr,ln};
+  return{p:med,bc:band.map(cgMedian),iqr,ln,g:g<=41*GC_SATMAX?g:0};
 }
 // courbure des bords (13 déc., étape 6 du brief gradation-deux-modes) : pour chaque côté, position du cadre intérieur au milieu
 // comparée à celle du haut et du bas (ou de la gauche et de la droite), en px de la carte redressée ; la plus forte des 4.
@@ -244,7 +257,8 @@ function gcFindBase(o,opt){
   // photo fournie (vendeur, 14 déc., étape 10) : on ne peut pas reculer, et l'annonce est souvent recadrée au ras de la carte ; un contour
   // au bord qui a les proportions d'une carte (63 × 88 mm) est la carte (un étui rigide, plus large, garde son refus) ; ses coins sont
   // affinés sur les bords (au ras de la photo, le premier affinage abandonne, et 1 px y vaut près de 2 points de centrage)
-  if(outer&&opt.photo&&Math.abs(cgRatioOf(outer)-63/88)<GC_PRAT)return{C:cgRefineEdges(o,outer)||outer};
+  // côté posé sur l'ombre du scan ramené sur la carte ici aussi (A6, 21 déc. 2026 : verso du Noctali, bas sur le fond gris → H/B 79/21)
+  if(outer&&opt.photo&&Math.abs(cgRatioOf(outer)-63/88)<GC_PRAT)return{C:gcSideFix(o,cgRefineEdges(o,outer)||outer)};
   if(outer)return{err:gcInner(d,outer,near)?'etui':'recule',C:outer};
   // aucune tache assez grande (fond uni sans carte…) : rectangle par défaut et « Carte non trouvée sur la photo : place ses 4 coins. »
   if(f.err==='cut'&&f.area==null)return{C:cgDefault(o.w,o.h),nocard:true};
@@ -286,14 +300,18 @@ function gcBars(o){
   return(y0||y1<H)&&y1-y0>H*0.3?{y0,y1}:null;
 }
 // coins validés → carte redressée (homographie vers 63 × 88 mm, 1 056 px de haut) et contrôle de la photo : {err 'blur'|'glare'|'cut'} ou {w, q, auto}
-function gcMeasure(o,C,cc){
+// opt.photo (photos du vendeur, RETEX 2 A6, 21 déc. 2026) : un blanc éclatant au milieu de la carte ne bloque plus la mesure (le centrage
+// ne se lit que sur les bordures, et la photo ne peut pas être reprise ; verso du Noctali : blanc imprimé de la Pokéball pris pour un
+// reflet) ; carte en main, refus d'avant (« Reprendre une photo »). Reflet sur une bordure, dans les deux modes : ce côté incertain.
+function gcMeasure(o,C,cc,opt={}){
   const w=cgWarp(o,C,GC_W,GC_H);if(!w)return{err:'cut'};
   const q=cgQuality(w,GC_K);
-  if(q.glare>GC_GLARE)return{err:'glare',q};
+  if(q.glare>GC_GLARE&&!opt.photo)return{err:'glare',q};
   if(q.sharp<GC_SHARP)return{err:'blur',q};
   const auto=gcAutoLines(w),D=auto.nb?{curve:0,dist:false}:gcDistort(o,C,auto);
-  const u0=gcUncert(auto,q,gcTilt(C,o.w,o.h)),u1=D.dist?u0+GC_DIST.k*(D.curve-GC_DIST.curve):u0,c=gcContourU(C,cc);
-  return{w,q,auto,corners:C,u:gcUcap(u1+c.u),uc:c.u,why:c.why,dist:D.dist,curve:D.curve};
+  const u0=gcUncert(auto,q,gcTilt(C,o.w,o.h)),u1=D.dist?u0+GC_DIST.k*(D.curve-GC_DIST.curve):u0,c=gcContourU(C,cc),g=gcGlareSides(w,auto);
+  const uc=c.u+GC_GSIDE.u*g.length,why=[...c.why,...g.map(s=>({k:'glare',s}))];
+  return{w,q,auto,corners:C,u:gcUcap(u1+uc),uc,why,dist:D.dist,curve:D.curve};
 }
 // marge d'incertitude d'une face, en points (13 déc., étape 3) : dispersion des lignes du cadre intérieur (écart interquartile, px),
 // manque de netteté, inclinaison au-delà de la zone verte. Réglée sur le banc (tests/gradation_t.py --only precision) : la plus
@@ -320,13 +338,28 @@ function gcContourU(C,cc){
   if(h<GC_RES.h0){u+=GC_RES.k*(1/h-1/GC_RES.h0);why.push({k:'res',h:Math.round(h)})}
   return{u,why};
 }
+// reflet sur une bordure (RETEX 2, A6, 21 déc. 2026) : part des pixels éblouis (≥ 250 sur les 3 couleurs) dans la bande de chaque côté
+// (de 0,3 mm du bord à 0,3 mm avant le cadre intérieur trouvé, sinon 6 mm ; 10 à 90 % de sa longueur) ; un côté est touché au-delà de
+// GC_GSIDE.min de plus que le moins touché des quatre. Bordure claire (au-delà de GC_WLIGHT, comme pour le blanchiment) : un reflet ne
+// s'y distingue pas de la bordure, rien n'est signalé. Rend les côtés touchés ['l', …].
+const GC_GSIDE={min:0.02,u:0.5};
+function gcGlareSides(w,auto){
+  const lum=c=>0.299*c[0]+0.587*c[1]+0.114*c[2];
+  if(GC_SIDES.some(k=>auto?.bc?.[k]&&lum(auto.bc[k].bc)>GC_WLIGHT))return[];
+  const K=GC_K,W=w.w,H=w.h,sat=(x0,y0,x1,y1)=>{let n=0,c=0;for(let y=Math.round(y0);y<y1;y+=2)for(let x=Math.round(x0);x<x1;x+=2){c++;const k=(y*W+x)*4;
+    if(w.d[k]>=250&&w.d[k+1]>=250&&w.d[k+2]>=250)n++}return n/Math.max(1,c)};
+  const a=0.3*K,e=k=>Math.max(a+2,auto?.bc?.[k]?auto.bc[k].p-a:6*K);
+  const f={l:sat(a,0.1*H,e('l'),0.9*H),r:sat(W-e('r'),0.1*H,W-a,0.9*H),t:sat(0.1*W,a,0.9*W,e('t')),b:sat(0.1*W,H-e('b'),0.9*W,H-a)};
+  const lo=Math.min(...GC_SIDES.map(k=>f[k]));
+  return GC_SIDES.filter(k=>f[k]-lo>GC_GSIDE.min);
+}
 // marge arrondie au dixième, au plus GC_UMAX (enregistrée en dixièmes de 1 à 99, js/etat.js)
 const GC_UMAX=9.9,gcUcap=u=>Math.round(10*Math.min(GC_UMAX,u))/10;
 // tout automatique (tests et mesures) : coins trouvés puis mesure ; carte introuvable → 'nocard'
 const GC_PRAT=0.02;   // écart toléré aux proportions 63/88 d'un contour au bord, en mode photo fournie (étui rigide 76/101 : 0,04)
 function gcAnalyze(o,opt){
   const f=gcFind(o,opt);if(f.err)return f;if(f.nocard)return{err:'nocard'};
-  return gcMeasure(o,f.C);
+  return gcMeasure(o,f.C,f.cc,opt);
 }
 // photo prise de biais : un angle du quadrilatère hors de 90° ± GC_ANG, ou deux côtés opposés dans un rapport au-delà de GC_SIDE.
 // Le redressement corrige la perspective, mais le côté éloigné perd du détail : la mesure devient moins sûre (face marquée sk).
@@ -522,8 +555,8 @@ function gcSkewStep(){
     t('gc_retake')}</button><button type="button" class="btn" data-gcskewgo>${t('gc_skew_go')}</button></div></div>
     <div class="gc-btns"><button type="button" class="linkbtn" data-gccorners>${t('gc_back_corners')}</button></div>`;
 }
-// raisons d'une marge élargie par la photo (A6) : côté de la carte déduit, image trop petite
-const gcWhy=F=>(F?.why||[]).map(w=>`<p class="small gc-warn">⚠ ${w.k==='ded'?t('gc_why_ded_'+w.s):t('gc_why_res',{h:w.h})}</p>`).join('');
+// raisons d'une marge élargie par la photo (A6) : côté de la carte déduit, reflet sur une bordure, image trop petite
+const gcWhy=F=>(F?.why||[]).map(w=>`<p class="small gc-warn">⚠ ${w.k==='res'?t('gc_why_res',{h:w.h}):t(`gc_why_${w.k}_${w.s}`)}</p>`).join('');
 // temps 2 : les 4 lignes du cadre intérieur, mêmes commandes que l'outil des coins (loupe, boutons, −/+ d'un pixel)
 function gcAdjustStep(f){
   const F=GC[f],m=F.show?gcRatio(F.L):null;
@@ -679,7 +712,7 @@ function gcCornersOk(f,C){
   gcMeasureStep(f,false);
 }
 function gcMeasureStep(f,sk){
-  const P=GC.p[f],r=gcMeasure(P.o,P.C,P.cc);
+  const P=GC.p[f],r=gcMeasure(P.o,P.C,P.cc,{photo:GC.mode==='photo'});
   if(r.err){delete GC.p[f];GC.err=r.err;GC.step=f;gcDraw();return}   // floue, reflet : « Reprendre une photo » avec la raison
   const F={w:r.w,auto:r.auto.L,L:{...r.auto.L},nb:r.auto.nb,manual:false,show:!r.auto.nb,sk,u:r.u,uc:r.uc,why:r.why,dist:!!r.dist};
   // « Continuer quand même » sur une carte en étui (A4) : face marquée ; marge selon la photo, pas élargie d'office (A6, 21 déc.)
