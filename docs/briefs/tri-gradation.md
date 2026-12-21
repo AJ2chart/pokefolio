@@ -1,0 +1,106 @@
+# Gleamvault — brief « Tri avant gradation : trouver la carte par son illustration »
+
+Écrit le 21 déc. 2026. Remplace les lots B et C du RETEX 2 (en pause) ; leurs points encore utiles sont repris au lot 11.
+
+## Objectif
+
+Aider à décider **si payer une gradation peut valoir le coup** pour une carte. L'app sert à éliminer les cartes sans chance et à signaler les paris risqués ; elle ne prédit pas une note.
+
+- Priorité : la **carte en main**, qu'on peut rephotographier. Photos de vendeurs : seulement « À éviter » ou « À creuser ».
+- Sociétés : **PSA, CCC, BGS, CGC**. PCA : secondaire, en mesure seule.
+- Un seul moteur à terme pour le scan et la gradation, plus compact que l'actuel.
+
+## Pourquoi changer de méthode
+
+Le moteur actuel cherche les bords de la carte ; chaque nouveau fond, étui ou bordure demande une règle de plus (étuis : 20/20 mesurés, mais 12/20 contours justes). On cherche désormais **l'image de la carte** dans la photo : points communs entre image de référence et photo → homographie → position de la carte.
+
+### Essai du 21 déc. (hors dépôt)
+
+Modèle : `dracolosse-asc-recto-plein-cadre.jpg` redressée avec ses coins de référence, **pas une image officielle**. Cherchée dans les 6 autres photos de la même carte. Écart = coin le plus éloigné, en % de la hauteur de la carte.
+
+| Photo | AKAZE | ORB |
+|---|---|---|
+| présentoir | 1,7 | 1,7 |
+| fond sombre | 0,8 | 1,0 |
+| fond blanc | 1,6 | 1,3 |
+| plein cadre, capture | 0,8 | 0,8 |
+| étui 03 | 1,3 | échec |
+| étui 06 | 2,2 | 3,5 |
+
+- **AKAZE retenu pour commencer.** ORB est environ 4 fois plus rapide mais échoue en étui.
+- Vérifié dans Chrome avec `@techstark/opencv-js` **4.11.0-release.1** : mêmes écarts (0,8 à 2,3 %). La 5.0.0 n'a ni AKAZE ni SIFT ; la 4.11 n'a pas SIFT.
+- Poids : 11,4 Mo, environ 3,9 Mo compressés.
+- **Temps : 3 à 7 s par photo sur un serveur, trop lent.** Pistes : photo réduite, nombre de points plafonné, position grossière puis affinage local.
+- **Le nombre de points communs ne suffit pas à confirmer la carte** : jusqu'à 80 sur une autre carte, 76 sur la bonne en étui sombre. Ajouter des contrôles de forme (quadrilatère convexe, proportions, points répartis sur toute la carte).
+
+Réglages de l'essai : photo réduite à 1800 px, CLAHE 3 / 8 × 8, seuil AKAZE 0,0005, rapport 0,8, `findHomography` USAC_MAGSAC à 4 px.
+
+## Lot 10 — Prototype dans le labo (l'app ne change pas)
+
+**10a. Trouver.** Carte connue (choisie à la main dans le labo) → position dans la photo. Images de référence officielles. Verso : une image de dos par jeu.
+
+- À vérifier **en premier** : le navigateur peut-il lire les pixels des images TCGdex, Scryfall et One Piece (CORS) ? Si non pour une source, s'arrêter et le dire avant de construire autour.
+- OpenCV chargé seulement dans le labo, à la demande, version exacte et empreinte comme les autres bibliothèques. Pour le labo seulement : l'utilisateur l'avait écarté pour l'app le 2 déc. ; l'y mettre demandera son accord explicite.
+
+**10b. Mesurer.** Deux positions distinctes :
+- **l'impression** : cadre intérieur connu sur l'image de référence, reporté sur la photo par l'homographie ;
+- **la découpe** : vrai bord cherché **sur la photo**, dans une bande de quelques mm autour de la position attendue.
+
+Le bord n'est **jamais** déduit de l'image de référence : cela donnerait toujours environ 50/50. Bord invisible → « bord non visible », ligne à placer à la main, aucune note.
+
+**10c. Comparer** l'ancien et le nouveau moteur, côte à côte, sur toutes les photos de `tests/photos/retex2/` et `etuis/`.
+
+### Critères de fin (seuils proposés par Claude)
+
+| Mesure | Seuil |
+|---|---|
+| Cartes trouvées (coins à ≤ 2 %) | ≥ 90 %, et mieux que l'ancien moteur |
+| Mauvaise carte acceptée | 0 |
+| Écart de centrage avec la référence | médian ≤ 2 points, ≤ 3 points sur 90 % des photos |
+| Temps sur le téléphone de l'utilisateur | ≤ 3 s par photo |
+
+Les références sont placées à la main : ne pas régler le moteur plus finement que leur propre précision.
+
+**Décision ensuite, avec l'utilisateur :** trouver et mesurer réussis → lot 11 ; trouver seulement → garder l'illustration pour trouver et la méthode actuelle pour mesurer ; échec → retirer OpenCV et reprendre le lot B du RETEX 2.
+
+## Lot 11 — Verdict et rentabilité (après accord sur le lot 10)
+
+**Verdict, par société et par note visée**
+- **Non** : un défaut mesuré exclut la note.
+- **À vérifier** : trop près du seuil compte tenu de la marge, ou photo insuffisante → demander une photo hors étui, à plat, sur fond uni contrasté.
+- **Ça se tente** : rien d'éliminatoire (mesures + contrôle à l'œil des coins, bords et surface, recto et verso) **et** calcul favorable. Jamais avec le verso seul, jamais sur des photos de vendeur.
+
+**Notes spéciales** : l'app dit « exclu » ou « pas exclu », jamais « probable ».
+
+| Société | Note | Règle |
+|---|---|---|
+| BGS | Black Label | quatre sous-notes à 10 |
+| BGS | 10 Pristine (Gold) | trois 10 et un 9,5, dans n'importe quelle catégorie |
+| CGC | Pristine 10 | centrage 50/50 |
+| CCC | 10 Black / 10 Gold | quatre 10 / trois 10 et un 9,5 ; pas de seuil de centrage publié → mesure seule |
+| PSA | aucune | 10 = maximum |
+
+- **À corriger** : `GRADE_CENTER.bgs.elite`, `bgs_gold` exige 50/50 et 55/45. Le 9,5 toléré peut être celui du centrage : la limite est celle du 9,5, soit **55/45 au recto, 60/40 au verso**.
+- **À revérifier** : PSA 10 au recto. Plusieurs sources indiquent que la page officielle ne mentionne plus que 55/45 (et non « 55/45 à 60/40 »). Faire confirmer par l'utilisateur avant de changer la zone « Limite ».
+
+**Rentabilité, prix saisis par l'utilisateur** (retirée le 10 déc. faute de source fiable de prix gradés ; aucune source automatique ici)
+- Saisie : valeur brute, en 9, en 10, note spéciale (facultative), frais tout compris par société (mémorisés).
+- Gain pour une note = valeur à cette note − valeur brute − frais.
+- La décision repose sur le 9 et le 10 ; la note spéciale est un **bonus**.
+- Textes : « Rentable dès 9 », « Rentable seulement avec un 10 », « Pari risqué : rentable seulement en Black Label », « Pas rentable, même avec un 10 ».
+
+**Repris du RETEX 2** : verso seul jamais en vert (C1), vert réservé à la note maximale (C2), sens G/D (C3), lignes aimantées (B2), marge élargie si lignes à la main (B3).
+
+## Lot 12 — Nettoyage
+
+Une fois le nouveau moteur dans l'app et confirmé sur le téléphone : supprimer les règles de détection devenues inutiles dans `js/cardgeom.js` et `js/gradation.js`, puis choisir entre OpenCV complet, version allégée ou réécriture. Bilan attendu : lignes supprimées, poids téléchargé. Finir par un Contrôle béton.
+
+## Photos à fournir par l'utilisateur (utile, pas bloquant)
+
+- 3 ou 4 cartes « très lisibles » ignorées par l'app, en précisant scan ou gradation.
+- 6 à 8 cartes récentes différentes, hors étui, à bordure argentée ou sombre, avec coins et lignes placés dans le labo.
+- 2 ou 3 cartes vraiment sans bordure.
+
+## RETEX
+
+_À remplir au fil des lots._

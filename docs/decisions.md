@@ -104,3 +104,4 @@ Les décisions qui ne servent plus au quotidien (de plus d'un mois, ou déjà re
 ## Idées gardées de côté
 - (aucune pour l'instant)
 - 21 déc. 2026 — RETEX 2, cas 7 (carte nue qui remplit la photo, Méga-Dracolosse) publié en v-195 avec l'accord de l'utilisateur : mesuré au lieu de « coupée », contour juste à ≤ 1 % sur les deux photos.
+- 21 déc. 2026 — But de l'outil de gradation précisé par l'utilisateur : « dégrossir », savoir si payer une gradation peut valoir le coup, avec un scanner fiable et compact ; sociétés visées PSA, CCC, BGS et CGC (PCA secondaire), notes spéciales (Gold, Black, Pristine) prises en compte. Lots 10 à 12 créés, lots B et C du RETEX 2 en pause (brief `tri-gradation.md`).

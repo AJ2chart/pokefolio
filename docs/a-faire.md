@@ -97,6 +97,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 
 ## 9. Gradation : RETEX 2 (photos de vendeurs)
 
+- **En pause depuis le 21 déc.** : lots B et C remplacés par les lots 10 à 12 (`docs/briefs/tri-gradation.md`). Ne pas les commencer ; à reprendre seulement si le lot 10 échoue.
 - **Objectif** : mesurer correctement les photos d'annonces (scans, toploaders, présentoirs, cartes holo récentes à bordure argentée ou sombre), sans jamais bloquer ni afficher un vert trompeur.
 - **Brief** : `docs/briefs/retex-2.md` (à lire en entier, avec `gradation-deux-modes.md`). Photos : `tests/photos/retex2/`.
 - **Étapes** : étape 0 (labo de gradation, page de test à part), puis lot A (contour de la carte), puis lot B (bordures non jaunes), puis lot C (affichage) ; un lot à la fois, compte rendu à l'utilisateur entre chaque.
@@ -106,6 +107,28 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 - **A6, marge selon la qualité, fait le 21 déc.**, **publié en v-193 le 21 déc.** (contrôle complet à 0) : côté déduit des proportions et image trop petite élargissent la marge avec la raison affichée ; plus de + 1 point d'office pour « Continuer quand même » ; marge au-delà de ± 5 enfin gardée à l'enregistrement. Compte rendu dans le RETEX du brief. **Reflet sur une bordure fait le 21 déc.** (non publié) : ce côté seul incertain, un reflet ne fait plus perdre la bordure, verso du Noctali mesuré ; **A6 fini**. Restent pour le lot A : capture Mew et 151 (« étui » : « Continuer quand même » existe) ; **essayées le 21 déc., rien de gardé** (détail et piste dans le RETEX) : il faut d'abord quelques photos de ce type (carte argentée en toploader sur fond noir) avec leurs coins de référence.
 - **Cas 7, carte plein cadre, fait le 21 déc.**, **publié en v-195 le 21 déc.** : Méga-Dracolosse qui remplit la photo, refusé « coupée » en v-194 ; mesuré sur les deux photos, contour à 0,68 % (original) et 0,85 % (capture) ; détail dans le RETEX du brief.
 - **Critère de fin** : chaque photo donne le résultat attendu du tableau du brief ; même photo analysée 5 fois dans chaque mode → dans la marge ; jeux du RETEX 1 et `--only precision` sans régression ; contrôle béton, puis accord de l'utilisateur avant `git push` sur `main`.
+
+## 10. Gradation : trouver la carte par son illustration (prototype)
+
+- **Objectif** : dans le labo, trouver la carte par son image de référence, mesurer le centrage sur la photo, et comparer avec le moteur actuel.
+- **Brief** : `docs/briefs/tri-gradation.md`, partie « Lot 10 » (essai du 21 déc., réglages, limites connues).
+- **Fichiers** : `labo.html`, `labo/`, `tests/`. L'app ne change pas ; OpenCV dans le labo seulement.
+- **Étapes** (une session chacune si besoin) : 10a trouver, 10b mesurer, 10c comparer. **D'abord** vérifier que le navigateur peut lire les pixels des images officielles ; sinon s'arrêter et le dire.
+- **Critère de fin** : tableau ancien / nouveau moteur sur toutes les photos de `retex2/` et `etuis/` face aux seuils du brief, temps mesurable sur le téléphone de l'utilisateur, compte rendu dans le RETEX du brief.
+
+## 11. Gradation : verdict et rentabilité
+
+- **Ne pas commencer avant l'accord de l'utilisateur sur le résultat du lot 10.**
+- **Objectif** : dire si payer une gradation peut valoir le coup (Non / À vérifier / Ça se tente) pour PSA, CCC, BGS et CGC, notes spéciales comprises, avec des prix saisis par l'utilisateur.
+- **Brief** : `docs/briefs/tri-gradation.md`, partie « Lot 11 ».
+- **Critère de fin** : verdict et calcul justes sur des cas connus (tests permanents), aucun « Ça se tente » avec le verso seul ou des photos de vendeur, seuil du BGS Gold corrigé, FR et EN.
+
+## 12. Gradation et scan : nettoyage de l'ancien moteur
+
+- **Ne pas commencer avant que le nouveau moteur soit dans l'app et confirmé sur le téléphone de l'utilisateur.**
+- **Objectif** : supprimer les règles de détection devenues inutiles et réduire ce qui est téléchargé.
+- **Brief** : `docs/briefs/tri-gradation.md`, partie « Lot 12 ».
+- **Critère de fin** : aucune carte perdue sur les bancs, lignes et poids supprimés chiffrés, Contrôle béton.
 
 ## 8. Plus tard (à cadrer un par un)
 
