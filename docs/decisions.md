@@ -101,6 +101,7 @@ Les décisions qui ne servent plus au quotidien (de plus d'un mois, ou déjà re
 - 20 déc. 2026 — A-2 (carte cherchée dans l'étui) : l'utilisateur valide les contours de référence des photos d'étuis 11 et 12 recalés par Claude (l'ancien avait un coin posé sur l'illustration), et juge le résultat beaucoup plus précis ; publication sur `main` toujours soumise à son accord.
 - 20 déc. 2026 — Lot 9 : les bords de carte visibles seulement par la couleur (1ʳᵉ vraie annonce ratée, verso Méga-Gardevoir-ex) deviennent le morceau A-4, à faire après A-3 plutôt qu'en correction rapide, car le moteur principal est partagé avec le scan.
 - 20 déc. 2026 — v-192 publiée avec l'accord de l'utilisateur (A-3 : plus d'impasse après un refus de photo, messages « demande au vendeur… », mêmes chiffres dans les deux modes), après le contrôle complet à 0 point.
+- 21 déc. 2026 — Lot 9 : après l'essai A-4 (rien de gardé, 4 régressions du banc), l'utilisateur valide le morceau A-5 en trois parties faites une à une (barre du bas vraiment noire, tache de couleur écartée quand ses côtés ne tombent sur aucun bord, bords de couleur seulement dans ce secours), chacune gardée seulement si le banc reste sans régression.
 
 ## Idées gardées de côté
 - (aucune pour l'instant)
