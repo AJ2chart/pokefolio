@@ -10,8 +10,8 @@
 const LF_SRC='https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.11.0-release.1/dist/opencv.js';
 const LF_SRI='sha384-oavEdO4ZHMHZLyB8LRX8Vmsn9BuESS2RmefVDvsZOcvAlEtuRiiUj4CZGMEL1fPU';
 // max : grand côté de la photo cherchée ; W × H : image officielle ; near : écart permis au 2e passage (px) ; ok* : seuils d'acceptation
-// (banc du 21 déc. : mauvaises cartes ≤ 184 points et ≤ 0,55 de ressemblance, bonnes ≥ 270 et ≥ 0,62)
-const LF={okPts:200,okLike:0.58,okCells:15,max:800,W:360,H:495,near:11,ratio:0.8,px:4,th:0.002,thRef:0.002};
+// (banc du 21 déc. : bonnes ≥ 219 points et ≥ 0,62 ; mauvaises ≤ 184 points et ≤ 0,50, jamais les deux ensemble)
+const LF={okPts:150,okLike:0.58,okCells:15,max:800,W:360,H:495,near:11,ratio:0.8,px:4,th:0.002,thRef:0.002};
 let LF_CV=null,LF_WAIT=null;
 
 // OpenCV, chargé une seule fois ; un échec (réseau, empreinte) se retente au prochain appui
@@ -78,12 +78,16 @@ function lfShape(C){
   return s/2>6000&&w/h>0.3&&w/h<1.3&&Math.min(L(0),L(2))/Math.max(L(0),L(2))>0.5&&Math.min(L(1),L(3))/Math.max(L(1),L(3))>0.5;
 }
 
-// carte d'image R cherchée dans la photo o
-function lfFind(o,R){
+// photo préparée : gris en pleine taille, points de la photo réduite (matrices rangées dans k)
+function lfPhoto(k,o){
+  const cv=LF_CV,sc=Math.min(1,LF.max/Math.max(o.w,o.h)),full=lfGray(k,o,o.w,o.h),g=k(new cv.Mat());
+  cv.resize(full,g,new cv.Size(Math.round(o.w*sc),Math.round(o.h*sc)),0,0,cv.INTER_AREA);
+  return{full,sc,P:lfPoints(k,lfClahe(k,g),LF.th)};
+}
+// carte d'image R cherchée dans la photo o (ph : photo déjà préparée, pour essayer plusieurs cartes)
+function lfFind(o,R,ph=null){
   return lfScope(k=>{
-    const cv=LF_CV,t0=performance.now(),sc=Math.min(1,LF.max/Math.max(o.w,o.h)),w=Math.round(o.w*sc),h=Math.round(o.h*sc);
-    const full=lfGray(k,o,o.w,o.h),g=k(new cv.Mat());cv.resize(full,g,new cv.Size(w,h),0,0,cv.INTER_AREA);
-    const P=lfPoints(k,lfClahe(k,g),LF.th),t1=performance.now(),info={np:P.p.length};
+    const cv=LF_CV,t0=performance.now(),{full,sc,P}=ph||lfPhoto(k,o),t1=performance.now(),info={np:P.p.length};
     if(P.p.length<12)return{err:'points',...info,ms:Math.round(performance.now()-t0)};
     const m=k(new cv.BFMatcher(cv.NORM_HAMMING,false)),vv=k(new cv.DMatchVectorVector());m.knnMatch(R.desc,P.d,vv,2);
     const A=[],B=[];
@@ -117,19 +121,28 @@ function lfFind(o,R){
 
 /* ---------- choix de la carte et recherche, depuis une ligne du labo ---------- */
 const LF_API='https://api.tcgdex.net/v2/fr/cards',LF_DOS={id:'dos-pokemon',name:'Dos Pokémon',url:'labo/dos-pokemon.webp'};
+// carte sans image sur TCGdex (promos MEP…) : image de secours de l'app, même règle que scrydexId (js/interface.js) sans ses exceptions
+function lfScrydex(id){
+  const m=/^(.+)-([^-]+)$/.exec(id);if(!m||/^30th/.test(m[1]))return null;
+  const x=/^([a-z]+)0*(\d+)(\.5)?([a-z]*)$/i.exec(m[1]),s=x?x[1]+x[2]+(x[3]?(x[1]==='sm'?'5':'pt5'):'')+x[4]:m[1];
+  return `https://images.scrydex.com/pokemon/${encodeURIComponent(s+'-'+(/^\d+$/.test(m[2])?+m[2]:m[2]))}`;
+}
 const LF_ERR={points:'photo trop floue ou unie',forme:'carte introuvable sur la photo',autre:'ce n\'est pas cette carte (ou photo trop mauvaise)'};
 
 // pixels d'une image officielle : lus seulement si le site l'autorise (CORS), sinon l'image échoue ici
 async function lfRefFrom(url){
   const i=new Image();i.crossOrigin='anonymous';
   await new Promise((ok,ko)=>{i.onload=ok;i.onerror=()=>ko(new Error('image officielle illisible'));i.src=url});
+  // dos de carte servi par Scrydex à la place d'une image absente (mêmes tailles que pfImgLoad)
+  if(url.includes('scrydex')&&['367x511','640x892','245x341'].includes(i.naturalWidth+'x'+i.naturalHeight))throw new Error('pas d\'image officielle');
   return lfRef(cgPixels(i,2000));
 }
 // « dracolosse 290 » → nom + numéro
 async function lfSearch(q){
   const m=/^(.*?)(?:\s+0*(\d+))?$/.exec(q.trim()),r=await fetch(LF_API+'?name='+encodeURIComponent(m[1]));
   if(!r.ok)throw new Error('recherche impossible ('+r.status+')');
-  return(await r.json()).filter(c=>!m[2]||String(c.localId).replace(/^0+/,'')===m[2]).reverse();
+  return(await r.json()).filter(c=>!m[2]||String(c.localId).replace(/^0+/,'')===m[2]).reverse()
+    .map(c=>{const u=c.image||lfScrydex(c.id);return{id:c.id,name:c.name,low:u&&u+(c.image?'/low.webp':'/medium'),url:u&&u+(c.image?'/high.webp':'/large')}});
 }
 async function lfRun(i,card){
   const R=LB.rows[i];
@@ -161,11 +174,11 @@ function lfPick(i){
   box.querySelector('form').onsubmit=async e=>{
     e.preventDefault();if(busy||!inp.value.trim())return;inp.blur();st.textContent='Recherche des cartes…';res.innerHTML='';
     let L;try{L=await lfSearch(inp.value)}catch(x){st.textContent=x.message;return}
-    const ok=L.filter(c=>c.image),no=L.length-ok.length;
+    const ok=L.filter(c=>c.url),no=L.length-ok.length;
     st.textContent=`${ok.length} carte${ok.length>1?'s':''} avec image officielle${no?`, ${no} sans image (non utilisable${no>1?'s':''})`:''}${ok.length>60?' : 60 affichées, ajoute le numéro':''}`;
     ok.slice(0,60).forEach(c=>{const b=document.createElement('button');b.type='button';b.className='lf-card';b.dataset.lfcard=c.id;
-      b.innerHTML=`<img loading="lazy" alt="" src="${esc(c.image)}/low.webp"><span class="small">${esc(c.name)}<br>${esc(c.id)}</span>`;
-      b.onclick=()=>go({id:c.id,name:c.name,url:c.image+'/high.webp'});res.appendChild(b)});
+      b.innerHTML=`<img loading="lazy" alt="" src="${esc(c.low)}"><span class="small">${esc(c.name)}<br>${esc(c.id)}</span>`;
+      b.onclick=()=>go(c);res.appendChild(b)});
   };
   inp.focus();
 }

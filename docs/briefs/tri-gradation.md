@@ -103,4 +103,23 @@ Une fois le nouveau moteur dans l'app et confirmé sur le téléphone : supprime
 
 ## RETEX
 
-_À remplir au fil des lots._
+### 10a. Trouver (21 déc. 2026) : réussi
+
+**Images lisibles par le navigateur (CORS)** : TCGdex oui, Scrydex (secours de l'app) oui, Scryfall oui ; **One Piece (`optcgapi.com`) non** → rien construit autour, choix à faire avec l'utilisateur (autre source, ou relais). Fichier OpenCV de jsDelivr identique à celui de npm (empreinte vérifiée).
+
+**Méthode retenue** (`labo/trouver.js`) : AKAZE sur la photo réduite à 800 px et l'image à 360 × 495 → position grossière ; photo redressée dans le repère de l'image, points recherchés à moins de 11 px de leur place → position fine ; puis contrôles. Seuil AKAZE 0,002.
+
+| Banc (36 photos, 29 avec coins de référence) | Résultat | Seuil |
+|---|---|---|
+| Cartes trouvées | 36/36 | |
+| Coins à ≤ 2 % | 28/29 (la 29e, étui 06 : 2,2 %) ; ancien moteur 21/29 | ≥ 90 % |
+| Mauvaise carte acceptée | 0 sur 1 404 essais (mêmes Pokémon et mêmes cadres compris) | 0 |
+| Temps | 0,3 à 0,55 s sur le serveur ; 2 à 2,5 s processeur ralenti 4 fois (tout compris) ; **téléphone à mesurer** | ≤ 3 s |
+
+- **Le contrôle qui compte est la ressemblance** : photo redressée comparée à l'image case par case, on garde le quart le moins ressemblant (bonnes ≥ 0,62, mauvaises ≤ 0,50). La médiane laissait passer une autre carte au même cadre (Noctali 32 pour Noctali 13 de Neo Discovery : 0,84).
+- **Limite** : une carte réimprimée avec la même illustration (Zarbi [A] 14 et 33 de Neo Discovery) est acceptée ; la position reste juste.
+- Sans image TCGdex : promos MEP (image Scrydex, utilisée par le labo) et Collection Classique 30ᵉ (numéros différents : pas proposée dans le labo, testée au banc).
+- Dos Pokémon : `labo/dos-pokemon.webp`, tiré du scan du Noctali ; trouvé aussi sur les deux autres versos. **Carte réelle, donc centrage propre à elle : ne pas prendre son bord comme référence en 10b.** Dos Magic et One Piece : pas faits (aucune photo).
+- Piège OpenCV.js 4.11 : AKAZE créé avec tous ses réglages plante près des bords ; créer sans argument puis `setThreshold`.
+- Les coins rendus sont ceux de l'impression reportés sur la photo, pas la découpe : aucun centrage n'en est tiré.
+- Test : `python3 tests/trouver_mesure.py` (réseau la première fois, ≈ 1 min).
