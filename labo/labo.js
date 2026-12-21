@@ -104,14 +104,14 @@ async function lbAdd(files){
 
 /* ---------- vignette : photo réduite, contour et 4 lignes du cadre intérieur ramenées sur la photo ---------- */
 const LB_TW=220;
-function lbThumb(o,C,L,tw=LB_TW,ref=null){
+function lbThumb(o,C,L,tw=LB_TW,ref=null,find=null){
   const sc=Math.min(1,tw/o.w,1.6*tw/o.h),cv=document.createElement('canvas');cv.width=Math.round(o.w*sc);cv.height=Math.round(o.h*sc);
   const src=document.createElement('canvas');src.width=o.w;src.height=o.h;src.getContext('2d').putImageData(new ImageData(o.d,o.w,o.h),0,0);
   const x=cv.getContext('2d'),lw=tw>LB_TW?1.5:1;x.drawImage(src,0,0,cv.width,cv.height);
   const quad=(Q,col)=>{x.lineWidth=2*lw;x.strokeStyle=col;x.beginPath();Q.forEach(([px,py],i)=>i?x.lineTo(px*sc,py*sc):x.moveTo(px*sc,py*sc));x.closePath();x.stroke()};
   const lines=(Q,M,col)=>{const Hm=cgHomography(Q,GC_W,GC_H),seg=(a,b)=>{const p=Hm(a[0],a[1]),q=Hm(b[0],b[1]);x.moveTo(p[0]*sc,p[1]*sc);x.lineTo(q[0]*sc,q[1]*sc)};
     x.lineWidth=1.5*lw;x.strokeStyle=col;x.beginPath();seg([M.il,0],[M.il,GC_H]);seg([M.ir,0],[M.ir,GC_H]);seg([0,M.it],[GC_W,M.it]);seg([0,M.ib],[GC_W,M.ib]);x.stroke()};
-  if(C)quad(C,'#2ee6c8');if(C&&L)lines(C,L,'#ff4fa3');
+  if(find)quad(find,'#ff9f1c');if(C)quad(C,'#2ee6c8');if(C&&L)lines(C,L,'#ff4fa3');
   if(ref?.C){quad(ref.C,'#ffd23f');if(ref.L)lines(ref.C,ref.L,'#ffd23f')}
   return cv.toDataURL('image/jpeg',tw>LB_TW?0.9:0.8);
 }
@@ -121,9 +121,9 @@ async function lbZoom(i){
   const R=LB.rows[i],p=await lbPixels(R.file);if(p.err)return;const o=p.o,a=R.a,ed=document.getElementById('lbEd'),box=document.getElementById('lbEdBox');
   ed.hidden=false;document.body.classList.add('lb-noscroll');
   box.innerHTML=`<div class="lb-edh"><b>${esc(R.name)}</b><button type="button" class="linkbtn" data-lbcancel>Fermer</button></div><div class="lb-big"></div>
-    <p class="small muted">Turquoise : contour automatique · rose : lignes automatiques${R.ref?.manual?' · jaune : référence corrigée à la main':''}</p>`;
+    <p class="small muted">Turquoise : contour automatique · rose : lignes automatiques${R.ref?.manual?' · jaune : référence corrigée à la main':''}${R.find&&!R.find.err?' · orange : trouvée par l\'illustration':''}</p>`;
   const W=Math.min(box.clientWidth-28||700,1400),img=new Image();img.alt=R.name;img.className='lb-bigimg';
-  img.src=lbThumb(o,a.C||a.C0,a.err?null:a.L,W,R.ref?.manual?R.ref:null);box.querySelector('.lb-big').appendChild(img);
+  img.src=lbThumb(o,a.C||a.C0,a.err?null:a.L,W,R.ref?.manual?R.ref:null,R.find&&!R.find.err?R.find.C:null);box.querySelector('.lb-big').appendChild(img);
   box.querySelector('[data-lbcancel]').onclick=()=>{ed.hidden=true;box.innerHTML='';document.body.classList.remove('lb-noscroll')};
 }
 
@@ -161,6 +161,8 @@ function lbRowHtml(R,i){
       <div class="lb-v"><span class="small">Lignes</span>${vb('l',true,'✓ justes')}${vb('l',false,'✗ fausses')}</div>
       ${ref?`<p class="small lb-ref">Référence : G/D <b>${lbPct(ref.lr)}</b> · H/B <b>${lbPct(ref.tb)}</b>${lbGap(R)!=null?` · écart <b>${lbN(lbGap(R))}</b> pt`:''}${
         ref.manual?` <span class="muted">(${[ref.mc?'coins':'',ref.ml?'lignes':''].filter(Boolean).join(' et ')} corrigés à la main)</span>`:''}</p>`:''}
+      ${lfHtml(R)}
+      <div class="lb-v"><button type="button" class="btn btn-sm" data-lbfind>🎯 Trouver par l'illustration</button></div>
       ${R.v.c===false||R.v.l===false?`<div class="lb-v"><button type="button" class="btn btn-sm" data-lbfix>✏️ ${ref?.manual?'Reprendre la correction':'Corriger à la main'}</button></div>`:''}
     </div></li>`;
 }
@@ -174,6 +176,7 @@ function lbBind(i){
   li.querySelectorAll('[data-lbv]').forEach(b=>b.onclick=()=>{const k=b.dataset.lbv[0],val=b.dataset.lbv[1]==='1';
     R.v[k]=R.v[k]===val?null:val;lbRef(R);lbRow(i);lbSum();
     if(R.v[k]===false&&!R.ref?.manual)lbFix(i,k==='c'||!!R.a.err?'c':'l')});
+  li.querySelector('[data-lbfind]').onclick=()=>lfPick(i);
   li.querySelector('[data-lbfix]')?.addEventListener('click',()=>lbFix(i,R.v.c===false||R.a.err?'c':'l'));
 }
 // référence : verdicts tous justes → la mesure automatique ; correction faite → la mesure corrigée ; sinon rien
@@ -253,7 +256,8 @@ function lbData(){
       auto:a.err?{err:a.err,coins:lbQ(a.C0)}:{coins:lbQ(a.C),lignes:lbL(a.L),lr:a.lr,tb:a.tb,u:a.u,codes:lbCodes(a),biais:{ang:lbR(a.sk.ang),cotes:lbR(a.sk.side)},
         courbure:lbR(a.curve)},
       verdict:{contour:R.v.c,lignes:R.v.l},
-      reference:R.ref?{coins:lbQ(R.ref.C),lignes:lbL(R.ref.L),lr:R.ref.lr,tb:R.ref.tb,main:R.ref.manual,coinsMain:!!R.ref.mc,lignesMain:!!R.ref.ml}:null,ecart:lbR(lbGap(R))}})};
+      reference:R.ref?{coins:lbQ(R.ref.C),lignes:lbL(R.ref.L),lr:R.ref.lr,tb:R.ref.tb,main:R.ref.manual,coinsMain:!!R.ref.mc,lignesMain:!!R.ref.ml}:null,ecart:lbR(lbGap(R)),
+      trouver:R.find?{carte:R.find.card.id,err:R.find.err||null,coins:lbQ(R.find.C),points:R.find.n2??null,ressemblance:R.find.like??null,ms:R.find.ms??null}:null}})};
 }
 function lbExport(){
   const blob=new Blob([JSON.stringify(lbData(),null,1)],{type:'application/json'}),a=document.createElement('a');

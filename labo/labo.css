@@ -35,6 +35,12 @@ body.lb-over .lb-main{outline:3px dashed var(--accent);outline-offset:-6px}
 .lb-edin{background:var(--bg);max-width:760px;margin:0 auto;min-height:100%;padding:12px 14px 40px;box-sizing:border-box}
 .lb-edh{display:flex;gap:10px;align-items:baseline;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap}
 body.lb-noscroll{overflow:hidden}
+.lb-fok{color:#1fbf75}
+.lf-form{display:flex;gap:8px;margin-bottom:10px}
+.lf-q{flex:1 1 auto;min-width:0;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:inherit}
+.lf-res{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin-top:10px}
+.lf-card{border:1px solid var(--line);border-radius:10px;background:var(--card2);color:inherit;padding:6px;cursor:pointer;word-break:break-word}
+.lf-card img{width:100%;aspect-ratio:63/88;object-fit:contain;display:block;margin-bottom:4px}
 @media (max-width:520px){
 .lb-th{width:96px}
 .lb-th img{max-width:96px;max-height:160px}
