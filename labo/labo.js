@@ -64,11 +64,11 @@ async function lbPixels(file){
 // coins tels que « Valider » de l'outil des coins les rend (bornés à la photo, remis dans l'ordre)
 const lbClamp=(o,C)=>cgOrder(C.map(([x,y])=>[Math.max(0,Math.min(o.w,x)),Math.max(0,Math.min(o.h,y))]));
 // mesure d'une face à partir de coins validés : ce que gcCornersOk puis gcMeasureStep calculent
-function lbMeasure(o,C){
-  const sk=gcSkew(C),r=gcMeasure(o,C);
+function lbMeasure(o,C,cc){
+  const sk=gcSkew(C),r=gcMeasure(o,C,cc);
   if(r.err)return{C,sk,err:r.err};
   const m=gcRatio(r.auto.L);
-  return{C,sk,w:r.w,auto:r.auto,L:{...r.auto.L},nb:r.auto.nb,u:r.u,dist:!!r.dist,curve:r.curve,lr:m?m.lr:null,tb:m?m.tb:null};
+  return{C,sk,w:r.w,auto:r.auto,L:{...r.auto.L},nb:r.auto.nb,u:r.u,uc:r.uc,why:r.why,dist:!!r.dist,curve:r.curve,lr:m?m.lr:null,tb:m?m.tb:null};
 }
 // analyse automatique d'une photo, mode 'photo' (vendeur) ou 'main'
 async function lbAnalyze(file,mode){
@@ -76,7 +76,7 @@ async function lbAnalyze(file,mode){
   if(p.err)return{a:{err:p.err,ms:Math.round(performance.now()-t0)},o:null};
   const o=p.o,f=gcFind(o,{photo:mode==='photo'});
   let a;
-  if(f.err)a={err:f.err};else if(f.nocard)a={err:'nocard',C0:f.C};else a=lbMeasure(o,lbClamp(o,f.C));
+  if(f.err)a={err:f.err};else if(f.nocard)a={err:'nocard',C0:f.C};else a=lbMeasure(o,lbClamp(o,f.C),f.cc);
   a.ms=Math.round(performance.now()-t0);
   return{a,o};
 }
@@ -133,7 +133,7 @@ const lbN=x=>String(Math.round(x*10)/10).replace('.',',');
 // codes de raison d'une analyse automatique : erreur (étui, recule, small, cut, nocard, blur, glare, read, heic), biais, sans bordure, bords courbés
 function lbCodes(a){
   if(!a)return[];if(a.err)return[a.err];
-  return[...a.sk?.bad?['biais']:[],...a.nb?['sans-bordure']:[],...a.dist?['bords-courbes']:[]];
+  return[...a.sk?.bad?['biais']:[],...(a.why||[]).map(w=>w.k==='ded'?'deduit-'+w.s:'petite-image'),...a.nb?['sans-bordure']:[],...a.dist?['bords-courbes']:[]];
 }
 function lbMsgs(a){
   if(!a)return '';const out=[];

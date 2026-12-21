@@ -76,7 +76,17 @@ ANALYZE = """async ([url,mode,R])=>{const b=await (await fetch(url)).blob(),f=ne
   const{a,o}=await lbAnalyze(f,mode),bm=await createImageBitmap(b),k=o?o.w/bm.width:1;let rm=null;
   if(R&&o){const m=lbMeasure(o,R.map(([x,y])=>[x*k,y*k]));rm={err:m.err||null,lr:m.lr??null,tb:m.tb??null,nb:!!m.nb}}
   return{err:a.err||null,C:a.C?a.C.map(([x,y])=>[x/k,y/k]):null,lr:a.lr??null,tb:a.tb??null,u:a.u??null,
-  nb:!!a.nb,dist:!!a.dist,sk:!!a.sk?.bad,ms:a.ms,rm}}"""
+  nb:!!a.nb,dist:!!a.dist,sk:!!a.sk?.bad,ms:a.ms,rm,why:(a.why||[]).map(w=>w.k==='ded'?'ded-'+w.s:'res')}}"""
+# même analyse sur la photo réduite (facteur z, JPEG) : image trop petite (A6)
+SMALL = """async ([url,z])=>{const b=await (await fetch(url)).blob(),bm=await createImageBitmap(b),c=document.createElement('canvas');
+  c.width=Math.round(bm.width*z);c.height=Math.round(bm.height*z);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+  const s=await new Promise(ok=>c.toBlob(ok,'image/jpeg',0.92)),{a,o}=await lbAnalyze(new File([s],'petite.jpg',{type:'image/jpeg'}),'photo'),k=o?o.w/c.width:1;
+  return{err:a.err||null,C:a.C?a.C.map(([x,y])=>[x/k/z,y/k/z]):null,u:a.u??null,why:(a.why||[]).map(w=>w.k==='ded'?'ded-'+w.s:'res')}}"""
+# marge honnête (A6, 21 déc. 2026) : sur chaque photo d'étui, l'erreur due au contour (par axe, cadre de 3 mm) tient dans la marge
+# annoncée. Exceptions connues : 01 et 05, contours faux de l'ancien moteur, sans signe repérable (RETEX du brief, A-2)
+UTOL = 0.15
+UKNOWN = {'etuis/01-psykokwak-toploader.jpg', 'etuis/05-elekable-toploader.jpg'}
+SMALLS = ('etuis/08-raikou-toploader.jpg', 'etuis/13-zeraora-toploader.jpg', 'etuis/20-pikachu-ex-2-toploader.jpg')
 
 def homog(C, W=63, H=88):   # carte (mm) → photo, d'après ses 4 coins (même calcul que cgHomography)
     A, B = [], []
@@ -84,7 +94,7 @@ def homog(C, W=63, H=88):   # carte (mm) → photo, d'après ses 4 coins (même 
         A += [[u, v, 1, 0, 0, 0, -u * x, -v * x], [0, 0, 0, u, v, 1, -u * y, -v * y]]; B += [x, y]
     return np.append(np.linalg.solve(np.array(A, float), np.array(B, float)), 1).reshape(3, 3)
 
-def dcent(C, R, b=3.0):
+def dcent(C, R, b=3.0, axes=False):
     """Écart de centrage dû au contour seul, en points (G/D + H/B) : un cadre intérieur fictif à b mm du bord de la carte de
     référence est remesuré dans le contour trouvé ; avec le contour de référence, 50/50 exactement. Indépendant de la détection
     des lignes (lot B) : c'est ce que le contour coûte à la mesure."""
@@ -94,8 +104,9 @@ def dcent(C, R, b=3.0):
     t = np.linspace(10, 78, 9); s_ = np.linspace(8, 55, 9)
     l = np.mean([P(b, y)[0] for y in t]); r = 63 - np.mean([P(63 - b, y)[0] for y in t])
     tp = np.mean([P(x, b)[1] for x in s_]); bt = 88 - np.mean([P(x, 88 - b)[1] for x in s_])
-    if min(l + r, tp + bt) <= 0: return 99.0
-    return round(min(99.0, abs(100 * l / (l + r) - 50) + abs(100 * tp / (tp + bt) - 50)), 2)
+    if min(l + r, tp + bt) <= 0: return (99.0, 99.0) if axes else 99.0
+    a, z = abs(100 * l / (l + r) - 50), abs(100 * tp / (tp + bt) - 50)
+    return (round(min(99.0, a), 2), round(min(99.0, z), 2)) if axes else round(min(99.0, a + z), 2)
 
 def cerr(C, R, h):   # plus grand écart d'un coin à la référence, en % de la hauteur de la carte sur la photo
     if not C or not R: return None
@@ -124,6 +135,9 @@ def body(s, only):
         if R: h = (((R[3][0] - R[0][0]) ** 2 + (R[3][1] - R[0][1]) ** 2) ** 0.5 + ((R[2][0] - R[1][0]) ** 2 + (R[2][1] - R[1][1]) ** 2) ** 0.5) / 2
         r['cerr'] = cerr(r['C'], R, h) if h else None
         r['dc'] = dcent(r['C'], R) if R and not r['err'] else None
+        if f.startswith('etuis/') and r['dc'] is not None:
+            ax = dcent(r['C'], R, axes=True); r['ax'] = [float(x) for x in ax]
+            if f not in UKNOWN: s.check(max(ax) <= r['u'] + UTOL, f"{f}: marge honnête, erreur due au contour G/D {ax[0]} H/B {ax[1]} ≤ ± {r['u']} {r['why']}")
         r['gap'] = round((abs(r['lr'] - ref['lr']) + abs(r['tb'] - ref['tb'])) / 20, 2) if ref.get('lr') and r['lr'] is not None and not r['nb'] else None
         e = EXPECT.get(f); r['ok'] = e[1](r) if e else None
         rows.append((f, r, e))
@@ -151,6 +165,16 @@ def body(s, only):
         if was.get('gap') is not None and r['gap'] is not None and r['gap'] < was['gap'] - 0.5: better.append(f"écart {was['gap']} → {r['gap']}")
         if e and not was.get('ok') and r['ok']: better.append('attendu du brief tenu')
         if better: print(f'INFO {f}: mieux que REF ({", ".join(better)}) : mettre REF à jour', flush=True)
+    # image trop petite (A6) : trois étuis nets réduits au quart (carte ≈ 380 px de haut) → mesurés, marge élargie avec la raison,
+    # erreur due au contour dans la marge
+    big = {f: r for f, r, _ in rows}
+    for f in SMALLS:
+        if f not in big: continue
+        R = REFS[f]['reference']['coins']; r = pg.evaluate(SMALL, [f'{ORIGIN}/tests/photos/retex2/{f}', 0.25])
+        ax = dcent(r['C'], R, axes=True) if r['C'] and not r['err'] else None
+        print(f"INFO {f} au quart : {r['err'] or 'mesurée'} ± {r['u']} {r['why']} erreur due au contour {ax}", flush=True)
+        s.check(not r['err'] and 'res' in r['why'] and r['u'] > big[f]['u'] and max(ax) <= r['u'] + UTOL,
+                f"{f}: au quart, mesurée, marge élargie (± {big[f]['u']} → ± {r['u']}, « image trop petite ») et honnête ({ax})")
     for grp, sel in (('photos du brief', lambda f: not f.startswith('etuis/')), ('étuis', lambda f: f.startswith('etuis/'))):
         g = [(f, r) for f, r, _ in rows if sel(f)]
         if not g: continue
@@ -189,5 +213,7 @@ if __name__ == '__main__':
         'paroi':  {'js': [("if(!etui)cs=cs.map(()=>[0]);", "cs=cs.map(()=>[0]);")]},   # A6 : bande sombre de la paroi jamais franchie
         'fragment': {'js': [("if(f.err==='small'&&f.corners&&!gcCardLike(f.corners))", "if(0)")]},   # A4 : bout de carte pris pour une carte trop petite
         'bandes-main': {'js': [("  if(!opt.crop){const B=gcBars(o);", "  if(opt.photo&&!opt.crop){const B=gcBars(o);")]},   # A5 : captures traitées seulement en photo fournie
+        'marge-deduit': {'js': [("const GC_CU={ded:5,", "const GC_CU={ded:0,")], 'only': 'etuis/'},   # A6 : côté déduit sans marge
+        'marge-petite': {'js': [("if(h<GC_RES.h0){", "if(0){")], 'only': 'etuis/'},   # A6 : image trop petite sans marge
         'propor': {'js': [("if(d.p)y1=y0+(x1-x0)/C.asp;", "if(d.p)y1=y0+(x1-x0)/C.asp*1.03;")]},   # A6 : bas déduit des proportions faussé
     })

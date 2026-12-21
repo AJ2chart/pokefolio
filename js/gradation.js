@@ -215,9 +215,10 @@ function gcFind(o,opt={}){
 const GC_CASE_EDGE=0.05;
 function gcCaseFind(o,r){
   const k=cgCase(o);if(!k||k.nl<3)return r;
-  if(k.etui)return{C:k.C,etui:true};
+  const cc={ded:GC_SIDES.filter((_,i)=>k.kinds[i]==='deduit'),pen:k.pen};   // sûreté du contour (A6) : côtés déduits, pénalité
+  if(k.etui)return{C:k.C,etui:true,cc};
   const far=k.C.every(([x,y])=>Math.min(x,y,o.w-x,o.h-y)>=Math.min(o.w,o.h)*GC_CASE_EDGE);
-  return(r.err||r.nocard)&&k.nl===4&&k.pen===0&&far?{C:k.C,etui:true}:r;
+  return(r.err||r.nocard)&&k.nl===4&&k.pen===0&&far?{C:k.C,etui:true,cc}:r;
 }
 // détection sans étui (photo ou carte en main) : {C}, {C, nocard} ou {err}
 // « Carte trop petite » seulement si la tache a la forme d'une carte (RETEX 2, A4, 20 déc. 2026) : sur le WebP du Dracaufeu holo argenté
@@ -285,14 +286,14 @@ function gcBars(o){
   return(y0||y1<H)&&y1-y0>H*0.3?{y0,y1}:null;
 }
 // coins validés → carte redressée (homographie vers 63 × 88 mm, 1 056 px de haut) et contrôle de la photo : {err 'blur'|'glare'|'cut'} ou {w, q, auto}
-function gcMeasure(o,C){
+function gcMeasure(o,C,cc){
   const w=cgWarp(o,C,GC_W,GC_H);if(!w)return{err:'cut'};
   const q=cgQuality(w,GC_K);
   if(q.glare>GC_GLARE)return{err:'glare',q};
   if(q.sharp<GC_SHARP)return{err:'blur',q};
   const auto=gcAutoLines(w),D=auto.nb?{curve:0,dist:false}:gcDistort(o,C,auto);
-  const u0=gcUncert(auto,q,gcTilt(C,o.w,o.h)),u=D.dist?Math.round(10*(u0+GC_DIST.k*(D.curve-GC_DIST.curve)))/10:u0;
-  return{w,q,auto,corners:C,u,dist:D.dist,curve:D.curve};
+  const u0=gcUncert(auto,q,gcTilt(C,o.w,o.h)),u1=D.dist?u0+GC_DIST.k*(D.curve-GC_DIST.curve):u0,c=gcContourU(C,cc);
+  return{w,q,auto,corners:C,u:gcUcap(u1+c.u),uc:c.u,why:c.why,dist:D.dist,curve:D.curve};
 }
 // marge d'incertitude d'une face, en points (13 déc., étape 3) : dispersion des lignes du cadre intérieur (écart interquartile, px),
 // manque de netteté, inclinaison au-delà de la zone verte. Réglée sur le banc (tests/gradation_t.py --only precision) : la plus
@@ -303,6 +304,24 @@ function gcUncert(auto,q,tilt){
   const i=Math.max(...['l','r','t','b'].map(k=>auto.bc[k].iqr)),F=GC_UF;
   return Math.round(10*Math.max(F.min,F.a+F.iqr*i+F.sharp*Math.max(0,F.s0-q.sharp)+F.tilt*Math.max(0,tilt-GC_GUIDE.tilt)))/10;
 }
+// marge due au contour (RETEX 2, A6, 21 déc. 2026) : elle dépend de ce qui est mesuré sur la photo, jamais de l'étui lui-même.
+// - côté déduit des proportions (le bas d'une carte en toploader, bordure sombre sur la paroi sombre : invisible) : + GC_CU.ded par
+//   côté ; banc des étuis : erreur due au contour jusqu'à 5,9 points sur un axe quand le bas est déduit, 1,1 au plus quand les
+//   4 côtés sont vus ; + GC_CU.pen × la pénalité du contour retenu (candidats moins nets que le premier) ;
+// - image trop petite : 1 px d'erreur sur le contour vaut ≈ GC_RES.k / hauteur de la carte (px) points avec des bordures de 3 mm ;
+//   au-delà de ce qu'il vaut sur une carte de GC_RES.h0 px de haut (600 px de large, brief C6), ajouté à la marge.
+// Rend {u (points ajoutés), why ([{k:'ded', s:'b'}, {k:'res', h}])}.
+const GC_CU={ded:5,pen:0.5},GC_RES={k:733,h0:840},GC_SIDES=['l','r','t','b'];
+function gcContourU(C,cc){
+  const why=[],h=(Math.hypot(C[3][0]-C[0][0],C[3][1]-C[0][1])+Math.hypot(C[2][0]-C[1][0],C[2][1]-C[1][1]))/2;
+  let u=0;
+  for(const s of cc?.ded||[]){u+=GC_CU.ded;why.push({k:'ded',s})}
+  u+=GC_CU.pen*(cc?.pen||0);
+  if(h<GC_RES.h0){u+=GC_RES.k*(1/h-1/GC_RES.h0);why.push({k:'res',h:Math.round(h)})}
+  return{u,why};
+}
+// marge arrondie au dixième, au plus GC_UMAX (enregistrée en dixièmes de 1 à 99, js/etat.js)
+const GC_UMAX=9.9,gcUcap=u=>Math.round(10*Math.min(GC_UMAX,u))/10;
 // tout automatique (tests et mesures) : coins trouvés puis mesure ; carte introuvable → 'nocard'
 const GC_PRAT=0.02;   // écart toléré aux proportions 63/88 d'un contour au bord, en mode photo fournie (étui rigide 76/101 : 0,04)
 function gcAnalyze(o,opt){
@@ -503,6 +522,8 @@ function gcSkewStep(){
     t('gc_retake')}</button><button type="button" class="btn" data-gcskewgo>${t('gc_skew_go')}</button></div></div>
     <div class="gc-btns"><button type="button" class="linkbtn" data-gccorners>${t('gc_back_corners')}</button></div>`;
 }
+// raisons d'une marge élargie par la photo (A6) : côté de la carte déduit, image trop petite
+const gcWhy=F=>(F?.why||[]).map(w=>`<p class="small gc-warn">⚠ ${w.k==='ded'?t('gc_why_ded_'+w.s):t('gc_why_res',{h:w.h})}</p>`).join('');
 // temps 2 : les 4 lignes du cadre intérieur, mêmes commandes que l'outil des coins (loupe, boutons, −/+ d'un pixel)
 function gcAdjustStep(f){
   const F=GC[f],m=F.show?gcRatio(F.L):null;
@@ -511,7 +532,7 @@ function gcAdjustStep(f){
   if(f==='f'&&F.nb&&!F.manual)return `${nbMsg}<div class="gc-btns"><button type="button" class="btn primary" data-gcnbskip>${t('gc_nb_skip')}</button>${''
     }<button type="button" class="btn" data-gcmanual>${t('gc_manual')}</button>${back}</div>`;
   return `${nbMsg}${F.sk?`<p class="small gc-warn">⚠ ${t('gc_sk_mark')}</p>`:''}${
-    F.etui?`<p class="small gc-warn">⚠ ${t('gc_etui_mark')}</p>`:''}${
+    F.etui?`<p class="small gc-warn">⚠ ${t('gc_etui_mark')}</p>`:''}${gcWhy(F)}${
     F.dist?`<p class="small gc-warn">⚠ ${t(gcDistK())}</p>`:''}<p class="small"><b>${t('gc_adjust')}</b> — ${t('gc_adjust_d')}</p>
     <div class="gc-ed"><canvas class="gc-cv" id="gcCv" tabindex="0" role="img" aria-label="${esc(t('gc_canvas'))}"></canvas><canvas class="gc-loupe" id="gcLoupe" hidden></canvas></div>
     <div class="cg-bar"><div class="gc-lines" role="group" aria-label="${esc(t('gc_lines'))}">${GC_LINES.map(k=>`<button type="button" class="chip ${
@@ -544,7 +565,7 @@ function gc2ndEnd(){const f=GC.second;if(GC.first)GC[f]=GC.first;if(GC.p0)GC.p[f
 // la mesure enregistrable de l'état en cours ; sk : face mesurée de biais
 function gcCurrent(){
   const f=GC.f,b=GC.b,face=F=>{const m=F.avg?{lr:F.avg.lr,tb:F.avg.tb}:gcRatio(F.L);
-    return m&&{...m,u:Math.round((F.avg?F.avg.u:F.manual&&F.nb?GC_U:F.u??GC_U)*10),...F.sk?{sk:true}:{}}};
+    return m&&{...m,u:Math.round((F.avg?F.avg.u:F.manual&&F.nb?gcUcap(GC_U+(F.uc||0)):F.u??GC_U)*10),...F.sk?{sk:true}:{}}};
   const g={d:today(),f:f&&(!f.nb||f.manual)?face(f):null,b:b?face(b):null,edges:{b:b?.white||[],...f?.white?.length?{f:f.white}:{}},chk:GC.chk.slice(),nb:!!f?.nb,...GC.mode==='photo'?{p:true}:{}};
   g.st=gcStatus(g);return g;
 }
@@ -569,7 +590,7 @@ function gcResult(){
   const g=gcCurrent(),fv=gcWorst(g.f),bv=gcWorst(g.b),P=GRADE_CENTER.psa.grades[0];
   const face=(k,m,v,extra)=>{const st=v==null?'na':gcFaceState(v,k==='f'?P.f:P.b,gcU(m));
     return `<div class="gc-face"><div class="gc-fh"><b>${t('gc_face_'+k)}</b><span>${m?`${t('gc_lr')} ${gcPct(m.lr)} · ${t('gc_tb')} ${gcPct(m.tb)} <span class="gc-pm">${gcPm(gcU(m))}</span>`:extra}</span></div>${
-      m?.sk?`<p class="small gc-warn">⚠ ${t('gc_sk_mark')}</p>`:''}${m&&GC[k]?.etui?`<p class="small gc-warn">⚠ ${t('gc_etui_mark')}</p>`:''}${
+      m?.sk?`<p class="small gc-warn">⚠ ${t('gc_sk_mark')}</p>`:''}${m&&GC[k]?.etui?`<p class="small gc-warn">⚠ ${t('gc_etui_mark')}</p>`:''}${m?gcWhy(GC[k]):''}${
       m&&GC[k]?.dist?`<p class="small gc-warn">⚠ ${t(gcDistK())}</p>`:''}${gc2nd(k,m,st)}${
       v!=null?`<div class="gc-bar ${st}" role="img" aria-label="${esc(t('gc_face_'+k)+' '+gcPct(v*10))}"><i style="width:${Math.max(4,Math.min(100,(v-50)*2))}%"></i><b class="gc-mark" style="left:${
       ((k==='f'?P.f[0]:P.b)-50)*2}%" title="PSA 10"></b></div>`:''}</div>`};
@@ -649,7 +670,7 @@ async function gcPhoto(step,file,px){
   if(!GC)return;
   GC.busy=false;
   if(r.err){GC.err=r.err;if(o)GC.raw={step,o,C:r.C||null,err:r.err};gcDraw();return}
-  GC.p[step]={o,C:r.C,nocard:!!r.nocard};GC.step=step+'c';gcDraw();
+  GC.p[step]={o,C:r.C,nocard:!!r.nocard,cc:r.cc||null};GC.step=step+'c';gcDraw();
 }
 // coins validés : alerte si la photo est prise de biais, sinon redressement et mesure
 function gcCornersOk(f,C){
@@ -657,12 +678,12 @@ function gcCornersOk(f,C){
   if(gcSkew(C).bad){GC.step=f+'k';gcDraw();return}
   gcMeasureStep(f,false);
 }
-const GC_ETUI_U=1;   // marge ajoutée (points) quand on mesure quand même une carte refusée pour son étui
 function gcMeasureStep(f,sk){
-  const P=GC.p[f],r=gcMeasure(P.o,P.C);
+  const P=GC.p[f],r=gcMeasure(P.o,P.C,P.cc);
   if(r.err){delete GC.p[f];GC.err=r.err;GC.step=f;gcDraw();return}   // floue, reflet : « Reprendre une photo » avec la raison
-  const F={w:r.w,auto:r.auto.L,L:{...r.auto.L},nb:r.auto.nb,manual:false,show:!r.auto.nb,sk,u:r.u,dist:!!r.dist};
-  if(P.etui){F.etui=true;F.u=Math.round(10*(r.u+GC_ETUI_U))/10}   // « Continuer quand même » sur une carte en étui (A4)
+  const F={w:r.w,auto:r.auto.L,L:{...r.auto.L},nb:r.auto.nb,manual:false,show:!r.auto.nb,sk,u:r.u,uc:r.uc,why:r.why,dist:!!r.dist};
+  // « Continuer quand même » sur une carte en étui (A4) : face marquée ; marge selon la photo, pas élargie d'office (A6, 21 déc.)
+  if(P.etui)F.etui=true;
   F.white=r.auto.nb?null:gcWhitening(r.w,r.auto);   // recto aussi depuis le 13 déc. (étape 8) ; null : non vérifiable
   if(f==='b'&&F.nb){F.manual=true;F.show=true}
   if(GC.second===f&&!GC.first)GC.first=GC[f];   // 2ᵉ photo : la 1ʳᵉ mesure attend, les lignes de la 2ᵉ s'ajustent comme d'habitude

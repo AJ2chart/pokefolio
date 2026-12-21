@@ -102,7 +102,7 @@ function cleanGc(v){
   // sk (6 déc.) : face mesurée sur une photo prise de biais, gardé seulement s'il vaut exactement true ;
   // u (13 déc.) : marge d'incertitude en dixièmes de point, entier de 1 à 50, sinon oubliée (marge par défaut)
   const face=x=>obj(x)&&Number.isInteger(x.lr)&&Number.isInteger(x.tb)&&x.lr>=500&&x.lr<=1000&&x.tb>=500&&x.tb<=1000?
-    {lr:x.lr,tb:x.tb,...Number.isInteger(x.u)&&x.u>=1&&x.u<=50?{u:x.u}:{},...x.sk===true?{sk:true}:{}}:null;
+    {lr:x.lr,tb:x.tb,...Number.isInteger(x.u)&&x.u>=1&&x.u<=99?{u:x.u}:{},...x.sk===true?{sk:true}:{}}:null;
   const Z=['tl','tr','bl','br','t','r','b','l'],zs=a=>Array.isArray(a)?[...new Set(a.filter(z=>Z.includes(z)))]:[];
   // edges.f (13 déc.) : blanchiment repéré au recto, gardé seulement s'il y en a (sinon absent, comme avant)
   const zf=zs(v.edges?.f),g={d:String(v.d),f:face(v.f),b:face(v.b),edges:{b:zs(v.edges?.b),...zf.length?{f:zf}:{}},

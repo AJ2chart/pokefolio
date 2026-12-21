@@ -790,8 +790,9 @@ def impasse(s):
     pg.click('[data-gchand]'); pg.wait_for_selector('#gcCorners .cg-cv'); pg.wait_for_timeout(100); pg.click('[data-cgok]')
     after_photo(pg)
     r = pg.evaluate("(()=>{const F=GC.f;if(!F)return null;const o=GC.p.f,m=gcMeasure(o.o,o.C);return{etui:!!F.etui,u:F.u,u0:m.u}})()")
-    s.check(bool(r) and r['etui'] and abs(r['u'] - r['u0'] - 1) < 0.01 and T('gc_etui_mark') in pg.inner_text('#gcBox'),
-            f'impasse: « Continuer quand même » → mesurée, marge élargie d\'1 point, « carte en étui » affiché ({r})')
+    # 21 déc. (A6) : marge selon la photo, pas élargie d'office parce que la carte est en étui
+    s.check(bool(r) and r['etui'] and r['u'] == r['u0'] and T('gc_etui_mark') in pg.inner_text('#gcBox'),
+            f'impasse: « Continuer quand même » → mesurée, marge de la photo (pas élargie d\'office), « carte en étui » affiché ({r})')
     pg.evaluate('closeModal()'); s.errors(pg, 'impasse')
     ctx.close()
 
@@ -1101,8 +1102,9 @@ def donnees(s):
             'b': {'lr': 600, 'tb': 550}, 'edges': {'b': [], 'f': ef}, 'chk': [True] * 4})
         s.check(r['edges'] == ({'b': [], 'f': want} if want else {'b': []}) and r['st'] == ('check' if want else 'cand'),
                 f'donnees: blanchiment au recto {ef!r} → {want} ({r["edges"]}, {r["st"]})')
-    # 13 déc. : marge u (dixièmes de point) gardée seulement si c'est un entier de 1 à 50
-    for u, keep in ((8, True), (50, True), (0, False), (51, False), (2.5, False), ('8', False), (None, False)):
+    # 13 déc. : marge u (dixièmes de point) gardée seulement si c'est un entier de 1 à 99 (50 jusqu'au 21 déc. : une marge de
+    # ± 9,8 d'une photo aux bords courbés était oubliée à l'enregistrement et revenait à ± 1)
+    for u, keep in ((8, True), (50, True), (98, True), (99, True), (0, False), (100, False), (2.5, False), ('8', False), (None, False)):
         r = pg.evaluate('g=>cleanEntry({uid:"z1",cardId:"sv01-001",name:"x",gc:g}).gc', {'d': '2026-12-13', 'f': {'lr': 520, 'tb': 505, 'u': u},
             'b': {'lr': 600, 'tb': 550}, 'edges': {'b': []}, 'chk': [True] * 4})
         s.check(r['f'] == ({'lr': 520, 'tb': 505, 'u': u} if keep else {'lr': 520, 'tb': 505}), f'donnees: marge u = {u!r} {"gardée" if keep else "oubliée"} ({r["f"]})')
@@ -1255,7 +1257,7 @@ SABOTAGES = {
     'impasse coins':     {'js': [("if(r.err){GC.err=r.err;if(o)GC.raw=", "if(r.err){GC.err=r.err;if(0)GC.raw=")], 'only': 'impasse'},
     'impasse recto':     {'js': [("const skip=f==='f'&&GC.second!==f?", "const skip=0?")], 'only': 'impasse'},
     'impasse message':   {'js': [("const gcErrK=err=>GC.mode==='photo'&&", "const gcErrK=err=>0&&")], 'only': 'impasse'},
-    'impasse marge':     {'js': [("if(P.etui){F.etui=true;F.u=Math.round(10*(r.u+GC_ETUI_U))/10}", "if(P.etui){F.etui=true}")], 'only': 'impasse'},
+    'impasse marge':     {'js': [("  if(P.etui)F.etui=true;", "  if(P.etui){F.etui=true;F.u+=1}")], 'only': 'impasse'},
     'impasse étui muet': {'js': [("GC.p[R.step]={o:R.o,C:R.C||cgDefault(R.o.w,R.o.h),nocard:!R.C,etui:R.err==='etui'}", "GC.p[R.step]={o:R.o,C:R.C||cgDefault(R.o.w,R.o.h),nocard:!R.C}")], 'only': 'impasse'},
     'précision perdue':  {'js': [('return{lr:Math.round(Math.max(l,r)/(l+r)*1000)', 'return{lr:Math.round(Math.max(l,r)/(l+r)*1012)')], 'only': 'precision'},
     'ratio faux':        {'js': [('return{lr:Math.round(Math.max(l,r)/(l+r)*1000)', 'return{lr:Math.round(Math.max(l,r)/(l+r)*1040)')], 'only': 'mesure'},
@@ -1291,7 +1293,7 @@ SABOTAGES = {
     'p laxiste':         {'js': [("...v.p===true?{p:true}:{}", "...v.p?{p:true}:{}")], 'only': 'fournie'},
     'ccc absent':        {'js': [("const GC_MEASURE_ONLY=['CCC'];", "const GC_MEASURE_ONLY=[];")], 'only': 'recto'},
     'marge fixe':        {'js': [('return Math.round(10*Math.max(F.min,', 'return 0.5;return Math.round(10*Math.max(F.min,')], 'only': 'precision'},
-    'marge oubliée':     {'js': [('...Number.isInteger(x.u)&&x.u>=1&&x.u<=50?{u:x.u}:{}', '...{}')], 'only': 'donnees'},
+    'marge oubliée':     {'js': [('...Number.isInteger(x.u)&&x.u>=1&&x.u<=99?{u:x.u}:{}', '...{}')], 'only': 'donnees'},
     'barème PSA faux':   {'js': [("grades:[{g:'10',f:[55,60],b:75}", "grades:[{g:'10',f:[55,60],b:80}")], 'only': 'bareme'},
     'statut laxiste':    {'js': [('return okF&&okB&&clean&&list?\'cand\':\'check\';', "return okF&&okB?'cand':'check';")], 'only': 'bareme'},
     'blanchiment muet':  {'js': [('  return GC_ZONES.filter(z=>cnt[z]&&hit[z]/cnt[z]>0.03);', '  return [];')], 'only': 'blanchiment'},
