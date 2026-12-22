@@ -63,7 +63,8 @@ Sans message d'erreur, avec le parcours actuel (coins puis lignes) :
 
 ## Photos utiles
 
-La photo d'origine du Psykokwak (pas la capture d'écran), et si possible la même carte hors de l'étui : la seule façon de vérifier l'effet du toploader sur la mesure.
+- La photo d'origine du Psykokwak est **déjà au banc** (`etuis/01-psykokwak-toploader.jpg`, identique à celle renvoyée par l'utilisateur le 22 déc.). Nouveau moteur : G/D 48,3/51,7 et H/B 53,4/46,6 ; lecture à l'aveugle : 48,9/51,1 et 54,2/45,8. Ancien moteur : « sans bordure », coin haut gauche nettement hors de la carte. Bon cas de démonstration pour 14c.
+- Il manque la même carte hors de l'étui : la seule façon de vérifier l'effet du toploader sur la mesure.
 
 ## Après
 
