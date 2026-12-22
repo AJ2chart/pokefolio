@@ -135,7 +135,7 @@ async function lfRefFrom(url){
   await new Promise((ok,ko)=>{i.onload=ok;i.onerror=()=>ko(new Error('image officielle illisible'));i.src=url});
   // dos de carte servi par Scrydex à la place d'une image absente (mêmes tailles que pfImgLoad)
   if(url.includes('scrydex')&&['367x511','640x892','245x341'].includes(i.naturalWidth+'x'+i.naturalHeight))throw new Error('pas d\'image officielle');
-  return lfRef(cgPixels(i,2000));
+  const o=cgPixels(i,2000);return{...lfRef(o),bord:leRef(o)};   // bord : pour le vrai bord et le centrage (labo/bord.js)
 }
 // « dracolosse 290 » → nom + numéro
 async function lfSearch(q){
@@ -149,13 +149,21 @@ async function lfRun(i,card){
   try{
     await lfLoad();const p=await lbPixels(R.file);if(p.err)throw new Error('photo illisible');
     const ref=await lfRefFrom(card.url);
-    try{R.find={card:{id:card.id,name:card.name},...lfFind(p.o,ref)}}finally{lfFree(ref)}
+    try{R.find={card:{id:card.id,name:card.name},...lfFind(p.o,ref)};if(!R.find.err)R.find.bord=lfEdges(p.o,R.find.H,ref.bord)}
+    finally{lfFree(ref)}
   }catch(e){R.find={card:{id:card.id,name:card.name},err:'panne',msg:typeof e==='number'?'erreur OpenCV':e.message}}
   lbRow(i);
 }
 const lfText=F=>F.err?`<b class="gc-ko">${esc(F.msg||LF_ERR[F.err])}</b>`:`<b class="lb-fok">trouvée</b>`;
 const lfHtml=R=>R.find?`<p class="small lb-ref">🎯 ${esc(R.find.card.name)} <span class="muted">(${esc(R.find.card.id)})</span> : ${lfText(R.find)}${
-  R.find.ms!=null?` <span class="muted">· ${R.find.ms} ms · ${R.find.n2||0} points · ressemblance ${R.find.like??'—'}</span>`:''}</p>`:'';
+  R.find.ms!=null?` <span class="muted">· ${R.find.ms} ms · ${R.find.n2||0} points · ressemblance ${R.find.like??'—'}</span>`:''}</p>${lfBordHtml(R.find.bord)}`:'';
+// centrage mesuré sur le vrai bord ; un bord non visible : aucun chiffre dans ce sens, et lequel
+function lfBordHtml(b){
+  if(!b)return'';const no=LE_S.filter(k=>!b.cotes[k].vu).map(k=>LE_NOM[k]),nf=LE_S.some(k=>b.cotes[k].vu&&b.cotes[k].w==null);
+  return `<p class="small lb-ref">📐 Vrai bord : G/D <b>${lbPct(b.lr)}</b> · H/B <b>${lbPct(b.tb)}</b> <span class="muted">(essai · ${b.ms} ms)</span>${
+    no.length?`<br><b class="gc-ko">Bord non visible : ${no.join(', ')}</b> <span class="muted">(à placer à la main, aucun chiffre)</span>`:''}${
+    nf?'<br><span class="muted">Pas de cadre imprimé sur cette carte : centrage non mesurable</span>':''}</p>`;
+}
 
 function lfPick(i){
   const R=LB.rows[i],ed=document.getElementById('lbEd'),box=document.getElementById('lbEdBox');

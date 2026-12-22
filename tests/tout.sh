@@ -12,7 +12,7 @@ run() {   # run <name> <command…>
   printf '%-28s %s  (%ss)\n' "$name" "$([ $code = 0 ] && echo OK || echo 'ÉCHEC')" "$(( $(date +%s) - t0 ))"
   if [ $code != 0 ]; then bad=$((bad+1)); grep -E '^(FAIL|MISSED|  - |\[)|ERREUR|Error|Traceback' "$log" | sed 's/^/      /'; fi
 }
-for f in js/*.js boot.js i18n.js icons.js sw.js labo/labo.js labo/trouver.js tools/bump.mjs; do run "syntaxe $f" node --check "$f"; done
+for f in js/*.js boot.js i18n.js icons.js sw.js labo/labo.js labo/trouver.js labo/bord.js tools/bump.mjs; do run "syntaxe $f" node --check "$f"; done
 run push_t node tests/push_t.mjs
 run scelle_t node tests/scelle_t.mjs
 for s in version_t decoupage_t i18n_t css_t sw_t v150_t auth_t scanfail_t coll_t pentest_t a11y_t gains_t gradation_t scan_document_t monprix_t prix_t recherche_t liens_t tirer_t boitier_t scelle_app_t formulaire_t labo_t retex2_t; do run "$s" python3 "tests/$s.py"; done

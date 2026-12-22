@@ -133,3 +133,21 @@ Une fois le nouveau moteur dans l'app et confirmé sur le téléphone : supprime
 - **Téléphone de l'utilisateur (22 déc.)** : 0,9 s sur `dracolosse-asc-recto-plein-cadre.jpg` (1 photo), mêmes points et même ressemblance que le banc.
 - **Remarque de l'utilisateur (22 déc.)** : l'orange ne suit pas exactement la carte. Vérifié sur cette photo : à l'intérieur du vrai bord sur les quatre côtés, jusqu'à 0,5 mm (≈ 8 points de centrage si un seul côté est faux) ; normal, c'est l'impression et non la découpe → 10b.
 - Test : `python3 tests/trouver_mesure.py` (réseau la première fois, ≈ 1 min).
+
+### 10b. Mesurer (22 déc. 2026) : réussi, à confirmer par l'utilisateur
+
+**Méthode** (`labo/bord.js`, sans OpenCV, ≈ 65 ms par photo sur le serveur) : chaque côté est redressé en bande ; le décalage local du dessin y est mesuré par ressemblance avec l'image officielle, puis le bord est cherché comme une courbe douce à moins de 2 mm. Centrage = cadre imprimé de l'image officielle reporté sur la photo − vrai bord.
+
+| Banc | Résultat |
+|---|---|
+| Bords tracés (36 photos, 144 côtés) | 143, contrôlés un par un sur agrandissement (`bords.json`) ; bas du Chochodile en étui : « non visible » |
+| Cartes fabriquées, découpe décalée de 0 à 0,6 mm (`synth`) | bord retrouvé à ≈ 0,1 mm, G/D à ≈ 1 point |
+| Écart avec les lignes placées à la main (32 mesures) | médian 2,0 points ; ≤ 3 points : 20/32, **sous le seuil de 90 %** |
+
+- **À trancher en 10d** : les plus grands écarts viennent surtout de références placées à la main sur une ombre ou sur le cadre noir de l'étui (Méga-Dracolosse 2 : 14 points ; fond blanc : le « bord » du bas était l'ombre). Références à refaire avec le vrai bord sous les yeux avant de juger le seuil.
+- **Le bord est souvent courbé** (objectif, carte bombée), jusqu'à ≈ 1 mm : quatre droites entre des coins ne suffisent pas.
+- **Garder le bord le plus à l'intérieur**, pas le plus contrasté : ombre, cadre noir et étui sont toujours plus loin et souvent plus nets. Les contrastes sont comparés en logarithme, sinon une carte sombre sur fond noir est perdue.
+- **La taille imprimée sert de garde-fou**, jamais de mesure : deux côtés opposés trop loin du dessin → « non visible ».
+- **Limites** : bordure gravée d'un trait franc à moins de 0,5 mm du bord, jamais vue sur le banc, serait prise pour le bord ; bas des étuis sur fond brun, bord faible (mesuré, mais le moins sûr) ; pas de marge ± affichée ; carte sans cadre imprimé : bord tracé, centrage non mesurable (aucune au banc).
+- `bords.json` vient de la mesure elle-même, contrôlée à l'œil par Claude : il protège des régressions, la preuve indépendante est `synth`.
+- Test : `python3 tests/trouver_mesure.py` (parties `bonnes`, `synth`, `labo`).

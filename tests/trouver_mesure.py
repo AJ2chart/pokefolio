@@ -3,8 +3,12 @@
 #   bonnes  : chaque photo de tests/photos/retex2/ dont la carte a une image officielle (cartes.json) est trouvée, coins à ≤ 2,5 % de la
 #             référence quand il y en a une (seuil du brief : 2 % sur 90 % des photos, affiché dans le bilan)
 #   fausses : chaque photo contre toutes les autres cartes, plus des pièges (même Pokémon, même cadre) : aucune acceptée
+#   bords   : (avec bonnes) vrai bord de chaque côté (labo/bord.js, lot 10b) à ≤ 0,2 mm de bords.json, un bord non visible jamais chiffré ;
+#             centrage comparé aux lignes placées à la main (pour information, références à ± 2 points environ)
+#   synth   : cartes fabriquées, découpe décalée d'une valeur connue, sur table claire, table sombre et cadre noir d'étui : retrouvée à
+#             ≤ 0,15 mm (un bord déduit de l'image officielle donnerait toujours 0) ; bord effacé → « non visible »
 #   labo    : par les vrais boutons, avec la protection CSP active : chercher, choisir, résultat affiché et exporté ; dos Pokémon
-#   python3 tests/trouver_mesure.py [--only bonnes|fausses|labo] [--selftest]     (≈ 1 min, 4 navigateurs à la fois)
+#   python3 tests/trouver_mesure.py [--only bonnes|fausses|synth|labo] [--selftest]     (≈ 1 min, 4 navigateurs à la fois)
 import base64, functools, hashlib, http.server, io, json, os, re, subprocess, sys, tarfile, threading, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); DIR = f'{HERE}/photos/retex2'
 CACHE = os.environ.get('GV_TROUVER', '/tmp/gv-trouver'); A = sys.argv[1:]
@@ -16,9 +20,14 @@ SCRYDEX = {'30th-c-003': 'me55c-11'}   # sans image sur TCGdex : image de secour
 TRAPS = ['me02.5-295', 'me02.5-277', 'me02.5-152', 'me02.5-294', '30th-149', '30th-158', 'me06-135', 'sv03-223', 'sv03.5-183', 'sv03-125', 'me02-125',
          'neo2-32', 'neo2-20', 'me01-188', 'sv08-238']
 GOOD = sorted({c for c in CARDS.values() }); ALL = GOOD + TRAPS
-if '--sabote' in A: ALL = TRAPS   # selftest : les pièges suffisent
+if arg('--sabote') == 'seuils': ALL = TRAPS   # selftest : les pièges suffisent
 path = lambda c: f'{CACHE}/{c}.webp' if c != 'dos-pokemon' else f'{ROOT}/labo/dos-pokemon.webp'
-SRC = open(f'{ROOT}/labo/trouver.js', encoding='utf-8').read()
+SRC = open(f'{ROOT}/labo/trouver.js', encoding='utf-8').read(); BORD = open(f'{ROOT}/labo/bord.js', encoding='utf-8').read()
+EDGES = json.load(open(f'{DIR}/bords.json', encoding='utf-8'))['photos']; SAB = arg('--sabote')
+# fautes que le banc doit voir : seuils d'acceptation retirés ; bord le plus contrasté au lieu du plus intérieur ; bord = image officielle
+SABOTE = {'seuils': ('trouver', 'okPts:150,okLike:0.58,okCells:15', 'okPts:0,okLike:-1,okCells:0', 'fausses'),
+          'contraste': ('bord', "p.s>LE.minDeep).pop()", "p.s>LE.minDeep).sort((a,b)=>a.s-b.s).pop()", 'bonnes'),
+          'officielle': ('bord', "e:(p.a-x)/LE.K}", "e:0}", 'synth')}
 
 def prepare():
     os.makedirs(CACHE, exist_ok=True)
@@ -52,7 +61,9 @@ def page(pw, csp=False):
     def router(r):
         u = r.request.url
         if u.startswith(o):
-            if '--sabote' in A and u.endswith('/labo/trouver.js'): return r.fulfill(content_type='application/javascript', body=SRC.replace('okPts:150,okLike:0.58,okCells:15', 'okPts:0,okLike:-1,okCells:0'))
+            if SAB and u.endswith(f'/labo/{SABOTE[SAB][0]}.js'):
+                f, a, b, _ = SABOTE[SAB]; src = {'trouver': SRC, 'bord': BORD}[f]; assert src.count(a) == 1, a
+                return r.fulfill(content_type='application/javascript', body=src.replace(a, b))
             return r.continue_()
         if u.endswith('/opencv.js'): return r.fulfill(path=f'{CACHE}/opencv.js', content_type='application/javascript', headers=H)
         m = re.search(r'assets\.tcgdex\.net/fr/\w+/([^/]+)/([^/]+)/(high|low)\.webp', u)
@@ -72,12 +83,50 @@ def part(i, n):   # un quart des photos : bonne carte et toutes les autres
     with sync_playwright() as pw:
         pg = page(pw)
         pg.evaluate("""async L=>{await lfLoad();window.RR={};window.px=async u=>{const i=new Image();i.src=u;await i.decode();return cgPixels(i,GC_MAXPX)};
-          for(const[c,b]of L)RR[c]=lfRef(await px('data:;base64,'+b))}""", [[c, base64.b64encode(open(path(c), 'rb').read()).decode()] for c in ALL])
+          for(const[c,b]of L){const o=await px('data:;base64,'+b);RR[c]={...lfRef(o),bord:leRef(o)}}}""", [[c, base64.b64encode(open(path(c), 'rb').read()).decode()] for c in ALL])
         for f in sorted(CARDS)[i::n]:
             want = CARDS[f]; names = [c for c in ALL if (c == want and only != 'fausses') or (c != want and only != 'bonnes')]
-            for c, r in zip(names, pg.evaluate("""async([u,L])=>{const o=await px(u);return lfScope(k=>{const ph=L.length>1?lfPhoto(k,o):null;return L.map(([c,ok])=>{const r=lfFind(o,RR[c],ok?null:ph);delete r.H;return r})})}""", [f'tests/photos/retex2/{f}', [[c, c == want] for c in names]])):
+            for c, r in zip(names, pg.evaluate("""async([u,L])=>{const o=await px(u);return lfScope(k=>{const ph=L.length>1?lfPhoto(k,o):null;return L.map(([c,ok])=>{const r=lfFind(o,RR[c],ok?null:ph);if(ok&&!r.err){const e=lfEdges(o,r.H,RR[c].bord);r.bord={lr:e.lr,tb:e.tb,ms:e.ms,e:Object.fromEntries(LE_S.map(k=>[k,e.cotes[k].vu?e.cotes[k].e:null]))}}delete r.H;return r})})}""", [f'tests/photos/retex2/{f}', [[c, c == want] for c in names]])):
                 out.append({'f': f, 'c': c, 'ok': c == want, 'gap': gap(r['C'], G[f]) if c == want and f in G and r.get('C') else None, **r})
     print('@@' + json.dumps(out))
+
+def lines():   # centrage placé à la main par l'utilisateur, en points : (G/D, H/B)
+    g = {k: v['reference'] for k, v in json.load(open(f'{DIR}/references.json', encoding='utf-8'))['photos'].items() if (v.get('reference') or {}).get('lr')}
+    g.update({'etuis/' + k: v for k, v in json.load(open(f'{DIR}/etuis/references.json', encoding='utf-8'))['photos'].items() if v.get('lr')})
+    return {k: (v['lr'] / 10, v['tb'] / 10) for k, v in g.items()}
+
+def synth(check):   # découpe connue : l'image officielle glisse de (dx, dy) mm dans une carte de 63 × 88 mm, bordure prolongée
+    import random
+    from PIL import Image, ImageDraw, ImageFilter
+    from playwright.sync_api import sync_playwright
+    K = 14; W, H = 63 * K, 88 * K; M = 10 * K
+    def photo(c, dx, dy, fond, effacer=False):
+        im = Image.open(path(c)).convert('RGB').resize((W, H), Image.LANCZOS); card = Image.new('RGB', (W, H)); X, Y = round(dx * K), round(dy * K)
+        for x, y in ((a, b) for a in (-1, 1, 0) for b in (-1, 1, 0)):   # bords étirés d'abord (couleur de la bordure à 0,8 mm), carte ensuite
+            e = K * 8 // 10; src = im.crop((e if x < 0 else W - e - 1 if x > 0 else 0, e if y < 0 else H - e - 1 if y > 0 else 0,
+                                             e + 1 if x < 0 else W - e if x > 0 else W, e + 1 if y < 0 else H - e if y > 0 else H))
+            z = 3 * K; src = src.resize((z if x else W, z if y else H)); card.paste(src, (X - z if x < 0 else X + W if x > 0 else X, Y - z if y < 0 else Y + H if y > 0 else Y))
+        bg = Image.new('RGB', (W + 2 * M, H + 2 * M), {'clair': (226, 222, 214), 'sombre': (38, 34, 33), 'cadre': (196, 150, 60)}[fond]); d = ImageDraw.Draw(bg); g = round(1.3 * K)
+        if fond == 'cadre': d.rectangle((M - g, M - g, M + W + g, M + H + g), fill=(22, 21, 22))
+        bg.paste(card, (M, M))
+        if effacer: d.rectangle((M + W - K * 3 // 2, 0, M + W + (g if fond == 'cadre' else 0), H + 2 * M), fill=(22, 21, 22))   # côté droit noyé dans le cadre noir
+        w, h = bg.size; q = [(-20, 12), (15, h + 18), (w + 14, h - 14), (w - 18, -10)]   # léger biais
+        bg = bg.transform((w, h), Image.QUAD, [v for p in q for v in p], Image.BICUBIC).filter(ImageFilter.GaussianBlur(0.8))
+        rnd = random.Random(7); n = Image.frombytes('L', (w, h), rnd.randbytes(w * h)).point(lambda v: v // 16); bg = Image.merge('RGB', [Image.blend(b, n, 0.06) for b in bg.split()])
+        b = io.BytesIO(); bg.save(b, 'JPEG', quality=90); return 'data:image/jpeg;base64,' + base64.b64encode(b.getvalue()).decode()
+    cas = [(c, dx, dy, f, False) for c in ('me02.5-290', 'neo2-13') for dx, dy, f in ((0.6, -0.4, 'clair'), (-0.5, 0.5, 'sombre'), (0.4, 0.6, 'cadre'), (0, 0, 'clair'))] + [('me02.5-290', 0, 0, 'cadre', True)]
+    with sync_playwright() as pw:
+        pg = page(pw)
+        pg.evaluate("async()=>{await lfLoad();window.px=async u=>{const i=new Image();i.src=u;await i.decode();return cgPixels(i,GC_MAXPX)}}")
+        for c, dx, dy, f, eff in cas:
+            r = pg.evaluate("async([r,u])=>{const a=await px(r),o=await px(u),R=lfRef(a),L=leRef(a),x=lfFind(o,R);lfFree(R);return x.err?{err:x.err}:{...lfEdges(o,x.H,L),F:LE_S.map(k=>L[k].F)}}",
+                            ['data:;base64,' + base64.b64encode(open(path(c), 'rb').read()).decode(), photo(c, dx, dy, f, eff)])
+            if r.get('err'): check(False, f'synth: {c} {f} non trouvée'); continue
+            e = {k: v['e'] if v['vu'] else None for k, v in r['cotes'].items()}; name = f"synth: {c}, découpe décalée de {dx:+} / {dy:+} mm, fond {f}"
+            if eff: check(e['r'] is None and r['lr'] is None and r['tb'] is not None, f'{name}, côté droit effacé → non visible, pas de G/D ({e})'); continue
+            want = {'l': -dx, 'r': dx, 't': -dy, 'b': dy}; F = r['F']; w = max(F[0] + dx, F[1] - dx) / (F[0] + F[1]) * 100
+            check(all(e[k] is not None and abs(e[k] - want[k]) <= 0.15 for k in 'lrtb') and r['lr'] and abs(r['lr'] / 10 - w) <= 2,
+                  name + ' → ' + ' '.join(f"{k} {'—' if e[k] is None else format(e[k], '+.2f')}" for k in 'lrtb') + f" · G/D {(r['lr'] or 0) / 10} (vrai {w:.1f})")
 
 def ui(check):
     from playwright.sync_api import sync_playwright
@@ -92,12 +141,18 @@ def ui(check):
             n = pg.locator('.lf-card').count(); pg.click(card); pg.wait_for_selector('#lbEd', state='hidden', timeout=60000); return n, pg.inner_text(f'[data-lbi="{row}"]')
         n, t = pick(0, 'dracolosse 290', '[data-lfcard="me02.5-290"]')
         check(n == 1 and 'trouvée' in t, f'labo: nom + numéro → 1 carte, trouvée ({n})')
+        check('Vrai bord : G/D' in t and 'non visible' not in t, 'labo: centrage sur le vrai bord affiché')
         n, t = pick(2, 'victini 102', '[data-lfcard="mep-102"]'); check(n == 1 and 'trouvée' in t, 'labo: promo sans image TCGdex → image de secours, trouvée')
-        n, t = pick(0, 'dracolosse', '[data-lfcard="me02.5-295"]'); check(n == 4 and 'trouvée' not in t and ('introuvable' in t or 'pas cette carte' in t), f'labo: autre illustration du même Pokémon refusée ({n})')
+        n, t = pick(0, 'dracolosse', '[data-lfcard="me02.5-295"]'); check(n == 4 and 'trouvée' not in t and ('introuvable' in t or 'pas cette carte' in t), f'labo: autre illustration du même Pokémon refusée ({n})'); check('Vrai bord' not in t, 'labo: carte refusée → aucun centrage')
         n, t = pick(1, '', '[data-lfdos]'); check('trouvée' in t, 'labo: dos Pokémon trouvé')
         d = pg.evaluate('lbData().photos.map(p=>p.trouver)')
         check(d[0]['err'] in ('autre', 'forme') and d[1]['err'] is None and d[1]['ms'] > 0 and len(d[1]['coins']) == 4, "labo: résultat et temps dans l'export")
-        pg.click('[data-lbi="1"] [data-lbzoom]'); pg.wait_for_selector('.lb-bigimg'); check('orange' in pg.inner_text('#lbEdBox'), 'labo: contour trouvé sur la grande vue')
+        check(d[0]['bord'] is None and all(d[1]['bord']['cotes'][k]['vu'] for k in 'lrtb') and d[1]['bord']['lr'], "labo: vrais bords dans l'export")
+        t = pg.evaluate("(()=>{const b=structuredClone(LB.rows[1].find.bord);b.cotes.b.vu=false;b.cotes.b.w=null;b.tb=null;return lfBordHtml(b)})()"); check('Bord non visible : bas' in t and 'H/B <b>—</b>' in t, 'labo: bord non visible nommé, sans chiffre')
+        pg.click('[data-lbi="1"] [data-lbzoom]'); pg.wait_for_selector('.lb-bigimg'); tx = pg.inner_text('#lbEdBox'); check('orange : position approximative (dessin de la carte)' in tx and 'violet : vrai bord' in tx, 'labo: orange et violet expliqués sur la grande vue')
+        blue = pg.evaluate("""async()=>{const i=document.querySelector('.lb-bigimg');await i.decode();const c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;const x=c.getContext('2d');x.drawImage(i,0,0);
+          const b=LB.rows[1].find.bord,s=c.width/LB.rows[1].w,p=b.cotes.b.bord[10],d=x.getImageData(p[0]*s-2,p[1]*s-2,5,5).data;let n=0;for(let q=0;q<d.length;q+=4)if(d[q+2]>200&&d[q]>120&&d[q+1]<120)n++;return n}"""); check(blue > 3, f'labo: trait violet dessiné sur le vrai bord ({blue})')
+        if '--zoom' in A: pg.screenshot(path=arg('--zoom'))
         check(not pg.errs, 'labo: aucune erreur ni blocage CSP ' + ' | '.join(pg.errs)[:400])
         if '--shot' in A: pg.click('[data-lbcancel]'); pg.screenshot(path=arg('--shot'), full_page=True)
 
@@ -109,10 +164,11 @@ def main():
     prepare()
     sri = 'sha384-' + base64.b64encode(hashlib.sha384(open(f'{CACHE}/opencv.js', 'rb').read()).digest()).decode()
     check(sri in SRC, "empreinte d'OpenCV = celle du paquet npm")
-    if only != 'labo':
+    if only == 'synth': synth(check)
+    elif only != 'labo':
         ps = [subprocess.Popen([sys.executable, __file__, '--part', str(i)] + A, stdout=subprocess.PIPE, text=True) for i in range(4)]
         L = []
-        if not only: ui(check)
+        if not only: ui(check); synth(check)
         for p in ps:
             o = p.communicate()[0]
             if p.returncode or '@@' not in o: check(False, 'un navigateur du banc a échoué : ' + o[-300:])
@@ -123,6 +179,13 @@ def main():
                   + ('sans référence' if r['gap'] is None else f"{r['gap']:.2f} %") + f" · {r.get('n2')} points · ressemblance {r.get('like')} · {r['ms']} ms")
         if ok:
             g = [r['gap'] for r in ok if r['gap'] is not None]; ms = sorted(r['ms'] for r in ok)
+            for r in ok:
+                b, w = (r.get('bord') or {}).get('e') or {}, EDGES[r['f']]
+                bad_ = [f"{k} {b.get(k) if b.get(k) is None else round(b[k], 2)} au lieu de {w[k]}" for k in 'lrtb' if (b.get(k) is None) != (w[k] is None) or (w[k] is not None and abs(b[k] - w[k]) > 0.2)]
+                half = b and (r['bord']['lr'] is not None and None in (b['l'], b['r']) or r['bord']['tb'] is not None and None in (b['t'], b['b']))
+                check(b and not bad_ and not half, f"bords: {r['f']} " + (', '.join(bad_) or f"bords attendus · G/D {r['bord']['lr']} H/B {r['bord']['tb']} · {r['bord']['ms']} ms"))
+            L_ = lines(); d = sorted((abs(v / 10 - L_[r['f']][i]), r['f'], 'G/D H/B'.split()[i]) for r in ok if r['f'] in L_ and r.get('bord') for i, v in enumerate((r['bord']['lr'], r['bord']['tb'])) if v)
+            if d: print(f"INFO centrage face aux lignes placées à la main : écart médian {d[len(d) // 2][0]:.1f} pt, ≤ 3 pt : {sum(x[0] <= 3 for x in d)}/{len(d)} ; plus grands : " + ', '.join(f'{x[1]} {x[2]} {x[0]:.1f}' for x in d[:-6:-1]))
             print(f"INFO bonnes: {sum(not r.get('err') for r in ok)}/{len(ok)} trouvées ; coins à ≤ 2 % : {sum(x <= 2 for x in g)}/{len(g)} ; {ms[len(ms) // 2]} ms (médiane), {ms[-1]} ms (max), 4 navigateurs à la fois")
         if bad:
             acc = [r for r in bad if not r.get('err')]
@@ -133,7 +196,9 @@ def main():
     print(f'\n{len(fails)} échec(s)'); sys.exit(bool(fails))
 
 if '--part' in A: part(int(arg('--part')), 4)
-elif '--selftest' in A:   # seuils d'acceptation retirés : des mauvaises cartes passent, le banc doit le voir
-    p = subprocess.run([sys.executable, __file__, '--only', 'fausses', '--sabote'], capture_output=True, text=True)
-    hit = p.returncode == 1 and 'FAIL fausses' in p.stdout; print('CAUGHT' if hit else 'MISSED', 'seuils d\'acceptation retirés'); sys.exit(not hit)
+elif '--selftest' in A:   # chaque faute de SABOTE doit être vue par la partie qui la surveille
+    ps = {k: subprocess.Popen([sys.executable, __file__, '--only', v[3], '--sabote', k], stdout=subprocess.PIPE, text=True) for k, v in SABOTE.items()}; miss = 0
+    for k, p in ps.items():
+        o = p.communicate()[0]; hit = p.returncode == 1 and ('FAIL bords' if k == 'contraste' else f'FAIL {SABOTE[k][3]}') in o; miss += not hit; print('CAUGHT' if hit else 'MISSED', k)
+    sys.exit(bool(miss))
 else: main()

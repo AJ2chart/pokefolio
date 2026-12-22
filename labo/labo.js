@@ -104,15 +104,18 @@ async function lbAdd(files){
 
 /* ---------- vignette : photo réduite, contour et 4 lignes du cadre intérieur ramenées sur la photo ---------- */
 const LB_TW=220;
-function lbThumb(o,C,L,tw=LB_TW,ref=null,find=null){
+function lbThumb(o,C,L,tw=LB_TW,ref=null,find=null,bord=null){
   const sc=Math.min(1,tw/o.w,1.6*tw/o.h),cv=document.createElement('canvas');cv.width=Math.round(o.w*sc);cv.height=Math.round(o.h*sc);
   const src=document.createElement('canvas');src.width=o.w;src.height=o.h;src.getContext('2d').putImageData(new ImageData(o.d,o.w,o.h),0,0);
-  const x=cv.getContext('2d'),lw=tw>LB_TW?1.5:1;x.drawImage(src,0,0,cv.width,cv.height);
+  const x=cv.getContext('2d'),lw=tw>LB_TW?Math.max(1.5,cv.width/700):1;x.drawImage(src,0,0,cv.width,cv.height);
   const quad=(Q,col)=>{x.lineWidth=2*lw;x.strokeStyle=col;x.beginPath();Q.forEach(([px,py],i)=>i?x.lineTo(px*sc,py*sc):x.moveTo(px*sc,py*sc));x.closePath();x.stroke()};
   const lines=(Q,M,col)=>{const Hm=cgHomography(Q,GC_W,GC_H),seg=(a,b)=>{const p=Hm(a[0],a[1]),q=Hm(b[0],b[1]);x.moveTo(p[0]*sc,p[1]*sc);x.lineTo(q[0]*sc,q[1]*sc)};
     x.lineWidth=1.5*lw;x.strokeStyle=col;x.beginPath();seg([M.il,0],[M.il,GC_H]);seg([M.ir,0],[M.ir,GC_H]);seg([0,M.it],[GC_W,M.it]);seg([0,M.ib],[GC_W,M.ib]);x.stroke()};
   if(find)quad(find,'#ff9f1c');if(C)quad(C,'#2ee6c8');if(C&&L)lines(C,L,'#ff4fa3');
   if(ref?.C){quad(ref.C,'#ffd23f');if(ref.L)lines(ref.C,ref.L,'#ffd23f')}
+  // vrai bord : trait plein ; cadre imprimé qui sert au centrage : pointillés
+  if(bord)for(const k of LE_S){const c=bord.cotes[k];for(const[pts,dash]of[[c.bord,[]],[c.cadre,[6*lw,5*lw]]])if(pts){x.lineWidth=(dash.length?1:1.6)*lw;x.strokeStyle='#b03cff';
+    x.setLineDash(dash);x.beginPath();pts.forEach(([px,py],i)=>i?x.lineTo(px*sc,py*sc):x.moveTo(px*sc,py*sc));x.stroke();x.setLineDash([])}}
   return cv.toDataURL('image/jpeg',tw>LB_TW?0.9:0.8);
 }
 
@@ -121,9 +124,11 @@ async function lbZoom(i){
   const R=LB.rows[i],p=await lbPixels(R.file);if(p.err)return;const o=p.o,a=R.a,ed=document.getElementById('lbEd'),box=document.getElementById('lbEdBox');
   ed.hidden=false;document.body.classList.add('lb-noscroll');
   box.innerHTML=`<div class="lb-edh"><b>${esc(R.name)}</b><button type="button" class="linkbtn" data-lbcancel>Fermer</button></div><div class="lb-big"></div>
-    <p class="small muted">Turquoise : contour automatique · rose : lignes automatiques${R.ref?.manual?' · jaune : référence corrigée à la main':''}${R.find&&!R.find.err?' · orange : trouvée par l\'illustration':''}</p>`;
-  const W=Math.min(box.clientWidth-28||700,1400),img=new Image();img.alt=R.name;img.className='lb-bigimg';
-  img.src=lbThumb(o,a.C||a.C0,a.err?null:a.L,W,R.ref?.manual?R.ref:null,R.find&&!R.find.err?R.find.C:null);box.querySelector('.lb-big').appendChild(img);
+    <p class="small muted">Turquoise : contour automatique · rose : lignes automatiques${R.ref?.manual?' · jaune : référence corrigée à la main':''}${R.find&&!R.find.err?` · orange : position approximative (dessin de la carte)
+      · <b>violet : vrai bord de la carte</b> (pointillés : cadre imprimé)`:''}</p>`;
+  const W=Math.min((box.clientWidth-28||700)*Math.max(2,devicePixelRatio||1),1800),   // assez fin pour agrandir avec deux doigts
+    img=new Image();img.alt=R.name;img.className='lb-bigimg';
+  img.src=lbThumb(o,a.C||a.C0,a.err?null:a.L,W,R.ref?.manual?R.ref:null,R.find&&!R.find.err?R.find.C:null,R.find?.bord);box.querySelector('.lb-big').appendChild(img);
   box.querySelector('[data-lbcancel]').onclick=()=>{ed.hidden=true;box.innerHTML='';document.body.classList.remove('lb-noscroll')};
 }
 
@@ -257,7 +262,9 @@ function lbData(){
         courbure:lbR(a.curve)},
       verdict:{contour:R.v.c,lignes:R.v.l},
       reference:R.ref?{coins:lbQ(R.ref.C),lignes:lbL(R.ref.L),lr:R.ref.lr,tb:R.ref.tb,main:R.ref.manual,coinsMain:!!R.ref.mc,lignesMain:!!R.ref.ml}:null,ecart:lbR(lbGap(R)),
-      trouver:R.find?{carte:R.find.card.id,err:R.find.err||null,coins:lbQ(R.find.C),points:R.find.n2??null,ressemblance:R.find.like??null,ms:R.find.ms??null}:null}})};
+      trouver:R.find?{carte:R.find.card.id,err:R.find.err||null,coins:lbQ(R.find.C),points:R.find.n2??null,ressemblance:R.find.like??null,ms:R.find.ms??null,
+        bord:R.find.bord?{lr:R.find.bord.lr,tb:R.find.bord.tb,ms:R.find.bord.ms,cotes:Object.fromEntries(LE_S.map(k=>{const c=R.find.bord.cotes[k];
+          return[k,{vu:c.vu,why:c.why||null,ecart:lbR(c.e),net:lbR(c.s),bordure:lbR(c.w)}]}))}:null}:null}})};
 }
 function lbExport(){
   const blob=new Blob([JSON.stringify(lbData(),null,1)],{type:'application/json'}),a=document.createElement('a');
