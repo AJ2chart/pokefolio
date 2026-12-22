@@ -113,8 +113,10 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 - **Objectif** : dans le labo, trouver la carte par son image de référence, mesurer le centrage sur la photo, et comparer avec le moteur actuel.
 - **Brief** : `docs/briefs/tri-gradation.md`, partie « Lot 10 » (essai du 21 déc., réglages, limites connues).
 - **Fichiers** : `labo.html`, `labo/`, `tests/`. L'app ne change pas ; OpenCV dans le labo seulement.
-- **Étapes** (une session chacune si besoin) : 10a trouver, 10b mesurer, 10c comparer. **D'abord** vérifier que le navigateur peut lire les pixels des images officielles ; sinon s'arrêter et le dire.
-- **10a fait le 21 déc.**, **labo en ligne le 22 déc.** : 36/36 photos trouvées, 0 mauvaise carte acceptée, coins justes 28/29 (ancien moteur 21/29) ; détail dans le RETEX du brief. Reste à l'utilisateur : mesurer le temps sur son téléphone (labo en ligne, envoyer l'export), et choisir quoi faire pour One Piece (images illisibles par le navigateur). **Prochaine étape : 10b, mesurer.**
+- **Étapes** (une session chacune si besoin) : 10a trouver, 10b mesurer, 10c reconnaître la carte automatiquement, 10d comparer. **D'abord** vérifier que le navigateur peut lire les pixels des images officielles ; sinon s'arrêter et le dire.
+- **10a fait le 21 déc.**, **labo en ligne le 22 déc.** : 36/36 photos trouvées, 0 mauvaise carte acceptée, coins justes 28/29 (ancien moteur 21/29) ; détail dans le RETEX du brief. Reste à l'utilisateur : choisir quoi faire pour One Piece (images illisibles par le navigateur). Temps sur son téléphone, mesuré le 22 déc. : 0,9 s.
+- **10b, prochaine étape** : chercher le vrai bord de la carte dans une bande étroite autour du contour orange, et l'afficher dans une autre couleur ; renommer l'orange « position approximative (dessin de la carte) ». Première photo de test : `dracolosse-asc-recto-plein-cadre.jpg` (orange jusqu'à 0,5 mm à l'intérieur du vrai bord).
+- **10c, juste après la 10b** : plus de recherche à la main. Carte de la collection → déjà connue par sa fiche ; sinon le scan propose des candidates et l'illustration garde la bonne ; recherche à la main en secours. **D'abord** mesurer si le scan reconnaît les cartes en étui et les photos d'annonces (les 36 photos du banc).
 - **Critère de fin** : tableau ancien / nouveau moteur sur toutes les photos de `retex2/` et `etuis/` face aux seuils du brief, temps mesurable sur le téléphone de l'utilisateur, compte rendu dans le RETEX du brief.
 
 ## 11. Gradation : verdict et rentabilité

@@ -48,7 +48,15 @@ Réglages de l'essai : photo réduite à 1800 px, CLAHE 3 / 8 × 8, seuil AKAZE 
 
 Le bord n'est **jamais** déduit de l'image de référence : cela donnerait toujours environ 50/50. Bord invisible → « bord non visible », ligne à placer à la main, aucune note.
 
-**10c. Comparer** l'ancien et le nouveau moteur, côte à côte, sur toutes les photos de `tests/photos/retex2/` et `etuis/`.
+- **Affichage dans le labo** (demandé le 22 déc.) : vrai bord dans une couleur à part ; l'orange renommé « position approximative (dessin de la carte) ».
+
+**10c. Reconnaître la carte automatiquement** (ajouté le 22 déc., à la demande de l'utilisateur) : la recherche à la main du labo ne doit pas arriver telle quelle dans l'app.
+- Vérification ouverte depuis une fiche : carte déjà connue, rien à chercher.
+- Sinon (annonce) : le scan propose quelques candidates, le nouveau moteur garde celle dont l'illustration correspond ; recherche à la main en secours seulement.
+- **À mesurer en premier** : sur les 36 photos du banc (`cartes.json`), la bonne carte est-elle parmi les candidates du scan, étuis et annonces compris ? Pas encore testé ; sinon, trouver une autre façon de choisir les candidates.
+- Critère proposé : bonne carte reconnue sans saisie sur ≥ 90 % des photos, 0 mauvaise carte acceptée.
+
+**10d. Comparer** l'ancien et le nouveau moteur, côte à côte, sur toutes les photos de `tests/photos/retex2/` et `etuis/`.
 
 ### Critères de fin (seuils proposés par Claude)
 
@@ -122,4 +130,6 @@ Une fois le nouveau moteur dans l'app et confirmé sur le téléphone : supprime
 - Dos Pokémon : `labo/dos-pokemon.webp`, tiré du scan du Noctali ; trouvé aussi sur les deux autres versos. **Carte réelle, donc centrage propre à elle : ne pas prendre son bord comme référence en 10b.** Dos Magic et One Piece : pas faits (aucune photo).
 - Piège OpenCV.js 4.11 : AKAZE créé avec tous ses réglages plante près des bords ; créer sans argument puis `setThreshold`.
 - Les coins rendus sont ceux de l'impression reportés sur la photo, pas la découpe : aucun centrage n'en est tiré.
+- **Téléphone de l'utilisateur (22 déc.)** : 0,9 s sur `dracolosse-asc-recto-plein-cadre.jpg` (1 photo), mêmes points et même ressemblance que le banc.
+- **Remarque de l'utilisateur (22 déc.)** : l'orange ne suit pas exactement la carte. Vérifié sur cette photo : à l'intérieur du vrai bord sur les quatre côtés, jusqu'à 0,5 mm (≈ 8 points de centrage si un seul côté est faux) ; normal, c'est l'impression et non la découpe → 10b.
 - Test : `python3 tests/trouver_mesure.py` (réseau la première fois, ≈ 1 min).
