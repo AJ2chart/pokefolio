@@ -174,3 +174,25 @@ Une fois le nouveau moteur dans l'app et confirmé sur le téléphone : supprime
 - **Limites** : cartes FR seulement (les japonaises à illustration propre ne sont pas dans les tables chargées), carte à peu près droite dans la photo (pas couchée ni à l'envers), réimpression à la même illustration à départager avec le numéro (proposée à côté quand elle est aussi acceptée).
 - Depuis une fiche, la carte est déjà connue : rien à faire dans le labo, à brancher au passage dans l'app.
 - Test : `python3 tests/trouver_mesure.py --only reco` (et `labo`).
+
+### 10d. Comparer l'ancien et le nouveau moteur (22 déc. 2026) : seuils tenus, temps complet à mesurer sur le téléphone
+
+**Références refaites** (`tests/photos/retex2/centrage.json`) : vrai bord et cadre imprimé des 36 photos lus à l'œil par Claude, à l'aveugle (agrandissements sans aucun tracé, règle décalée au hasard sur chaque côté, lectures enregistrées avant de regarder les moteurs, aucune retouchée ensuite). Bas illisible sur 3 étuis (02, 03, 06), donc hors comparaison : 33 photos pour les coins, 69 mesures de centrage.
+
+| 36 photos | Ancien moteur | Nouveau moteur | Seuil |
+|---|---|---|---|
+| Coins à ≤ 2 % | 21/33 (64 %) | **33/33** | ≥ 90 %, mieux que l'ancien |
+| Côtés dont le bord est à ≤ 0,3 mm | 91/125 | **140/140** | |
+| Centrage chiffré | 10/69 | **68/69** | |
+| Écart de centrage médian | 0,7 pt (sur 10) | **0,8 pt** (sur 68) | ≤ 2 |
+| Écart ≤ 3 points | 7/10, pire 20,9 | **65/68 (96 %), pire 3,7** | 90 % |
+| Mauvaise carte acceptée | sans objet | **0** | 0 |
+| Temps sur le serveur (trouver + mesurer) | ≈ 0,5 s | ≈ 0,4 s, plus ≈ 1 s s'il faut reconnaître la carte | ≤ 3 s sur le téléphone |
+
+- **L'ancien moteur ne chiffre presque rien** : 27 photos « sans bordure » (bordure argentée ou sombre non vue, lignes par défaut) et 4 refusées. Quand il voit la bordure, il est aussi juste que le nouveau, sauf contour faux (Élekable : 20,9 points).
+- **Le contour de l'ancien est un peu plus fin quand il est juste** (étuis nets : 0,1 à 0,2 % contre 0,5 à 0,8 % pour le nouveau) : les coins du nouveau sont ceux du dessin, pas de la découpe. Le bord qui sert au centrage, lui, est juste.
+- **Les anciennes lignes placées à la main** s'écartent des nouvelles références de 1,5 point en médiane, mais de 15 points pour Méga-Dracolosse 2 (cadre noir de l'étui pris pour la carte) : l'écart de 20/32 du 10b venait surtout d'elles.
+- **Plus grands écarts du nouveau** : Victini G/D 3,7, Pharamp G/D 3,4, Dracaufeu OBF H/B 3,3 points ; proches de la précision de la lecture (0,1 mm ≈ 1 à 2 points).
+- **Limites** : lecteur unique (Claude), qui avait développé le moteur ; les agrandissements sont redressés avec la position du nouveau moteur (sans son bord ni son centrage). Bas de 3 étuis chiffré par le nouveau moteur sans qu'on puisse le vérifier : il faudra une marge ± ou « à vérifier » pour ces bords faibles (lot 11). Cartes Pokémon seulement, et surtout des cartes récentes.
+- **Proposition, à décider par l'utilisateur** : « trouver et mesurer réussis » → lot 11, puis passage du nouveau moteur dans l'app (OpenCV, ≈ 4 Mo à télécharger la première fois : accord explicite nécessaire). Avant : images One Piece (10a) et temps complet sur le téléphone.
+- Test : `python3 tests/trouver_mesure.py --only comparer` (tableau photo par photo).

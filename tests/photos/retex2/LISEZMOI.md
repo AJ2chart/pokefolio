@@ -14,6 +14,9 @@ Manque encore (à ajouter par l'utilisateur) : le verso du Dracaufeu en WebP (`d
 - `labo-2026-12-21.json` : export du labo du 21 déc. 2026 (cas 7, moteur v-194) : `1000003356` = `dracolosse-asc-recto-plein-cadre.jpg` (image d'origine, 1220 × 1638), `1000003347` = `dracolosse-asc-recto-plein-cadre-capture.jpg` (capture réduite à l'envoi, coins remis à l'échelle) ; les deux rangés dans `references.json` (`auto_v194`).
 - Les captures ont été réduites à l'envoi (1159 × 2576 au lieu de 1220 × 2712) : coins de référence remis à l'échelle ; G/D et H/B inchangés.
 
+## Références de centrage (`centrage.json`, 22 déc. 2026, lot 10d)
+Vrai bord et cadre imprimé des 36 photos, lus à l'œil par Claude à l'aveugle (agrandissements sans tracé, règle décalée au hasard, moteurs consultés après), à ± 0,1 mm environ. Bas illisible sur trois étuis (02, 03, 06). À valider par l'utilisateur. Pour le centrage, elles remplacent les lignes de `references.json` ; les coins de `references.json` et `etuis/references.json` servent toujours à l'ancien banc (`retex2_t.py`).
+
 ## `etuis/` (20 déc. 2026, banc des étuis, lot A-2)
 20 photos de l'utilisateur, cartes en toploader (avec un cadre noir derrière la carte), fond jaune, lumière faible. Nom = numéro + carte.
 Correspondance avec les fichiers envoyés : 01 = 1000003315, 02 = 3314, 03 = 3313, 04 = 3311, 05 = 3310, 06 = 3312, 07 = 3307, 08 = 3309,

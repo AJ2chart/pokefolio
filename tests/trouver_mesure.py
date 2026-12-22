@@ -9,8 +9,11 @@
 #             ≤ 0,15 mm (un bord déduit de l'image officielle donnerait toujours 0) ; bord effacé → « non visible »
 #   reco    : (lot 10c, labo/reconnaitre.js) chaque photo reconnue sans rien taper parmi toutes les cartes FR, sauf RECO_KO (connues) ; puis la
 #             même photo avec sa carte retirée des empreintes : aucune autre carte annoncée (sauf MEME : même illustration réimprimée)
+#   comparer: (lot 10d) ancien moteur (celui de l'app, photos du vendeur) et nouveau, sur les 36 photos, face aux mêmes références lues à
+#             l'aveugle (centrage.json) : coins, écart du bord en mm, centrage signé (côté gauche, côté haut) en points, temps ; tableau
+#             complet affiché, alerte si le nouveau moteur recule sous les niveaux du 22 déc. 2026 (COMP) ou ne bat plus l'ancien
 #   labo    : par les vrais boutons, avec la protection CSP active : chercher, choisir, résultat affiché et exporté ; dos Pokémon
-#   python3 tests/trouver_mesure.py [--only bonnes|fausses|synth|reco|labo] [--selftest]     (≈ 2 min, 4 navigateurs à la fois)
+#   python3 tests/trouver_mesure.py [--only bonnes|fausses|synth|reco|comparer|labo] [--selftest]     (≈ 2 min, 4 navigateurs à la fois)
 import base64, collections, functools, hashlib, http.server, io, json, os, re, subprocess, sys, tarfile, threading, urllib.error, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); DIR = f'{HERE}/photos/retex2'
 CACHE = os.environ.get('GV_TROUVER', '/tmp/gv-trouver'); A = sys.argv[1:]
@@ -34,6 +37,7 @@ SABOTE = {'seuils': ('trouver', 'okPts:150,okLike:0.58,okCells:15', 'okPts:0,okL
           'contraste': ('bord', "p.s>LE.minDeep).pop()", "p.s>LE.minDeep).sort((a,b)=>a.s-b.s).pop()", 'bonnes'),
           'contour': ('reconnaitre', 'const g=LQ.marge,H=cgHomography(C,1,1);if(!H)', 'const g=LQ.marge,H=cgHomography(C,1,1);if(1)', 'reco'),
           'preuve': ('reconnaitre', 'filter(r=>!r.F.err)', 'filter(r=>r.F.like!=null)', 'reco'),
+          'cadre': ('bord', "w=vu&&s.F?s.F-s.E.e:null", "w=vu&&s.F?s.F:null", 'comparer'),
           'officielle': ('bord', "e:(p.a-x)/LE.K}", "e:0}", 'synth')}
 
 def prepare():
@@ -131,6 +135,70 @@ def judge(L, check):
     ms = sorted(r['ms'] for r in ok) or [0]
     print(f"INFO reco: {len(ok)}/{len(A)} reconnues sans rien taper {dict(collections.Counter(r['par'] for r in ok))} ; {ms[len(ms) // 2]} ms (médiane), {ms[-1]} ms (max), plusieurs navigateurs à la fois")
 
+def compare(i, n):   # un quart des photos, dans les deux moteurs ; coordonnées en px du fichier
+    from playwright.sync_api import sync_playwright
+    out = []
+    with sync_playwright() as pw:
+        pg = page(pw)
+        pg.evaluate("async()=>{await lfLoad();window.px=async u=>{const i=new Image();i.src=u;await i.decode();return cgPixels(i,GC_MAXPX)}}")
+        for f in sorted(CARDS)[i::n]:
+            out.append({'f': f, **pg.evaluate("""async([u,f,b])=>{const B=await(await fetch(u)).blob(),bm=await createImageBitmap(B),{a,o}=await lbAnalyze(new File([B],f,{type:B.type}),'photo');
+              const k=o.w/bm.width,P=L=>L?L.map(([x,y])=>[x/k,y/k]):null,ro=await px('data:;base64,'+b),R=lfRef(ro),x=lfFind(o,R),N={err:x.err||null,C:P(x.C),ms:x.ms};lfFree(R);
+              if(!x.err){const e=lfEdges(o,x.H,leRef(ro));N.ms+=e.ms;N.w=Object.fromEntries(LE_S.map(s=>[s,e.cotes[s].w]));N.bord=Object.fromEntries(LE_S.map(s=>[s,P(e.cotes[s].bord)]))}
+              const L=a.L;return{old:{err:a.err||null,nb:!!a.nb,C:a.err?null:P(a.C),ms:a.ms,w:a.err||a.nb?null:{l:L.il-L.ol,r:L.or-L.ir,t:L.it-L.ot,b:L.ob-L.ib}},neuf:N}}""",
+              [f'tests/photos/retex2/{f}', f, base64.b64encode(open(path(CARDS[f]), 'rb').read()).decode()])})
+    print('@@' + json.dumps(out))
+
+# niveaux atteints le 22 déc. 2026 par le nouveau moteur : cotes = mesures de centrage chiffrées, med et p3 = écart médian (points) et part à ≤ 3 points,
+# coins = part des photos à ≤ 2 %, mm = écart médian du bord
+COMP = {'cotes': 68, 'med': 1.0, 'p3': 0.92, 'coins': 0.97, 'mm': 0.08}   # atteints : 68 ; 0,8 ; 96 % ; 100 % ; 0,05
+def versus(L, check):
+    import numpy as np
+    from retex2_t import homog, cerr
+    REF = json.load(open(f'{DIR}/centrage.json', encoding='utf-8'))['photos']; T = (0.2, 0.5, 0.8); K = {'l': (0, 3), 'r': (1, 2), 't': (0, 1), 'b': (3, 2)}
+    S = {m: {'cent': [], 'mm': [], 'coins': [], 'ms': [], 'err': 0, 'nb': 0} for m in ('old', 'neuf')}
+    mean = lambda v: float(np.mean(v)) if v else None; part = lambda a, b: 100 * a / (a + b) if a and b and a > 0 and b > 0 else None
+    for r in sorted(L, key=lambda r: r['f']):
+        R = REF[r['f']]; M = np.linalg.inv(homog(R['repere'])); inv = lambda p: (lambda q: q[:2] / q[2])(M @ [p[0], p[1], 1])
+        dep = lambda k, p: p[0] if k == 'l' else 63 - p[0] if k == 'r' else p[1] if k == 't' else 88 - p[1]   # profondeur (mm) d'un point, depuis le côté k
+        along = lambda k, p: p[1] / 88 if k in 'lr' else p[0] / 63
+        gap_ = {k: mean([c - b for b, c in zip(R[k]['bord'], R[k]['cadre']) if None not in (b, c)]) for k in 'lrtb'}
+        want = {'G/D': part(gap_['l'], gap_['r']), 'H/B': part(gap_['t'], gap_['b'])}
+        full = all(None not in R[k]['bord'] for k in 'lrtb'); TC = None
+        if full:   # vrais coins : droites passant par les trois points lus de chaque côté
+            D = {k: np.polyfit(T, R[k]['bord'], 1) for k in 'lrtb'}; A = homog(R['repere']); TC = []
+            for a, b in (('l', 't'), ('r', 't'), ('r', 'b'), ('l', 'b')):
+                x, y = 0.0 if a == 'l' else 63.0, 0.0 if b == 't' else 88.0
+                for _ in range(5): u, v = np.polyval(D[a], y / 88), np.polyval(D[b], x / 63); x = u if a == 'l' else 63 - u; y = v if b == 't' else 88 - v
+                q = A @ [x, y, 1]; TC.append(list(q[:2] / q[2]))
+        cells = []
+        for m in ('old', 'neuf'):
+            e, s = r[m], S[m]; s['ms'].append(e['ms']); s['err'] += bool(e['err']); s['nb'] += bool(e.get('nb')); c = mm = None
+            if TC: h = (np.hypot(*np.subtract(TC[3], TC[0])) + np.hypot(*np.subtract(TC[2], TC[1]))) / 2; c = cerr(e['C'], TC, h) if e['C'] and not e['err'] else 99.0; s['coins'].append(c)
+            if not e['err']:
+                Q = {k: e['bord'][k] if m == 'neuf' else [e['C'][K[k][0]], e['C'][K[k][1]]] for k in 'lrtb'}; v = []
+                for k in 'lrtb':
+                    if not Q[k] or None in R[k]['bord']: continue
+                    p = sorted((along(k, q), dep(k, q)) for q in map(inv, Q[k])); v.append(mean([abs(np.interp(t, *zip(*p)) - b) for t, b in zip(T, R[k]['bord'])]))
+                s['mm'] += v; mm = max(v) if v else None
+            got = {'G/D': part(e['w']['l'], e['w']['r']), 'H/B': part(e['w']['t'], e['w']['b'])} if e.get('w') else {'G/D': None, 'H/B': None}
+            for x in got:
+                if want[x] is not None: s['cent'].append((None if got[x] is None else abs(got[x] - want[x]), r['f'], x))
+            fm = lambda x: '  — ' if got[x] is None else f'{got[x]:4.1f}'
+            cells.append(f"{e['err'] or ('sans-bordure' if e.get('nb') else 'mesurée'):12} coins {'—' if c is None else 'aucun' if c == 99 else f'{c:.1f} %':>6} bord {'—' if mm is None else f'{mm:.1f}':>4} mm G {fm('G/D')} H {fm('H/B')}")
+        print(f"INFO {r['f']:46} vrai G {want['G/D']:4.1f} H {'  — ' if want['H/B'] is None else format(want['H/B'], '4.1f')} | ancien {cells[0]} | nouveau {cells[1]}")
+    out = {}
+    for m, nom in (('old', 'ancien'), ('neuf', 'nouveau')):
+        s = S[m]; d = sorted(x for x in s['cent'] if x[0] is not None); n = len(s['cent']); g = [x[0] for x in d]; mm = sorted(s['mm']); c = s['coins']; ms = sorted(s['ms'])
+        o = out[m] = {'cotes': len(d), 'med': float(np.median(g)), 'p3': sum(x <= 3 for x in g) / len(g), 'coins': sum(x <= 2 for x in c) / len(c), 'mm': float(np.median(mm))}
+        print(f"INFO comparer, {nom} : coins à ≤ 2 % {sum(x <= 2 for x in c)}/{len(c)} (≤ 1 % : {sum(x <= 1 for x in c)}) ; bord : écart médian {o['mm']:.2f} mm, ≤ 0,3 mm {sum(x <= 0.3 for x in mm)}/{len(mm)} côtés ; centrage chiffré {len(d)}/{n}, "
+              f"écart médian {o['med']:.1f} pt, ≤ 3 pt {sum(x <= 3 for x in g)}/{len(d)} ; {s['err']} refusées, {s['nb']} sans bordure ; {ms[len(ms) // 2]} ms (médiane), {ms[-1]} ms (max) ; plus grands : "
+              + ', '.join(f'{x[1]} {x[2]} {x[0]:.1f}' for x in d[:-7:-1]))
+    o, a = out['neuf'], out['old']
+    check(o['cotes'] >= COMP['cotes'] and o['med'] <= COMP['med'] and o['p3'] >= COMP['p3'], f"comparer: centrage du nouveau moteur au niveau du 22 déc. ({o['cotes']} mesures, médiane {o['med']:.2f}, ≤ 3 pt {o['p3']:.0%})")
+    check(o['coins'] >= COMP['coins'] and o['mm'] <= COMP['mm'], f"comparer: position et bord au niveau du 22 déc. (coins {o['coins']:.0%}, bord {o['mm']:.2f} mm)")
+    check(o['coins'] > a['coins'] and o['cotes'] > a['cotes'] and o['mm'] < a['mm'], "comparer: le nouveau moteur bat l'ancien (coins, bord, nombre de mesures)")
+
 def lines():   # centrage placé à la main par l'utilisateur, en points : (G/D, H/B)
     g = {k: v['reference'] for k, v in json.load(open(f'{DIR}/references.json', encoding='utf-8'))['photos'].items() if (v.get('reference') or {}).get('lr')}
     g.update({'etuis/' + k: v for k, v in json.load(open(f'{DIR}/etuis/references.json', encoding='utf-8'))['photos'].items() if v.get('lr')})
@@ -227,7 +295,14 @@ def main():
             if p.returncode or '@@' not in o: check(False, 'reco: un navigateur du banc a échoué : ' + o[-300:])
             else: L += json.loads(o.split('@@')[1])
         judge(L, check)
-    if only not in ('synth', 'reco', 'labo'):
+    if only in (None, 'comparer'):
+        L = []
+        for p in [subprocess.Popen([sys.executable, __file__, '--comppart', str(i)] + A, stdout=subprocess.PIPE, text=True) for i in range(4)]:
+            o = p.communicate()[0]
+            if p.returncode or '@@' not in o: check(False, 'comparer: un navigateur du banc a échoué : ' + o[-300:])
+            else: L += json.loads(o.split('@@')[1])
+        versus(L, check)
+    if only not in ('synth', 'reco', 'labo', 'comparer'):
         ps = [subprocess.Popen([sys.executable, __file__, '--part', str(i)] + A, stdout=subprocess.PIPE, text=True) for i in range(4)]
         L = []
         for p in ps:
@@ -257,10 +332,13 @@ def main():
     print(f'\n{len(fails)} échec(s)'); sys.exit(bool(fails))
 
 if '--part' in A: part(int(arg('--part')), 4)
+elif '--comppart' in A: compare(int(arg('--comppart')), 4)
 elif '--recopart' in A: reco(int(arg('--recopart')), 4)
 elif '--selftest' in A:   # chaque faute de SABOTE doit être vue par la partie qui la surveille
-    ps = {k: subprocess.Popen([sys.executable, __file__, '--only', v[3], '--sabote', k], stdout=subprocess.PIPE, text=True) for k, v in SABOTE.items()}; miss = 0
-    for k, p in ps.items():
-        o = p.communicate()[0]; hit = p.returncode == 1 and ('FAIL bords' if k == 'contraste' else f'FAIL {SABOTE[k][3]}') in o; miss += not hit; print('CAUGHT' if hit else 'MISSED', k)
+    from concurrent.futures import ThreadPoolExecutor   # deux fautes à la fois (4 navigateurs chacune) : au-delà, la mémoire manque
+    go = lambda k: subprocess.run([sys.executable, __file__, '--only', SABOTE[k][3], '--sabote', k], stdout=subprocess.PIPE, text=True); miss = 0
+    with ThreadPoolExecutor(2) as ex:
+        for k, p in zip(SABOTE, ex.map(go, SABOTE)):   # un navigateur en panne n'est pas une faute vue
+            o = p.stdout; hit = p.returncode == 1 and ('FAIL bords' if k == 'contraste' else f'FAIL {SABOTE[k][3]}') in o and 'navigateur du banc a échoué' not in o; miss += not hit; print('CAUGHT' if hit else 'MISSED', k)
     sys.exit(bool(miss))
 else: main()
