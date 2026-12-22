@@ -502,6 +502,18 @@ def body(s, only):
                         ('recto en limite', {'f': {'lr': 570, 'tb': 500}}), ('verso au-delà de 75/25', {'b': {'lr': 780, 'tb': 500}})):
             s.check(st({**base, **ch}) == 'check', f'bareme: {lab} → « À vérifier »')
         s.check(st({**base, 'f': None, 'nb': True}) == 'cand', 'bareme: recto sans bordure, verso + bords + liste bons → « Candidate »')
+        # lot 11a (22 déc.) : BGS Gold = trois 10 et un 9.5, qui peut être celui du centrage → limite du 9.5 (55/45 | 60/40), pas du 10
+        el = {x['k']: x for x in G['bgs']['elite']}
+        s.check((el['bgs_gold']['f'], el['bgs_gold']['b'], el['bgs_black']['f'], el['bgs_black']['b']) == (55, 60, 50, 55),
+                f'bareme: BGS Gold 55/45 | 60/40, Black Label 50/50 | 55/45 ({el})')
+        F = lambda lr, u=5: {'lr': lr, 'tb': 500, 'u': u}
+        ex = lambda f, b: {x['k']: x['st'] for x in pg.evaluate('g=>gcElite(g)', {'f': f, 'b': b})}
+        for lab, f, b, want in (('54/46 | 58/42', F(540), F(580), ('nex', 'ex', 'ex')), ('57/43 | 50/50', F(570), F(500), ('ex', 'ex', 'ex')),
+                                ('50/50 | 62/38', F(500), F(620), ('ex', 'ex', 'nex')), ('50/50 | 50/50', F(500), F(500), ('nex',) * 3),
+                                ('50,8 ± 1 : la marge touche le seuil', F(508, 10), F(500), ('nex',) * 3),
+                                ('sans verso', F(500), None, ('?',) * 3), ('sans verso, recto 57/43', F(570), None, ('ex',) * 3), ('sans recto', None, F(500), ('?',) * 3)):
+            r = ex(f, b)
+            s.check((r['bgs_gold'], r['bgs_black'], r['cgc_pristine']) == want, f'bareme: notes spéciales, {lab} → Gold, Black, Pristine {want} ({r})')
     if part('blanchiment'):
         for i, (g, bc, bg) in enumerate((('Pokémon', (32, 84, 190), (40, 42, 48)), ('Magic', (112, 72, 40), (30, 32, 36)), ('One Piece', (150, 32, 38), (225, 225, 220)))):
             corner = ['bl', 'tr', 'br'][i]
@@ -1154,7 +1166,7 @@ COND = ['scan_nocard', 'gc_skew_q', 'gc_sk_mark', 'gc_dist', 'gc_ccc', 'gc_dist_
         'gc_cmp_avg', 'gc_cmp_s_up', 'gc_cmp_s_dn', 'gc_cmp_s_0', 'gc_cmp_few', 'gc_white_ok_f', 'gc_white_nv', 'gc_2nd', 'gc_2nd_d', 'gc_2nd_tip', 'gc_2nd_done', 'gc_2nd_unstable',
         'gc_sk_short', 'gc_sum', 'gc_sum_need_b', 'gc_live_leg', 'gc_nb_f', 'gc_nb_b', 'gc_need_b', 'gc_by_f', 'gc_by_b', 'gc_by_fb', 'gc_lim',
         'gc_below', 'gc_fna', 'gc_bgs_sub', 'gc_white_ok', 'gc_white_ko',
-        'gc_white_na', 'gc_yes', 'gc_miss', 'gc_na', 'gc_unk', 'gc_remind_b', 'gc_noback_q', 'gc_err_blur', 'gc_err_glare', 'gc_err_cut', 'gc_err_small',
+        'gc_white_na', 'gc_ex', 'gc_nex', 'gc_yes', 'gc_miss', 'gc_na', 'gc_unk', 'gc_remind_b', 'gc_noback_q', 'gc_err_blur', 'gc_err_glare', 'gc_err_cut', 'gc_err_small',
         'gc_err_read', 'gc_err_heic', 'gc_err_etui', 'gc_err_recule', 'gc_checked_on', 'gc_badge_cand', 'gc_badge_check', 'gc_not_measured', 'gc_nb_short', 'gc_intro', 'gc_redo']
 OVER = """()=>{const m=document.querySelector('.modal')||document.body,R=m.getBoundingClientRect(),bad=[];
   const ov=document.getElementById('ov');if(ov&&ov.scrollWidth>ov.clientWidth+1)bad.push('fenêtre qui défile de côté');
@@ -1287,6 +1299,8 @@ SABOTAGES = {
     'précision perdue':  {'js': [('return{lr:Math.round(Math.max(l,r)/(l+r)*1000)', 'return{lr:Math.round(Math.max(l,r)/(l+r)*1012)')], 'only': 'precision'},
     'ratio faux':        {'js': [('return{lr:Math.round(Math.max(l,r)/(l+r)*1000)', 'return{lr:Math.round(Math.max(l,r)/(l+r)*1040)')], 'only': 'mesure'},
     'bords grossiers':   {'js': [('  C=cgOrder(cgRefine(o,C,bg,S,thr)||C);', '  C=cgOrder(C);')], 'only': 'mesure'},
+    'gold trop strict':  {'js': [("{k:'bgs_gold',f:55,b:60}", "{k:'bgs_gold',f:50,b:55}")], 'only': 'bareme'},
+    'spéciale sans marge': {'js': [("gcFaceState(v,thr,u)!=='ko'?'yes'", "v<=thr?'yes'")], 'only': 'bareme'},
     'verso ignoré':      {'js': [('const sf=fv==null?\'na\':gcFaceState(fv,gr.f,fu),sb=gcFaceState(bv,gr.b,bu);', "const sf=fv==null?'na':gcFaceState(fv,gr.f,fu),sb='ok';")], 'only': 'faces'},
     'pas de limite':     {'js': [("return v+u<=a?'ok':v-u>Math.max(a,b)?'ko':'lim';", "return v<=b?'ok':'ko';")], 'only': 'faces'},
     'fourchette ignorée': {'js': [("return v+u<=a?'ok':v-u>Math.max(a,b)?'ko':'lim';", "return v<=a?'ok':v-u>Math.max(a,b)?'ko':'lim';")], 'only': 'precision'},

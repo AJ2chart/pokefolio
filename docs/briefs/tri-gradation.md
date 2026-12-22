@@ -174,3 +174,14 @@ Une fois le nouveau moteur dans l'app et confirmé sur le téléphone : supprime
 - **Limites** : cartes FR seulement (les japonaises à illustration propre ne sont pas dans les tables chargées), carte à peu près droite dans la photo (pas couchée ni à l'envers), réimpression à la même illustration à départager avec le numéro (proposée à côté quand elle est aussi acceptée).
 - Depuis une fiche, la carte est déjà connue : rien à faire dans le labo, à brancher au passage dans l'app.
 - Test : `python3 tests/trouver_mesure.py --only reco` (et `labo`).
+
+### 11a. Rentabilité, BGS Gold, notes spéciales (22 déc. 2026) : fait, non publié
+
+- **Où** : fiche d'une carte possédée non gradée, « 💶 Rentabilité » ; conclusion rappelée sur la fiche. Rien en Mode Safe, ni pour une carte gradée ou de la Wishlist.
+- **Saisie** : une société à la fois (les prix d'un PSA 10 et d'un CCC 10 diffèrent) ; valeur brute proposée d'après le prix de l'app. Prix gardés sur l'exemplaire (`e.rent`, synchronisé, gardé tel quel par les anciennes versions : `MIN_VERSION` inchangée) ; frais gardés sur l'appareil (`settings.gradFees`, comme les autres réglages).
+- **Écart avec le brief** : chez BGS, la décision repose sur le 9 et le **9,5**, car son 10 est déjà une note spéciale (Gold ou Black Label). À confirmer par l'utilisateur.
+- Aucune conclusion s'il manque un prix ou les frais ; une note moins chère qu'une note plus basse → « vérifie tes prix » ; gain nul = pas rentable.
+- **Notes spéciales** : « exclue par le centrage » seulement si toute la fourchette de mesure dépasse la limite ; CCC sans seuil publié, donc jamais exclue.
+- Le calcul ne tient pas encore compte de la mesure (une note exclue par le centrage peut être annoncée rentable ; l'écran dit que le calcul ne dit pas si la carte peut avoir la note) : **à relier en 11b**.
+- **Défaut trouvé au passage** : sur téléphone, une petite fenêtre plus haute que l'écran (clavier ouvert) avait son haut hors d'atteinte ; corrigé pour toutes (`.modal.sm`).
+- Tests : `python3 tests/rentabilite_t.py`, `python3 tests/gradation_t.py --only bareme`.

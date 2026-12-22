@@ -110,6 +110,22 @@ function cleanGc(v){
   g.st=typeof gcStatus==='function'?gcStatus(g):'check';   // gradation.js pas encore chargé : « à vérifier », recalculé à l'affichage
   return g;
 }
+// rentabilité d'une gradation (lot 11a, 22 déc. 2026) : notes saisies par société, de la plus basse à la plus haute ; b = les deux
+// notes qui décident, s = notes spéciales, un simple bonus. BGS : 9 et 9.5, car son 10 est déjà une note spéciale (Gold ou Black Label).
+const RENT_NOTES={psa:{n:'PSA',b:['9','10'],s:[]},ccc:{n:'CCC',b:['9','10'],s:['gold','black']},
+  bgs:{n:'BGS',b:['9','9.5'],s:['gold','black']},cgc:{n:'CGC',b:['9','10'],s:['pristine']}};
+// e.rent = {co : société affichée, raw : valeur brute saisie (absente : prix de l'app), v : {société : {note : valeur}}} ; prix > 0 seulement
+function cleanRent(r){
+  if(!obj(r))return null;
+  const pos=x=>typeof x==='number'&&isFinite(x)&&x>0,o={co:Object.keys(RENT_NOTES).includes(r.co)?r.co:'psa',v:{}};
+  if(pos(r.raw))o.raw=money(r.raw);
+  for(const [co,N] of Object.entries(RENT_NOTES)){
+    const src=obj(r.v)&&obj(r.v[co])?r.v[co]:{},v={};
+    for(const k of [...N.b,...N.s])if(pos(src[k]))v[k]=money(src[k]);
+    if(Object.keys(v).length)o.v[co]=v;
+  }
+  return o.raw||Object.keys(o.v).length?o:null;
+}
 // produit scellé (brief scelle-pokemon-fr.md, 15 déc.) : id Cardmarket « cm:<nombre> », type parmi SEALED_TYPES,
 // seulement les champs ci-dessous (ni version, ni état, ni gradation) ; tout autre champ est rejeté
 const SEALED_TYPES=['display','etb','coffret','booster','tin','blister','deck','kit'];
@@ -132,6 +148,7 @@ function cleanEntry(e){
   // sous-note de centrage (14 déc.) : texte de 1 à 10, par demi-point ; sinon oubliée
   if(e.grade&&'cs' in e.grade){if(/^(10|[1-9](\.5)?)$/.test(String(e.grade.cs)))e.grade.cs=String(e.grade.cs);else delete e.grade.cs}
   if(e.gc!=null)e.gc=cleanGc(e.gc);
+  if(e.rent!=null){e.rent=cleanRent(e.rent);if(!e.rent)delete e.rent}
   for(const k of ['date','added','keptSince','keepSince','nameEn'])if(e[k]!=null&&typeof e[k]!=='number')e[k]=String(e[k]).slice(0,k==='nameEn'?300:40);
   if(e.prio!=null)e.prio=!!e.prio;
   if(e.ord!=null&&!(Number.isInteger(e.ord)&&e.ord>=0&&e.ord<=9999))delete e.ord;   // rang dans le paquet de la fiche (8 déc.)

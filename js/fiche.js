@@ -514,11 +514,13 @@ async function openSheet(lang,id,opts={}){
     m.querySelectorAll('.sh-cur [data-edit]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();st.editing=st.editing===b.dataset.edit?null:b.dataset.edit;st.slide=b.dataset.edit;draw();
       m.querySelector('.sh-editor')?.scrollIntoView({block:'nearest',behavior:'smooth'})});
     m.querySelectorAll('.sh-cur [data-gcgo]').forEach(b=>b.onclick=()=>gcOpen(b.dataset.gcgo));
+    m.querySelectorAll('.sh-cur [data-rent]').forEach(b=>b.onclick=()=>rentOpen(b.dataset.rent));
     m.querySelectorAll('.sh-cur [data-qdel]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();delCopy(b.dataset.qdel,true)});
   }
   function bindRest(){
     // « Vérifier pour la gradation », en haut de la fiche (6 déc.)
     m.querySelectorAll('[data-gcgo]').forEach(b=>b.onclick=()=>gcOpen(b.dataset.gcgo));
+    m.querySelectorAll('[data-rent]').forEach(b=>b.onclick=()=>rentOpen(b.dataset.rent));
     // copies: edit inline
     bindRow();
     const ed=m.querySelector('.sh-editor');

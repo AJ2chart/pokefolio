@@ -29,9 +29,10 @@ const GRADE_CENTER={
     // on back. » ; Mint 9 : « 55/45 both ways on front. 70/30 or better on back. » ; 8 : « 60/40 both ways or better on front. 80/20 or
     // better on back. » ; 7 : « 65/35 … 90/10 » ; 6 : « 70/30 … 95/5 ». Black Label : les 4 sous-notes à 10 ; Gold Label (Pristine 10) :
     // « allows for one small imperfection under magnification resulting in ONE 9.5 and THREE 10's in any combination of subgrade categories ».
+    // Le 9.5 toléré du Gold peut être celui du centrage : sa limite est donc celle du 9.5 (corrigé le 22 déc. 2026, avant : 50/50 et 55/45).
     grades:[{g:'10',f:[50,50],b:55},{g:'9.5',f:[55,55],b:60},{g:'9',f:[55,55],b:70},{g:'8',f:[60,60],b:80},{g:'7',f:[65,65],b:90},
       {g:'6',f:[70,70],b:95}],
-    elite:[{k:'bgs_gold',f:50,b:55},{k:'bgs_black',f:50,b:55}]},
+    elite:[{k:'bgs_gold',f:55,b:60},{k:'bgs_black',f:50,b:55}]},
 };
 const GC_U=1;                     // incertitude par défaut, en points (lignes placées à la main, mesures enregistrées avant le 13 déc.)
 const GC_K=12;                    // carte redressée : 12 pixels par millimètre (63 × 88 mm → 756 × 1056)
@@ -74,13 +75,15 @@ function gcGrades(gc){
   }
   return out;
 }
-// cibles exigeantes (Pristine, Black Label…) : par face, 'yes' (atteint, à la précision de la mesure près), 'na' (non précisé)
-// ou le nombre de points qui manquent
+// notes spéciales (Pristine, Gold, Black Label) : par face, 'yes' (dans la limite, marge de mesure comprise), 'na' (non précisé), '?' (non
+// mesuré) ou le nombre de points de trop ; st (22 déc. 2026) : 'ex' (exclue) dès qu'une face dépasse à coup sûr, '?' s'il manque une
+// mesure, sinon 'nex' (pas exclue) : jamais « probable »
 function gcElite(gc){
   const out=[],fv=gcWorst(gc?.f),bv=gcWorst(gc?.b),fu=gcU(gc?.f),bu=gcU(gc?.b);
-  const one=(v,thr,u)=>thr==null?'na':v==null?'?':v<=thr+u/2?'yes':Math.ceil(v-thr-u/2);
+  const one=(v,thr,u)=>thr==null?'na':v==null?'?':gcFaceState(v,thr,u)!=='ko'?'yes':Math.max(1,Math.ceil(v-thr-u));
   for(const co of ['cgc','bgs']){const S=GRADE_CENTER[co];if(!S.ok)continue;
-    for(const el of S.elite)out.push({co,k:el.k,f:one(fv,el.f,fu),b:one(bv,el.b,bu)})}
+    for(const el of S.elite){const f=one(fv,el.f,fu),b=one(bv,el.b,bu);
+      out.push({co,k:el.k,f,b,st:typeof f==='number'||typeof b==='number'?'ex':bv==null||f==='?'?'?':'nex'})}}
   return out;
 }
 // « Candidate » : PSA 10 et CGC Gem Mint 10 compatibles au recto ET au verso (recto sans bordure : verso seul), aucun blanchiment
@@ -514,7 +517,74 @@ function gcTopBlock(cs){
     return `<div class="gc-trow">${g?`<div class="gc-tsum">${who}${gcBadge(g,true)} <b>${esc(gcSummary(g))}</b> <span class="muted small">${
       t('gc_checked_on',{d:fmtDate(g.d)})}${g.f?.sk||g.b?.sk?' · '+t('gc_sk_short'):''}</span></div><button type="button" class="btn btn-sm" data-gcgo="${
       esc(c.uid)}">🔍 ${t('gc_redo')}</button>`:`${who?`<div class="gc-tsum">${who}</div>`:''}<button type="button" class="btn gc-go" data-gcgo="${
-      esc(c.uid)}">🔍 ${t('gc_go')}</button>${many?'':`<p class="small muted gc-intro">${t('gc_intro')}</p>`}`}</div>`}).join('')}</div>`;
+      esc(c.uid)}">🔍 ${t('gc_go')}</button>${many?'':`<p class="small muted gc-intro">${t('gc_intro')}</p>`}`}${rentLine(c)}</div>`}).join('')}</div>`;
+}
+/* ---------- rentabilité (lot 11a, 22 déc. 2026, brief tri-gradation.md) ----------
+   Tous les prix sont saisis par l'utilisateur (aucune source fiable de prix gradés) ; seule la valeur brute est proposée par l'app.
+   Gain pour une note = valeur à cette note − valeur brute − frais. Le calcul ne dit pas si la carte peut avoir cette note. */
+const RENT_SP={ccc:{gold:'10 Gold Label',black:'10 Black Label'},bgs:{gold:'10 Pristine (Gold)',black:'10 Black Label'},cgc:{pristine:'Pristine 10'}};
+const rentLbl=(co,k)=>RENT_SP[co]?.[k]||gcGt(k);
+// co, v {note : valeur}, brute, frais (null = non saisi) → {miss:['raw','fee',note…]} | {bad:true} (une note vaut moins qu'une note plus
+// basse) | {k:'low' (dès la 1re note), 'top' (2e note seulement), 'sp' (note spéciale seulement), 'no', g : note en cause, rows:[{g,gain}]}
+function rentCalc(co,v,raw,fee){
+  const N=RENT_NOTES[co],all=[...N.b,...N.s].filter(k=>v?.[k]>0);
+  const miss=[...raw==null?['raw']:[],...N.b.filter(k=>!(v?.[k]>0)),...fee==null?['fee']:[]];
+  if(all.some((k,i)=>i&&v[k]<v[all[i-1]]))return{bad:true};
+  if(miss.length)return{miss};
+  const rows=all.map(g=>({g,gain:Math.round((v[g]-raw-fee)*100)/100})),w=rows.find(r=>r.gain>0);
+  if(!w)return{k:'no',g:all[all.length-1],rows};
+  return{k:w.g===N.b[0]?'low':w.g===N.b[1]?'top':'sp',g:w.g,rows};
+}
+const rentFee=co=>{const f=settings.gradFees?.[co];return typeof f==='number'&&f>=0?money(f):null};
+const rentRaw=e=>{const v=e.rent?.raw??entryValue(e);return v>0?v:null};
+const rentTxt=(co,r)=>r.bad?t('rt_bad'):r.miss?t('rt_miss',{l:r.miss.map(k=>k==='raw'?t('rt_m_raw'):k==='fee'?t('rt_m_fee'):rentLbl(co,k)).join(', ')})
+  :t('rt_'+r.k,{g:rentLbl(co,r.g)});
+const rentCls=r=>r.bad?'gc-ko':r.miss?'muted':{low:'gc-ok',top:'gc-lim',sp:'gc-lim',no:'gc-ko'}[r.k];
+// ligne de la fiche : conclusion enregistrée et accès au calcul ; cachée en Mode Safe (classe money)
+function rentLine(e){
+  const co=e.rent?.co,r=co?rentCalc(co,e.rent.v[co],rentRaw(e),rentFee(co)):null;
+  return `<div class="rt-line money">${r?.k?`<span class="small">${RENT_NOTES[co].n} : <b class="${rentCls(r)}">${esc(rentTxt(co,r))}</b></span>`:''
+    }<button type="button" class="linkbtn" data-rent="${esc(e.uid)}">💶 ${t('rt_go')}</button></div>`;
+}
+function rentOpen(uid){
+  const e=collection.find(x=>x.uid===uid);if(!e||e.grade?.co||e.status==='wish'||settings.hidePrices)return;
+  // saisie en cours, enregistrée seulement avec le bouton ; changer de société garde ce qui est déjà tapé
+  let co=e.rent?.co||'psa';const app=entryValue(e),vals={},fees={};let raw=e.rent?.raw??null;
+  for(const c of Object.keys(RENT_NOTES)){vals[c]={...e.rent?.v?.[c]};fees[c]=rentFee(c)}
+  const m=openModal('<div class="mpad" id="rtBox"></div>','sm'),box=m.querySelector('#rtBox');
+  const back=()=>{closeModal();openEntry(uid)};
+  const inp=(k,lab,v,ph)=>`<label>${lab}<input type="number" name="${k}" min="0" max="10000000" step="0.01" inputmode="decimal" value="${
+    v??''}" placeholder="${esc(ph||'')}"></label>`;
+  const live=()=>{
+    const r=rentCalc(co,vals[co],raw??(app>0?app:null),fees[co]);
+    box.querySelector('#rtOut').innerHTML=`<b class="${rentCls(r)}">${esc(rentTxt(co,r))}</b>${r.rows?`<ul class="rt-rows">${r.rows.map(x=>
+      `<li><span>${esc(rentLbl(co,x.g))}</span><b class="${x.gain>0?'gc-ok':'gc-ko'}">${x.gain>0?'+':''}${fmtEur(x.gain)}</b></li>`).join('')}</ul>`:''}`;
+  };
+  function draw(){
+    const N=RENT_NOTES[co],val=k=>inp('v_'+k,t('rt_val',{g:esc(`${N.n} ${rentLbl(co,k)}`)})+(N.s.includes(k)?' '+t('af_opt'):''),vals[co][k]);
+    box.innerHTML=`<h2 class="gc-h">💶 ${t('rt_title')}</h2><p class="muted small rt-card">${esc(e.name)} · ${esc(e.setName||'')}</p>
+      <div class="gc-lines" role="group" aria-label="${esc(t('af_co'))}">${Object.entries(RENT_NOTES).map(([k,x])=>`<button type="button" class="chip ${
+        k===co?'on':''}" data-rtco="${k}" aria-pressed="${k===co}">${x.n}</button>`).join('')}</div>
+      <form class="form rt-form" id="rtForm" novalidate>
+        ${inp('raw',t('rt_raw'),raw,app>0?t('rt_raw_ph',{v:nf(settings.lang,'EUR').format(app)}):'')}${inp('fee',t('rt_fee',{co:N.n}),fees[co])}
+        ${N.b.map(val).join('')}${N.s.map(val).join('')}
+        <div class="full rt-out" id="rtOut" role="status"></div>
+        <p class="full small muted rt-note">${t('rt_note')}</p>
+        <div class="full gc-btns gc-save"><button type="submit" class="btn primary">${t('gc_save')}</button></div>
+      </form>`;
+    box.querySelectorAll('[data-rtco]').forEach(b=>b.onclick=()=>{co=b.dataset.rtco;draw();box.querySelector(`[data-rtco="${co}"]`).focus()});
+    const f=box.querySelector('#rtForm');
+    // champ vide ou illisible : non saisi ; 0 € n'est une réponse que pour les frais
+    f.oninput=ev=>{const i=ev.target,x=i.value===''||!isFinite(+i.value)||+i.value<0?null:money(i.value);
+      if(i.name==='raw')raw=x>0?x:null;else if(i.name==='fee')fees[co]=x;else if(x>0)vals[co][i.name.slice(2)]=x;else delete vals[co][i.name.slice(2)];
+      live()};
+    f.onsubmit=ev=>{ev.preventDefault();
+      settings.gradFees=Object.fromEntries(Object.entries(fees).filter(([,x])=>x!=null));saveSettings();
+      const n=cleanRent({co,raw,v:vals});if(n)e.rent=n;else delete e.rent;
+      e.upd=Date.now();saveCollection();back();toast(t('rt_saved'))};
+    live();
+  }
+  draw();m.querySelector('#mclose').onclick=back;
 }
 function gcOpen(uid){
   const e=collection.find(x=>x.uid===uid);if(!e||e.grade?.co)return;
@@ -683,7 +753,8 @@ function gcResult(){
     return `<li class="gc-g ${r.st}"><span class="gc-co">${S.name}</span><b class="gc-gr">${esc(lbl)}</b>${why?`<span class="small gc-why">${why}</span>`:''}</li>`}).join('');
   const elite=gcElite(g).map(x=>{const one=v=>v==='yes'?`<span class="gc-ok">${t('gc_yes')}</span>`:v==='na'?`<span class="muted">${t('gc_na')}</span>`:v==='?'?`<span class="muted">${
       t('gc_unk')}</span>`:`<span class="gc-ko">${t('gc_miss',{n:v})}</span>`;
-    return `<li><b>${t('gc_'+x.k)}</b>${t('gc_'+x.k+'_n')!=='gc_'+x.k+'_n'?`<span class="small muted"> · ${t('gc_'+x.k+'_n')}</span>`:''}<div class="small">${
+    return `<li><b>${t('gc_'+x.k)}</b> : <b class="${x.st==='ex'?'gc-ko':'muted'}">${
+      t(x.st==='ex'?'gc_ex':x.st==='nex'?'gc_nex':'gc_unk')}</b>${t('gc_'+x.k+'_n')!=='gc_'+x.k+'_n'?`<span class="small muted"> · ${t('gc_'+x.k+'_n')}</span>`:''}<div class="small">${
       t('gc_face_f')} : ${one(x.f)} · ${t('gc_face_b')} : ${one(x.b)}</div></li>`}).join('');
   // blanchiment, recto (13 déc., étape 8) puis verso : repéré, rien, ou non vérifiable (bordure claire, sans bordure)
   const wline=k=>{const F=GC[k],z=F?.white;if(!F)return k==='b'?`<p class="small muted">${t('gc_white_na')}</p>`:'';
