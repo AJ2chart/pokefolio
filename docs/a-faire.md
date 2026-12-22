@@ -122,7 +122,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 
 ## 11. Gradation : verdict et rentabilité
 
-- **11a fait le 22 déc.** (non publié, commencé avant la 10d au choix de l'utilisateur) : rentabilité sur la fiche d'une carte non gradée (prix et frais saisis, `rentOpen`), seuil du BGS Gold corrigé, notes spéciales « exclue / pas exclue » ; détail dans le RETEX du brief.
+- **11a fait le 22 déc.**, **publié en v-196 le 22 déc.** (commencé avant la 10d au choix de l'utilisateur) : rentabilité sur la fiche d'une carte non gradée (prix et frais saisis, `rentOpen`), seuil du BGS Gold corrigé, notes spéciales « exclue / pas exclue » ; détail dans le RETEX du brief.
 - **11b, le verdict** (Non / À vérifier / Ça se tente) et les points repris du RETEX 2 : prochaine étape (lot 10 validé par l'utilisateur le 22 déc.). Reste à l'utilisateur : lire le seuil PSA 10 au recto sur la page officielle (55/45, ou 55/45 à 60/40).
 - **Objectif** : dire si payer une gradation peut valoir le coup (Non / À vérifier / Ça se tente) pour PSA, CCC, BGS et CGC, notes spéciales comprises, avec des prix saisis par l'utilisateur.
 - **Brief** : `docs/briefs/tri-gradation.md`, partie « Lot 11 ».

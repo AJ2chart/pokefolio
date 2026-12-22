@@ -197,7 +197,7 @@ Une fois le nouveau moteur dans l'app et confirmé sur le téléphone : supprime
 - **Proposition, à décider par l'utilisateur** : « trouver et mesurer réussis » → lot 11, puis passage du nouveau moteur dans l'app (OpenCV, ≈ 4 Mo à télécharger la première fois : accord explicite nécessaire). Avant : images One Piece (10a) et temps complet sur le téléphone.
 - Test : `python3 tests/trouver_mesure.py --only comparer` (tableau photo par photo).
 
-### 11a. Rentabilité, BGS Gold, notes spéciales (22 déc. 2026) : fait, non publié
+### 11a. Rentabilité, BGS Gold, notes spéciales (22 déc. 2026) : fait, publié en v-196
 
 - **Où** : fiche d'une carte possédée non gradée, « 💶 Rentabilité » ; conclusion rappelée sur la fiche. Rien en Mode Safe, ni pour une carte gradée ou de la Wishlist.
 - **Saisie** : une société à la fois (les prix d'un PSA 10 et d'un CCC 10 diffèrent) ; valeur brute proposée d'après le prix de l'app. Prix gardés sur l'exemplaire (`e.rent`, synchronisé, gardé tel quel par les anciennes versions : `MIN_VERSION` inchangée) ; frais gardés sur l'appareil (`settings.gradFees`, comme les autres réglages).
