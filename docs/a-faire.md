@@ -123,7 +123,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 ## 11. Gradation : verdict et rentabilité
 
 - **11a fait le 22 déc.**, **publié en v-196 le 22 déc.** (commencé avant la 10d au choix de l'utilisateur) : rentabilité sur la fiche d'une carte non gradée (prix et frais saisis, `rentOpen`), seuil du BGS Gold corrigé, notes spéciales « exclue / pas exclue » ; détail dans le RETEX du brief.
-- **11b fait le 22 déc.** (non publié, branche `claude/funny-darwin-q90kam`) : verdict Non / À vérifier / Ça se tente (À éviter / À creuser pour un vendeur) et points C1, C2, C3, B2, B3 du RETEX 2 ; détail dans le RETEX du brief. Reste à l'utilisateur : accord pour publier ; confirmer CCC jamais « Ça se tente » ; lire le seuil PSA 10 au recto sur la page officielle (55/45, ou 55/45 à 60/40).
+- **11b fait le 22 déc.**, **publié en v-197 le 22 déc.** : verdict Non / À vérifier / Ça se tente (À éviter / À creuser pour un vendeur) et points C1, C2, C3, B2, B3 du RETEX 2 ; détail dans le RETEX du brief. Reste à l'utilisateur : confirmer la règle BGS (une note finale 9,5 tolère une sous-note de centrage 9) ; lire le seuil PSA 10 au recto sur la page officielle (55/45, ou 55/45 à 60/40).
 - **Objectif** : dire si payer une gradation peut valoir le coup (Non / À vérifier / Ça se tente) pour PSA, CCC, BGS et CGC, notes spéciales comprises, avec des prix saisis par l'utilisateur.
 - **Brief** : `docs/briefs/tri-gradation.md`, partie « Lot 11 ».
 - **Critère de fin** : verdict et calcul justes sur des cas connus (tests permanents), aucun « Ça se tente » avec le verso seul ou des photos de vendeur, seuil du BGS Gold corrigé, FR et EN.
@@ -134,6 +134,13 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 - **Objectif** : supprimer les règles de détection devenues inutiles et réduire ce qui est téléchargé.
 - **Brief** : `docs/briefs/tri-gradation.md`, partie « Lot 12 ».
 - **Critère de fin** : aucune carte perdue sur les bancs, lignes et poids supprimés chiffrés, Contrôle béton.
+
+## 13. Gradation : estimer les seuils de centrage de CCC
+
+- **Plus tard, quand l'utilisateur aura des photos** (idée de l'utilisateur, 22 déc.). CCC ne publie aucun seuil : l'estimer en mesurant des cartes déjà notées.
+- **Photos à fournir** : boîtiers CCC, recto et verso, de face, cartes à bordure visible, **sous-note de centrage** connue (la note globale ne suffit pas ; 10 Black = centrage 10). Surtout des centrages 9,5 et 9, et des 10 un peu décentrés.
+- **Étapes** : 3 ou 4 cartes pour vérifier que le moteur du labo mesure à travers un boîtier CCC, puis 10 à 15 pour voir si une limite se dessine, puis environ 30 par sous-note.
+- **Règles proposées** : « seuil estimé » écrit dans l'app, jamais « Non » sur une estimation ; dans le dépôt, seulement les mesures, pas les photos d'autres personnes.
 
 ## 8. Plus tard (à cadrer un par un)
 

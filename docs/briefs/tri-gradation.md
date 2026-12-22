@@ -208,7 +208,7 @@ Une fois le nouveau moteur dans l'app et confirmé sur le téléphone : supprime
 - **Défaut trouvé au passage** : sur téléphone, une petite fenêtre plus haute que l'écran (clavier ouvert) avait son haut hors d'atteinte ; corrigé pour toutes (`.modal.sm`).
 - Tests : `python3 tests/rentabilite_t.py`, `python3 tests/gradation_t.py --only bareme`.
 
-### 11b. Verdict (22 déc. 2026) : fait, non publié
+### 11b. Verdict (22 déc. 2026) : fait, publié en v-197
 
 - **Où** : résultat de la vérification (une ligne par société, à jour dès qu'on coche la liste), calcul de rentabilité, fiche. Wishlist : « PSA 10 : À éviter / À creuser », sur la mesure seule (pas de prix saisis). Caché en Mode Safe, comme la rentabilité.
 - **Règle** : la note jugée est la plus basse qui soit rentable. Non : pas rentable, ou exclue par toute la fourchette de mesure. Ça se tente : recto et verso dans la limite, aucun blanchiment repéré, liste cochée, calcul favorable. Tout le reste : À vérifier, avec la raison.
