@@ -151,3 +151,26 @@ Une fois le nouveau moteur dans l'app et confirmé sur le téléphone : supprime
 - **Limites** : bordure gravée d'un trait franc à moins de 0,5 mm du bord, jamais vue sur le banc, serait prise pour le bord ; bas des étuis sur fond brun, bord faible (mesuré, mais le moins sûr) ; pas de marge ± affichée ; carte sans cadre imprimé : bord tracé, centrage non mesurable (aucune au banc).
 - `bords.json` vient de la mesure elle-même, contrôlée à l'œil par Claude : il protège des régressions, la preuve indépendante est `synth`.
 - Test : `python3 tests/trouver_mesure.py` (parties `bonnes`, `synth`, `labo`).
+
+### 10c. Reconnaître la carte automatiquement (22 déc. 2026) : réussi, à confirmer sur le téléphone
+
+**Mesure de départ : le scan actuel ne suffit pas.** Sur les 36 photos, il ouvre la bonne carte environ 7 fois. Texte illisible sous plastique, contour parfois faux, et aucune empreinte pour les promos MEP (pas d'image sur TCGdex).
+
+**Méthode** (`labo/reconnaitre.js`), sans lecture de texte :
+1. empreinte d'image du scan calculée pour 144 cadres autour du contour du moteur actuel, comparée à toutes les cartes FR ;
+2. si rien n'est prouvé, empreinte cherchée à toutes les places et tailles dans la photo, sans contour ;
+3. les candidates (3 + 3, puis 12) sont vérifiées par l'illustration (moteur du 10a, seuils inchangés) : seule une carte acceptée là est annoncée.
+
+| Banc (36 photos) | Résultat | Seuil |
+|---|---|---|
+| Reconnues sans rien taper | 33/36 (92 %) : 32 par le contour, 1 par la recherche partout | ≥ 90 % |
+| Mauvaise carte annoncée | 0 | 0 |
+| Vraie carte retirée des empreintes | 35 « non reconnue », 1 réimpression à la même illustration (Métalosse 2005 pour la Collection Classique) | 0 |
+| Temps | ≈ 1,2 s en médiane sur le serveur, 3 à 5 s quand le secours sert ; **téléphone à mesurer** | ≤ 3 s |
+
+- **Non reconnues** : Dracaufeu OBF (2 photos) et le présentoir, reflets holo qui changent les clairs et les sombres. Même avec les coins de référence (connus pour 2 des 3), l'empreinte ne met pas la bonne carte dans les 6 premières. Piste non essayée : le numéro, lu une fois sur ces trois photos (« 215/197 »).
+- **Ce qui compte est de décaler le cadre**, pas d'avoir un contour exact : un contour refusé (« étui ») suffit.
+- **Promos** : `labo/empreintes.json` (≈ 2 050 cartes FR sans image TCGdex, promos MEP comprises), fabriqué par `tools/empreintes-labo.mjs`, à relancer à la main après de nouvelles promos. Le mettre dans la tâche de nuit améliorerait aussi le scan de l'app : à décider avec l'utilisateur.
+- **Limites** : cartes FR seulement (les japonaises à illustration propre ne sont pas dans les tables chargées), carte à peu près droite dans la photo (pas couchée ni à l'envers), réimpression à la même illustration à départager avec le numéro (proposée à côté quand elle est aussi acceptée).
+- Depuis une fiche, la carte est déjà connue : rien à faire dans le labo, à brancher au passage dans l'app.
+- Test : `python3 tests/trouver_mesure.py --only reco` (et `labo`).

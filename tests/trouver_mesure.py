@@ -7,9 +7,11 @@
 #             centrage comparé aux lignes placées à la main (pour information, références à ± 2 points environ)
 #   synth   : cartes fabriquées, découpe décalée d'une valeur connue, sur table claire, table sombre et cadre noir d'étui : retrouvée à
 #             ≤ 0,15 mm (un bord déduit de l'image officielle donnerait toujours 0) ; bord effacé → « non visible »
+#   reco    : (lot 10c, labo/reconnaitre.js) chaque photo reconnue sans rien taper parmi toutes les cartes FR, sauf RECO_KO (connues) ; puis la
+#             même photo avec sa carte retirée des empreintes : aucune autre carte annoncée (sauf MEME : même illustration réimprimée)
 #   labo    : par les vrais boutons, avec la protection CSP active : chercher, choisir, résultat affiché et exporté ; dos Pokémon
-#   python3 tests/trouver_mesure.py [--only bonnes|fausses|synth|labo] [--selftest]     (≈ 1 min, 4 navigateurs à la fois)
-import base64, functools, hashlib, http.server, io, json, os, re, subprocess, sys, tarfile, threading, urllib.request
+#   python3 tests/trouver_mesure.py [--only bonnes|fausses|synth|reco|labo] [--selftest]     (≈ 2 min, 4 navigateurs à la fois)
+import base64, collections, functools, hashlib, http.server, io, json, os, re, subprocess, sys, tarfile, threading, urllib.error, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); DIR = f'{HERE}/photos/retex2'
 CACHE = os.environ.get('GV_TROUVER', '/tmp/gv-trouver'); A = sys.argv[1:]
 arg = lambda k, d=None: A[A.index(k) + 1] if k in A else d
@@ -23,10 +25,15 @@ GOOD = sorted({c for c in CARDS.values() }); ALL = GOOD + TRAPS
 if arg('--sabote') == 'seuils': ALL = TRAPS   # selftest : les pièges suffisent
 path = lambda c: f'{CACHE}/{c}.webp' if c != 'dos-pokemon' else f'{ROOT}/labo/dos-pokemon.webp'
 SRC = open(f'{ROOT}/labo/trouver.js', encoding='utf-8').read(); BORD = open(f'{ROOT}/labo/bord.js', encoding='utf-8').read()
+RECO = open(f'{ROOT}/labo/reconnaitre.js', encoding='utf-8').read()
+RECO_KO = {'dracaufeu-obf-recto-toploader-capture.jpg', 'dracaufeu-obf-recto-toploader.webp', 'dracolosse-asc-recto-presentoir.webp'}   # reflets holo : « non reconnue »
+MEME = {('30th-c-003', 'ex11-11')}
 EDGES = json.load(open(f'{DIR}/bords.json', encoding='utf-8'))['photos']; SAB = arg('--sabote')
 # fautes que le banc doit voir : seuils d'acceptation retirés ; bord le plus contrasté au lieu du plus intérieur ; bord = image officielle
 SABOTE = {'seuils': ('trouver', 'okPts:150,okLike:0.58,okCells:15', 'okPts:0,okLike:-1,okCells:0', 'fausses'),
           'contraste': ('bord', "p.s>LE.minDeep).pop()", "p.s>LE.minDeep).sort((a,b)=>a.s-b.s).pop()", 'bonnes'),
+          'contour': ('reconnaitre', 'const g=LQ.marge,H=cgHomography(C,1,1);if(!H)', 'const g=LQ.marge,H=cgHomography(C,1,1);if(1)', 'reco'),
+          'preuve': ('reconnaitre', 'filter(r=>!r.F.err)', 'filter(r=>r.F.like!=null)', 'reco'),
           'officielle': ('bord', "e:(p.a-x)/LE.K}", "e:0}", 'synth')}
 
 def prepare():
@@ -49,7 +56,15 @@ def gap(C, G):
     d = lambda a, b: ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** .5
     return max(map(d, C, G)) / ((d(G[0], G[3]) + d(G[1], G[2])) / 2) * 100
 
-def page(pw, csp=False):
+def online(r, u, H):   # carte ou image d'une candidate : prise en ligne une seule fois, puis gardée
+    f = f'{CACHE}/net-{hashlib.md5(u.encode()).hexdigest()}'
+    if not os.path.exists(f):
+        try: b = urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'Gleamvault-tests/1.0'})).read()
+        except urllib.error.HTTPError: return r.fulfill(status=404, headers=H)
+        open(f'{f}.{os.getpid()}', 'wb').write(b); os.replace(f'{f}.{os.getpid()}', f)
+    r.fulfill(body=open(f, 'rb').read(), content_type='application/json' if 'api.' in u else 'image/webp', headers=H)
+
+def page(pw, csp=False, net=False):
     class Q(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Q, directory=ROOT)); threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -62,14 +77,15 @@ def page(pw, csp=False):
         u = r.request.url
         if u.startswith(o):
             if SAB and u.endswith(f'/labo/{SABOTE[SAB][0]}.js'):
-                f, a, b, _ = SABOTE[SAB]; src = {'trouver': SRC, 'bord': BORD}[f]; assert src.count(a) == 1, a
+                f, a, b, _ = SABOTE[SAB]; src = {'trouver': SRC, 'bord': BORD, 'reconnaitre': RECO}[f]; assert src.count(a) == 1, a
                 return r.fulfill(content_type='application/javascript', body=src.replace(a, b))
             return r.continue_()
         if u.endswith('/opencv.js'): return r.fulfill(path=f'{CACHE}/opencv.js', content_type='application/javascript', headers=H)
         m = re.search(r'assets\.tcgdex\.net/fr/\w+/([^/]+)/([^/]+)/(high|low)\.webp', u)
         if m and os.path.exists(path(f'{m[1]}-{m[2]}')): return r.fulfill(path=path(f'{m[1]}-{m[2]}'), content_type='image/webp', headers=H)
         m = re.search(r'images\.scrydex\.com/pokemon/mep-(\d+)/', u)
-        if m: return r.fulfill(path=path(f'mep-{int(m[1]):03}'), content_type='image/png', headers=H)
+        if m and os.path.exists(path(f'mep-{int(m[1]):03}')): return r.fulfill(path=path(f'mep-{int(m[1]):03}'), content_type='image/png', headers=H)
+        if '/cards/' in u or (net and re.search(r'//(assets\.tcgdex\.net|images\.scrydex\.com)/', u)): return online(r, u, H)
         if 'api.tcgdex.net' in u:
             im = lambda c: f'https://assets.tcgdex.net/fr/me/me02.5/{c}'
             return r.fulfill(json=[{'id': f'me02.5-{n}', 'localId': n, 'name': 'Méga-Dracolosse-ex', 'image': im(n)} for n in ('152', '290', '295')]
@@ -89,6 +105,31 @@ def part(i, n):   # un quart des photos : bonne carte et toutes les autres
             for c, r in zip(names, pg.evaluate("""async([u,L])=>{const o=await px(u);return lfScope(k=>{const ph=L.length>1?lfPhoto(k,o):null;return L.map(([c,ok])=>{const r=lfFind(o,RR[c],ok?null:ph);if(ok&&!r.err){const e=lfEdges(o,r.H,RR[c].bord);r.bord={lr:e.lr,tb:e.tb,ms:e.ms,e:Object.fromEntries(LE_S.map(k=>[k,e.cotes[k].vu?e.cotes[k].e:null]))}}delete r.H;return r})})}""", [f'tests/photos/retex2/{f}', [[c, c == want] for c in names]])):
                 out.append({'f': f, 'c': c, 'ok': c == want, 'gap': gap(r['C'], G[f]) if c == want and f in G and r.get('C') else None, **r})
     print('@@' + json.dumps(out))
+
+def reco(i, n):   # un quart des photos, reconnues sans rien taper, avec puis sans leur carte dans les empreintes
+    from playwright.sync_api import sync_playwright
+    out = []
+    with sync_playwright() as pw:
+        pg = page(pw, net=True)
+        pg.evaluate("""async()=>{await lfLoad();window.X=await lqLoad();window.sans=w=>{const k=X.T.ids.indexOf(w),F=new Uint32Array(X.T.F.length-4);
+          F.set(X.T.F.subarray(0,k*4));F.set(X.T.F.subarray(k*4+4),k*4);return{...X,T:{ids:X.T.ids.filter(x=>x!==w),F}}}}""")
+        for f in sorted(CARDS)[i::n]:
+            out += pg.evaluate("""async([u,f,w])=>{const b=await(await fetch(u)).blob(),{o,q}=await lbAnalyze(new File([b],f,{type:b.type}),'photo'),R=[];
+              if(!X.T.ids.includes(w))return[{f,w,abs:false,r:'absente des empreintes'}];
+              for(const abs of[false,true]){LQ_T=Promise.resolve(abs?sans(w):X);const st={},r=await lqFind(o,q,st);R.push({f,w,abs,r:r&&r.card.id,aussi:r?r.aussi.map(c=>c.id):[],par:st.par,ms:st.ms,n:st.n||0,ko:st.ko||0})}
+              return R}""", [f'tests/photos/retex2/{f}', f, CARDS[f]])
+    print('@@' + json.dumps(out))
+
+def judge(L, check):
+    A = [r for r in L if not r['abs']]; ok = [r for r in A if r['r'] == r['w']]
+    for r in sorted(A, key=lambda r: r['f']):
+        if r['r'] is None and r['f'] in RECO_KO: print(f"INFO reco: {r['f']} · non reconnue (connu)"); continue
+        check(r['r'] == r['w'], f"reco: {r['f']} · {r['r'] or 'non reconnue'} (attendu {r['w']})" + (f" · {r['par']} · {r['n']} vérifiées · {r['ms']} ms" if 'par' in r else ''))
+    bad = [r for r in L if r['r'] and r['r'] != r['w'] and (r['w'], r['r']) not in MEME]
+    check(not bad, f"reco: aucune mauvaise carte annoncée, carte présente ou absente des empreintes ({len(L)} essais, {sum(r.get('n', 0) for r in L)} cartes vérifiées) " + ', '.join(f"{r['f']}→{r['r']}" for r in bad)[:600])
+    ko = sum(r.get('ko', 0) for r in L); check(ko <= sum(r.get('n', 0) for r in L) // 20, f'reco: images officielles des candidates chargées ({ko} manquantes)')
+    ms = sorted(r['ms'] for r in ok) or [0]
+    print(f"INFO reco: {len(ok)}/{len(A)} reconnues sans rien taper {dict(collections.Counter(r['par'] for r in ok))} ; {ms[len(ms) // 2]} ms (médiane), {ms[-1]} ms (max), plusieurs navigateurs à la fois")
 
 def lines():   # centrage placé à la main par l'utilisateur, en points : (G/D, H/B)
     g = {k: v['reference'] for k, v in json.load(open(f'{DIR}/references.json', encoding='utf-8'))['photos'].items() if (v.get('reference') or {}).get('lr')}
@@ -131,7 +172,7 @@ def synth(check):   # découpe connue : l'image officielle glisse de (dx, dy) mm
 def ui(check):
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
-        pg = page(pw, csp=True)
+        pg = page(pw, csp=True, net=True)
         pg.set_input_files('#lbFiles', [f'{DIR}/dracolosse-asc-recto-fond-sombre-capture.jpg', f'{DIR}/pikachu-asc-verso-capture.jpg', f'{DIR}/etuis/04-victini-toploader.jpg'])
         pg.wait_for_function('LB.rows.length===3&&LB.rows.every(r=>r.a)&&!LB.busy')
         check(not pg.evaluate('!!LF_CV'), "labo: OpenCV n'est pas chargé avant la première recherche")
@@ -146,6 +187,19 @@ def ui(check):
         n, t = pick(0, 'dracolosse', '[data-lfcard="me02.5-295"]'); check(n == 4 and 'trouvée' not in t and ('introuvable' in t or 'pas cette carte' in t), f'labo: autre illustration du même Pokémon refusée ({n})'); check('Vrai bord' not in t, 'labo: carte refusée → aucun centrage')
         n, t = pick(1, '', '[data-lfdos]'); check('trouvée' in t, 'labo: dos Pokémon trouvé')
         d = pg.evaluate('lbData().photos.map(p=>p.trouver)')
+        def reco1(row): pg.click(f'[data-lbi="{row}"] [data-lqgo]'); pg.wait_for_selector(f'[data-lbi="{row}"] [data-lqgo]', state='detached'); pg.wait_for_selector(f'[data-lbi="{row}"] [data-lqgo]', timeout=60000); return pg.inner_text(f'[data-lbi="{row}"]')
+        old = pg.evaluate('LB.rows.map(r=>r.find)')
+        for row, w in ((0, 'me02.5-290'), (1, 'dos-pokemon'), (2, 'mep-102')):
+            t = reco1(row); check(w in t and 'trouvée' in t and 'Reconnue sans rien taper' in t and 'Vrai bord : G/D' in t, f'labo: bouton « Reconnaître la carte » → {w}')
+        pg.wait_for_function("[...document.querySelectorAll('.lq-res img')].length===3&&[...document.querySelectorAll('.lq-res img')].every(i=>i.naturalWidth)"); check(True, 'labo: image officielle montrée à côté du résultat')
+        a = pg.evaluate('lbData().photos[2].trouver'); check(a['carte'] == 'mep-102' and a['auto']['par'] == 'contour' and a['auto']['ms'] > 0, "labo: reconnaissance automatique dans l'export")
+        pg.evaluate("window.__p=lqProve;lqProve=async()=>null;1"); t = reco1(0); check('non reconnue' in t and 'Chercher à la main' in t and 'Vrai bord' not in t and pg.evaluate('lbData().photos[0].trouver.carte') is None, 'labo: rien de prouvé → « non reconnue », recherche à la main proposée')
+        pg.evaluate("lqProve=async()=>{throw new Error('images officielles non chargées (réseau ?)')};1"); check('réseau' in reco1(0), 'labo: panne affichée, bouton toujours là'); pg.evaluate("lqProve=__p;1")
+        pg.evaluate("LB.rows[2].find.aussi=[{id:'me02.5-290',name:'<b>x</b>',url:'https://assets.tcgdex.net/fr/me/me02.5/290/high.webp'}];lbRow(2)"); check('<b>x</b>' in pg.inner_text('[data-lqalt]'), 'labo: même illustration → autre carte proposée, texte échappé')
+        pg.click('[data-lqalt]'); pg.wait_for_function("LB.rows[2].find.card.id==='me02.5-290'"); check(pg.evaluate('!!LB.rows[2].find.err'), 'labo: autre carte choisie → cherchée à son tour')
+        if '--shotreco' in A: reco1(0); reco1(2); pg.screenshot(path=arg('--shotreco'), full_page=True)
+        w = pg.evaluate('document.documentElement.scrollWidth-innerWidth'); check(w <= 0, f'labo: rien ne dépasse de l\'écran ({w})')
+        pg.evaluate('f=>f.forEach((x,i)=>{LB.rows[i].find=x;lbRow(i)})', old)
         check(d[0]['err'] in ('autre', 'forme') and d[1]['err'] is None and d[1]['ms'] > 0 and len(d[1]['coins']) == 4, "labo: résultat et temps dans l'export")
         check(d[0]['bord'] is None and all(d[1]['bord']['cotes'][k]['vu'] for k in 'lrtb') and d[1]['bord']['lr'], "labo: vrais bords dans l'export")
         t = pg.evaluate("(()=>{const b=structuredClone(LB.rows[1].find.bord);b.cotes.b.vu=false;b.cotes.b.w=null;b.tb=null;return lfBordHtml(b)})()"); check('Bord non visible : bas' in t and 'H/B <b>—</b>' in t, 'labo: bord non visible nommé, sans chiffre')
@@ -165,10 +219,17 @@ def main():
     sri = 'sha384-' + base64.b64encode(hashlib.sha384(open(f'{CACHE}/opencv.js', 'rb').read()).digest()).decode()
     check(sri in SRC, "empreinte d'OpenCV = celle du paquet npm")
     if only == 'synth': synth(check)
-    elif only != 'labo':
+    if only in (None, 'reco'):
+        if not only: ui(check); synth(check)
+        L = []
+        for p in [subprocess.Popen([sys.executable, __file__, '--recopart', str(i)] + A, stdout=subprocess.PIPE, text=True) for i in range(4)]:
+            o = p.communicate()[0]
+            if p.returncode or '@@' not in o: check(False, 'reco: un navigateur du banc a échoué : ' + o[-300:])
+            else: L += json.loads(o.split('@@')[1])
+        judge(L, check)
+    if only not in ('synth', 'reco', 'labo'):
         ps = [subprocess.Popen([sys.executable, __file__, '--part', str(i)] + A, stdout=subprocess.PIPE, text=True) for i in range(4)]
         L = []
-        if not only: ui(check); synth(check)
         for p in ps:
             o = p.communicate()[0]
             if p.returncode or '@@' not in o: check(False, 'un navigateur du banc a échoué : ' + o[-300:])
@@ -196,6 +257,7 @@ def main():
     print(f'\n{len(fails)} échec(s)'); sys.exit(bool(fails))
 
 if '--part' in A: part(int(arg('--part')), 4)
+elif '--recopart' in A: reco(int(arg('--recopart')), 4)
 elif '--selftest' in A:   # chaque faute de SABOTE doit être vue par la partie qui la surveille
     ps = {k: subprocess.Popen([sys.executable, __file__, '--only', v[3], '--sabote', k], stdout=subprocess.PIPE, text=True) for k, v in SABOTE.items()}; miss = 0
     for k, p in ps.items():

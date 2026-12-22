@@ -127,7 +127,7 @@ function lfScrydex(id){
   const x=/^([a-z]+)0*(\d+)(\.5)?([a-z]*)$/i.exec(m[1]),s=x?x[1]+x[2]+(x[3]?(x[1]==='sm'?'5':'pt5'):'')+x[4]:m[1];
   return `https://images.scrydex.com/pokemon/${encodeURIComponent(s+'-'+(/^\d+$/.test(m[2])?+m[2]:m[2]))}`;
 }
-const LF_ERR={points:'photo trop floue ou unie',forme:'carte introuvable sur la photo',autre:'ce n\'est pas cette carte (ou photo trop mauvaise)'};
+const LF_ERR={points:'photo trop floue ou unie',forme:'carte introuvable sur la photo',autre:'ce n\'est pas cette carte (ou photo trop mauvaise)',inconnue:'carte non reconnue : cherche-la à la main'};
 
 // pixels d'une image officielle : lus seulement si le site l'autorise (CORS), sinon l'image échoue ici
 async function lfRefFrom(url){
@@ -137,12 +137,16 @@ async function lfRefFrom(url){
   if(url.includes('scrydex')&&['367x511','640x892','245x341'].includes(i.naturalWidth+'x'+i.naturalHeight))throw new Error('pas d\'image officielle');
   const o=cgPixels(i,2000);return{...lfRef(o),bord:leRef(o)};   // bord : pour le vrai bord et le centrage (labo/bord.js)
 }
+// carte de TCGdex → de quoi l'afficher et la chercher ; sid : identifiant Scrydex quand il ne se déduit pas (labo/empreintes.json)
+function lfCard(c,sid){
+  const u=c.image||(sid?'https://images.scrydex.com/pokemon/'+encodeURIComponent(sid):lfScrydex(c.id));
+  return{id:c.id,name:c.name,low:u&&u+(c.image?'/low.webp':'/medium'),url:u&&u+(c.image?'/high.webp':'/large')};
+}
 // « dracolosse 290 » → nom + numéro
 async function lfSearch(q){
   const m=/^(.*?)(?:\s+0*(\d+))?$/.exec(q.trim()),r=await fetch(LF_API+'?name='+encodeURIComponent(m[1]));
   if(!r.ok)throw new Error('recherche impossible ('+r.status+')');
-  return(await r.json()).filter(c=>!m[2]||String(c.localId).replace(/^0+/,'')===m[2]).reverse()
-    .map(c=>{const u=c.image||lfScrydex(c.id);return{id:c.id,name:c.name,low:u&&u+(c.image?'/low.webp':'/medium'),url:u&&u+(c.image?'/high.webp':'/large')}});
+  return(await r.json()).filter(c=>!m[2]||String(c.localId).replace(/^0+/,'')===m[2]).reverse().map(c=>lfCard(c));
 }
 async function lfRun(i,card){
   const R=LB.rows[i];
@@ -152,11 +156,11 @@ async function lfRun(i,card){
     try{R.find={card:{id:card.id,name:card.name},...lfFind(p.o,ref)};if(!R.find.err)R.find.bord=lfEdges(p.o,R.find.H,ref.bord)}
     finally{lfFree(ref)}
   }catch(e){R.find={card:{id:card.id,name:card.name},err:'panne',msg:typeof e==='number'?'erreur OpenCV':e.message}}
-  lbRow(i);
+  if(LB.rows[i]===R)lbRow(i);
 }
 const lfText=F=>F.err?`<b class="gc-ko">${esc(F.msg||LF_ERR[F.err])}</b>`:`<b class="lb-fok">trouvée</b>`;
-const lfHtml=R=>R.find?`<p class="small lb-ref">🎯 ${esc(R.find.card.name)} <span class="muted">(${esc(R.find.card.id)})</span> : ${lfText(R.find)}${
-  R.find.ms!=null?` <span class="muted">· ${R.find.ms} ms · ${R.find.n2||0} points · ressemblance ${R.find.like??'—'}</span>`:''}</p>${lfBordHtml(R.find.bord)}`:'';
+const lfHtml=R=>R.find?`<p class="small lb-ref">🎯 ${R.find.card?`${esc(R.find.card.name)} <span class="muted">(${esc(R.find.card.id)})</span> : `:''}${lfText(R.find)}${
+  R.find.ms!=null?` <span class="muted">· ${R.find.ms} ms · ${R.find.n2||0} points · ressemblance ${R.find.like??'—'}</span>`:''}</p>${lqHtml(R)}${lfBordHtml(R.find.bord)}`:'';
 // centrage mesuré sur le vrai bord ; un bord non visible : aucun chiffre dans ce sens, et lequel
 function lfBordHtml(b){
   if(!b)return'';const no=LE_S.filter(k=>!b.cotes[k].vu).map(k=>LE_NOM[k]),nf=LE_S.some(k=>b.cotes[k].vu&&b.cotes[k].w==null);

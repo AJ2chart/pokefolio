@@ -73,12 +73,12 @@ function lbMeasure(o,C,cc,mode){
 // analyse automatique d'une photo, mode 'photo' (vendeur) ou 'main'
 async function lbAnalyze(file,mode){
   const t0=performance.now(),p=await lbPixels(file);
-  if(p.err)return{a:{err:p.err,ms:Math.round(performance.now()-t0)},o:null};
+  if(p.err)return{a:{err:p.err,ms:Math.round(performance.now()-t0)},o:null,q:null};
   const o=p.o,f=gcFind(o,{photo:mode==='photo'});
   let a;
   if(f.err)a={err:f.err};else if(f.nocard)a={err:'nocard',C0:f.C};else a=lbMeasure(o,lbClamp(o,f.C),f.cc,mode);
   a.ms=Math.round(performance.now()-t0);
-  return{a,o};
+  return{a,o,q:f.nocard?null:f.C||null};   // q : contour, même quand la mesure est refusée (étui), pour reconnaître la carte
 }
 // recto ou verso : le nom du fichier s'il le dit, sinon la couleur de la bordure (dos Pokémon : bleu)
 function lbFace(name,a){
@@ -95,7 +95,7 @@ async function lbAdd(files){
   lbList();lbSum();
   for(let i=start;i<LB.rows.length;i++){
     const R=LB.rows[i];await new Promise(r=>setTimeout(r,20));   // la page se redessine entre deux photos
-    const{a,o}=await lbAnalyze(R.file,R.mode);R.a=a;R.w=o?.w;R.h=o?.h;R.face=lbFace(R.name,a);
+    const{a,o,q}=await lbAnalyze(R.file,R.mode);R.a=a;R.q=q;R.w=o?.w;R.h=o?.h;R.face=lbFace(R.name,a);
     R.thumb=o?lbThumb(o,a.C||a.C0,a.err?null:a.L):null;delete a.w;   // carte redressée oubliée (≈ 3 Mo par photo), recalculée pour une correction
     lbRow(i);lbSum();
   }
@@ -167,7 +167,7 @@ function lbRowHtml(R,i){
       ${ref?`<p class="small lb-ref">Référence : G/D <b>${lbPct(ref.lr)}</b> · H/B <b>${lbPct(ref.tb)}</b>${lbGap(R)!=null?` · écart <b>${lbN(lbGap(R))}</b> pt`:''}${
         ref.manual?` <span class="muted">(${[ref.mc?'coins':'',ref.ml?'lignes':''].filter(Boolean).join(' et ')} corrigés à la main)</span>`:''}</p>`:''}
       ${lfHtml(R)}
-      <div class="lb-v"><button type="button" class="btn btn-sm" data-lbfind>🎯 Trouver par l'illustration</button></div>
+      ${lqBtns(R)}
       ${R.v.c===false||R.v.l===false?`<div class="lb-v"><button type="button" class="btn btn-sm" data-lbfix>✏️ ${ref?.manual?'Reprendre la correction':'Corriger à la main'}</button></div>`:''}
     </div></li>`;
 }
@@ -181,7 +181,9 @@ function lbBind(i){
   li.querySelectorAll('[data-lbv]').forEach(b=>b.onclick=()=>{const k=b.dataset.lbv[0],val=b.dataset.lbv[1]==='1';
     R.v[k]=R.v[k]===val?null:val;lbRef(R);lbRow(i);lbSum();
     if(R.v[k]===false&&!R.ref?.manual)lbFix(i,k==='c'||!!R.a.err?'c':'l')});
-  li.querySelector('[data-lbfind]').onclick=()=>lfPick(i);
+  li.querySelector('[data-lbfind]')?.addEventListener('click',()=>lfPick(i));
+  li.querySelector('[data-lqgo]')?.addEventListener('click',()=>lqRun(i));
+  li.querySelectorAll('[data-lqalt]').forEach(b=>b.onclick=()=>lfRun(i,R.find.aussi[+b.dataset.lqalt]));
   li.querySelector('[data-lbfix]')?.addEventListener('click',()=>lbFix(i,R.v.c===false||R.a.err?'c':'l'));
 }
 // référence : verdicts tous justes → la mesure automatique ; correction faite → la mesure corrigée ; sinon rien
@@ -262,7 +264,7 @@ function lbData(){
         courbure:lbR(a.curve)},
       verdict:{contour:R.v.c,lignes:R.v.l},
       reference:R.ref?{coins:lbQ(R.ref.C),lignes:lbL(R.ref.L),lr:R.ref.lr,tb:R.ref.tb,main:R.ref.manual,coinsMain:!!R.ref.mc,lignesMain:!!R.ref.ml}:null,ecart:lbR(lbGap(R)),
-      trouver:R.find?{carte:R.find.card.id,err:R.find.err||null,coins:lbQ(R.find.C),points:R.find.n2??null,ressemblance:R.find.like??null,ms:R.find.ms??null,
+      trouver:R.find?{carte:R.find.card?.id||null,auto:R.find.auto?{par:R.find.auto.par,ms:R.find.auto.ms,verifiees:R.find.auto.n||0}:null,err:R.find.err||null,coins:lbQ(R.find.C),points:R.find.n2??null,ressemblance:R.find.like??null,ms:R.find.ms??null,
         bord:R.find.bord?{lr:R.find.bord.lr,tb:R.find.bord.tb,ms:R.find.bord.ms,cotes:Object.fromEntries(LE_S.map(k=>{const c=R.find.bord.cotes[k];
           return[k,{vu:c.vu,why:c.why||null,ecart:lbR(c.e),net:lbR(c.s),bordure:lbR(c.w)}]}))}:null}:null}})};
 }
