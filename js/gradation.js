@@ -86,22 +86,25 @@ function gcElite(gc){
       out.push({co,k:el.k,f,b,st:typeof f==='number'||typeof b==='number'?'ex':bv==null||f==='?'?'?':'nex'})}}
   return out;
 }
-// « Candidate » : PSA 10 et CGC Gem Mint 10 compatibles au recto ET au verso (recto sans bordure : verso seul), aucun blanchiment
+// « Candidate » : PSA 10 et CGC Gem Mint 10 compatibles au recto ET au verso, aucun blanchiment
 // signalé, liste entièrement cochée. Tout le reste : « À vérifier ». Appelé aussi par cleanEntry (données venues d'ailleurs).
 function gcStatus(g){
   if(!g||!g.b||g.f?.sk||g.b.sk)return 'check';   // face mesurée de biais (6 déc.) : jamais « Candidate »
   if(g.p)return 'check';   // photos du vendeur (14 déc., étape 10) : indicatif, jamais « Candidate »
   const p=GRADE_CENTER.psa.grades[0],c=GRADE_CENTER.cgc.grades[0],fv=gcWorst(g.f),bv=gcWorst(g.b),fu=gcU(g.f),bu=gcU(g.b);
-  const okF=fv==null?!!g.nb:gcFaceState(fv,p.f,fu)==='ok'&&gcFaceState(fv,c.f,fu)==='ok';
+  // recto non mesuré (carte sans bordure comprise) : jamais « Candidate » (lot 11b, RETEX 2 C1)
+  const okF=fv!=null&&gcFaceState(fv,p.f,fu)==='ok'&&gcFaceState(fv,c.f,fu)==='ok';
   const okB=gcFaceState(bv,p.b,bu)==='ok'&&gcFaceState(bv,c.b,bu)==='ok';
   const clean=!(g.edges?.b?.length||g.edges?.f?.length),list=Array.isArray(g.chk)&&g.chk.length===GC_CHK.length&&g.chk.every(x=>x===true);
   return okF&&okB&&clean&&list?'cand':'check';
 }
-// marges (px de la carte redressée) → {lr, tb} en dixièmes du côté le plus large
+// marges (px de la carte redressée) → {lr, tb} en dixièmes du côté le plus large ; s = [part de la gauche, part du haut], pour
+// l'affichage seulement (« G/D 48/52 » : la gauche d'abord, RETEX 2 C3), jamais enregistré
 function gcRatio(L){
   const l=L.il-L.ol,r=L.or-L.ir,tp=L.it-L.ot,bt=L.ob-L.ib;
   if(!(l>0&&r>0&&tp>0&&bt>0))return null;
-  return{lr:Math.round(Math.max(l,r)/(l+r)*1000),tb:Math.round(Math.max(tp,bt)/(tp+bt)*1000)};
+  return{lr:Math.round(Math.max(l,r)/(l+r)*1000),tb:Math.round(Math.max(tp,bt)/(tp+bt)*1000),
+    s:[Math.round(l/(l+r)*1000),Math.round(tp/(tp+bt)*1000)]};
 }
 // marge d'une face, en points : « ± 0,8 » (virgule en français)
 const gcPm=u=>`± ${u.toFixed(1).replace('.',settings.lang==='fr'?',':'.')}`;
@@ -474,6 +477,7 @@ function gcSummary(g){
   const r=gcGrades(g).find(x=>x.co==='psa');if(!r)return '';
   if(r.need)return t(r.need==='b'?'gc_sum_need_b':'gc_sum_need_f');
   const S=GRADE_CENTER.psa;
+  if(r.fna&&r.g)return t('gc_fna',{g:`PSA ${r.g}`})+(r.st==='lim'?` (${t('gc_lim')})`:'');
   return t('gc_sum',{g:r.g?`PSA ${r.g}`:t('gc_below',{g:`PSA ${S.grades[S.grades.length-1].g}`})})+(r.st==='lim'?` (${t('gc_lim')})`:'');
 }
 // Étape 9 (14 déc., brief gradation-deux-modes) : carte mesurée avant l'envoi puis gradée ; la sous-note de centrage reçue (grade.cs)
@@ -521,7 +525,7 @@ function gcTopBlock(cs){
 }
 /* ---------- rentabilité (lot 11a, 22 déc. 2026, brief tri-gradation.md) ----------
    Tous les prix sont saisis par l'utilisateur (aucune source fiable de prix gradés) ; seule la valeur brute est proposée par l'app.
-   Gain pour une note = valeur à cette note − valeur brute − frais. Le calcul ne dit pas si la carte peut avoir cette note. */
+   Gain pour une note = valeur à cette note − valeur brute − frais. Le calcul seul ne dit pas si la carte peut avoir cette note : c'est le verdict (gcVerdict). */
 const RENT_SP={ccc:{gold:'10 Gold Label',black:'10 Black Label'},bgs:{gold:'10 Pristine (Gold)',black:'10 Black Label'},cgc:{pristine:'Pristine 10'}};
 const rentLbl=(co,k)=>RENT_SP[co]?.[k]||gcGt(k);
 // co, v {note : valeur}, brute, frais (null = non saisi) → {miss:['raw','fee',note…]} | {bad:true} (une note vaut moins qu'une note plus
@@ -539,12 +543,64 @@ const rentFee=co=>{const f=settings.gradFees?.[co];return typeof f==='number'&&f
 const rentRaw=e=>{const v=e.rent?.raw??entryValue(e);return v>0?v:null};
 const rentTxt=(co,r)=>r.bad?t('rt_bad'):r.miss?t('rt_miss',{l:r.miss.map(k=>k==='raw'?t('rt_m_raw'):k==='fee'?t('rt_m_fee'):rentLbl(co,k)).join(', ')})
   :t('rt_'+r.k,{g:rentLbl(co,r.g)});
+/* ---------- verdict (lot 11b, 22 déc. 2026, brief tri-gradation.md) : Non / À vérifier / Ça se tente ----------
+   Mesure du centrage + contrôle à l'œil + rentabilité, pour une société. Jamais « Ça se tente » avec une seule face mesurée, des photos
+   du vendeur, une photo de biais, une société sans seuil publié (CCC), ou un gain qui ne tient qu'à une note spéciale. */
+// une note visée (clé de RENT_NOTES) face aux mesures g → {v:'no' (exclue par une face mesurée), 'check' ou 'ok', why:[raisons, clés vd_w_…]}
+function gcNote(g,co,k){
+  if(!g)return{v:'check',why:['gc']};
+  const S=GRADE_CENTER[co],G=S?.grades||[],faces=[['f',g.f],['b',g.b]],st=(R,s,m)=>gcFaceState(gcWorst(m),R[s],gcU(m));
+  const i=G.findIndex(x=>gcGn(x.g)===+k);
+  let R=G[i]||S?.elite?.find(x=>x.k===co+'_'+k);
+  // CGC ne chiffre rien sous 10 : une carte compatible Gem Mint 10 l'est aussi avec un 9
+  if(!R&&G[0]&&faces.every(([s,m])=>m&&st(G[0],s,m)==='ok'))R=G[0];
+  // BGS : le seuil est celui de la sous-note, et la note finale tolère une sous-note un peu plus basse → exclue seulement si
+  // le seuil de la note d'en dessous est dépassé aussi
+  const low=S?.sub&&i>=0?G[i+1]:null,ko=[],why=R?[]:['ns'];
+  for(const [s,m] of faces){
+    if(!m){why.push(s);continue}
+    const x=R?st(R,s,m):'ok';
+    if(m.sk)why.push('sk');
+    else if(x==='ko'&&(!low||st(low,s,m)==='ko'))ko.push('ko_'+s);
+    else if(x==='ko')why.push('sub');
+    else if(x==='lim')why.push('lim');
+  }
+  if(ko.length)return{v:'no',why:ko};
+  if(g.p)why.push('p');
+  if(g.edges?.b?.length||g.edges?.f?.length)why.push('white');
+  if(!(g.chk?.length===GC_CHK.length&&g.chk.every(x=>x===true)))why.push('chk');
+  return{v:why.length?'check':'ok',why:[...new Set(why)]};
+}
+// r = rentCalc (null : Wishlist, aucun prix saisi, la note maximale est jugée sur la mesure seule) → {v:'no'|'check'|'go', g : note jugée, why}
+function gcVerdict(g,co,r){
+  const [a,z]=RENT_NOTES[co].b;
+  if(r?.k==='no')return{v:'no',g:r.g,why:[]};
+  if(r?.k){const n=gcNote(g,co,r.g);return{v:n.v==='ok'?r.k==='sp'?'check':'go':n.v,g:r.g,why:n.why}}
+  const lo=gcNote(g,co,a),hi=gcNote(g,co,z);
+  if(r&&lo.v==='no')return{...lo,g:a};
+  return{v:!r&&hi.v==='no'?'no':'check',g:z,why:hi.why};
+}
+const vdCls=v=>({no:'gc-ko',check:'gc-lim',go:'gc-ok'})[v];
+// photos du vendeur : seulement « À éviter » ou « À creuser »
+const vdLbl=(v,seller)=>t('vd_'+v+(seller?'_p':''));
+const vdWhy=(co,d)=>d.why.map(w=>t('vd_w_'+w,{g:`${RENT_NOTES[co].n} ${rentLbl(co,d.g)}`}));
+// résultat de la vérification : une ligne par société, avec les prix déjà saisis pour cette carte
+function vdList(e,g){
+  const wish=e.status==='wish';let photo=false;
+  const li=Object.entries(RENT_NOTES).map(([co,N])=>{
+    const r=wish?null:rentCalc(co,e.rent?.v?.[co],rentRaw(e),rentFee(co)),d=gcVerdict(g,co,r);
+    if(d.why.some(w=>w==='lim'||w==='sk'))photo=true;
+    const why=[r?r.miss?t('vd_price'):rentTxt(co,r):'',...vdWhy(co,d)].filter(Boolean).join(' · ');
+    return `<li class="gc-g"><span class="gc-co">${N.n}</span><b class="${vdCls(d.v)}">${vdLbl(d.v,g.p)}</b>${why?`<span class="small gc-why">${esc(why)}</span>`:''}</li>`}).join('');
+  return `<h3 class="gc-sh">${t('vd_t')}</h3><ul class="vd-l">${li}</ul>${photo&&!g.p?`<p class="small gc-warn">📷 ${t('vd_photo')}</p>`:''}${
+    g.p?'':`<p class="small muted">${t('vd_note')}</p>`}`;
+}
 const rentCls=r=>r.bad?'gc-ko':r.miss?'muted':{low:'gc-ok',top:'gc-lim',sp:'gc-lim',no:'gc-ko'}[r.k];
 // ligne de la fiche : conclusion enregistrée et accès au calcul ; cachée en Mode Safe (classe money)
 function rentLine(e){
-  const co=e.rent?.co,r=co?rentCalc(co,e.rent.v[co],rentRaw(e),rentFee(co)):null;
-  return `<div class="rt-line money">${r?.k?`<span class="small">${RENT_NOTES[co].n} : <b class="${rentCls(r)}">${esc(rentTxt(co,r))}</b></span>`:''
-    }<button type="button" class="linkbtn" data-rent="${esc(e.uid)}">💶 ${t('rt_go')}</button></div>`;
+  const co=e.rent?.co,r=co?rentCalc(co,e.rent.v[co],rentRaw(e),rentFee(co)):null,d=r?.k?gcVerdict(e.gc,co,r):null;
+  return `<div class="rt-line money">${d?`<span class="small">${RENT_NOTES[co].n} : <b class="${vdCls(d.v)}">${vdLbl(d.v,e.gc?.p)}</b> · ${
+    esc([rentTxt(co,r),...vdWhy(co,d)].join(' · '))}</span>`:''}<button type="button" class="linkbtn" data-rent="${esc(e.uid)}">💶 ${t('rt_go')}</button></div>`;
 }
 function rentOpen(uid){
   const e=collection.find(x=>x.uid===uid);if(!e||e.grade?.co||e.status==='wish'||settings.hidePrices)return;
@@ -557,8 +613,11 @@ function rentOpen(uid){
     v??''}" placeholder="${esc(ph||'')}"></label>`;
   const live=()=>{
     const r=rentCalc(co,vals[co],raw??(app>0?app:null),fees[co]);
-    box.querySelector('#rtOut').innerHTML=`<b class="${rentCls(r)}">${esc(rentTxt(co,r))}</b>${r.rows?`<ul class="rt-rows">${r.rows.map(x=>
-      `<li><span>${esc(rentLbl(co,x.g))}</span><b class="${x.gain>0?'gc-ok':'gc-ko'}">${x.gain>0?'+':''}${fmtEur(x.gain)}</b></li>`).join('')}</ul>`:''}`;
+    const d=gcVerdict(e.gc,co,r),why=vdWhy(co,d).join(' · ');
+    box.querySelector('#rtOut').innerHTML=`<p class="rt-vd">${t('vd_t')} : <b class="${vdCls(d.v)}">${vdLbl(d.v,e.gc?.p)}</b>${
+      why?`<span class="small muted"> · ${esc(why)}</span>`:''}</p><b class="${rentCls(r)}">${esc(rentTxt(co,r))}</b>${r.rows?`<ul class="rt-rows">${r.rows.map(x=>
+      `<li><span>${esc(rentLbl(co,x.g))}${
+        gcNote(e.gc,co,x.g).v==='no'?` <span class="small gc-ko">· ${t('gc_ex')}</span>`:''}</span><b class="${x.gain>0?'gc-ok':'gc-ko'}">${x.gain>0?'+':''}${fmtEur(x.gain)}</b></li>`).join('')}</ul>`:''}`;
   };
   function draw(){
     const N=RENT_NOTES[co],val=k=>inp('v_'+k,t('rt_val',{g:esc(`${N.n} ${rentLbl(co,k)}`)})+(N.s.includes(k)?' '+t('af_opt'):''),vals[co][k]);
@@ -569,7 +628,7 @@ function rentOpen(uid){
         ${inp('raw',t('rt_raw'),raw,app>0?t('rt_raw_ph',{v:nf(settings.lang,'EUR').format(app)}):'')}${inp('fee',t('rt_fee',{co:N.n}),fees[co])}
         ${N.b.map(val).join('')}${N.s.map(val).join('')}
         <div class="full rt-out" id="rtOut" role="status"></div>
-        <p class="full small muted rt-note">${t('rt_note')}</p>
+        <p class="full small muted rt-note">${t('rt_note')} ${t('vd_note')}</p>
         <div class="full gc-btns gc-save"><button type="submit" class="btn primary">${t('gc_save')}</button></div>
       </form>`;
     box.querySelectorAll('[data-rtco]').forEach(b=>b.onclick=()=>{co=b.dataset.rtco;draw();box.querySelector(`[data-rtco="${co}"]`).focus()});
@@ -641,9 +700,10 @@ function gcSellerStep(f,err){
 }
 // fiche d'une carte de la Wishlist : « Vérifier avec les photos du vendeur », ou le résumé indicatif s'il est déjà fait
 function gcWishBlock(w){
-  if(!w||w.status!=='wish'||w.grade?.co)return '';const g=w.gc;
+  if(!w||w.status!=='wish'||w.grade?.co)return '';const g=w.gc,vd=g&&gcVerdict(g,'psa',null);
   return `<div class="gc-top" role="group" aria-label="${esc(t('gc_title'))}"><div class="gc-trow">${g?`<div class="gc-tsum"><span class="gcpill ind">${
-    t('gc_ind')}</span> <b>${esc(gcSummary(g))}</b> <span class="muted small">${t('gc_checked_on',{d:fmtDate(g.d)})}</span></div><button type="button" class="btn btn-sm" data-gcgo="${
+    t('gc_ind')}</span> <b class="${vdCls(vd.v)}">PSA 10 : ${vdLbl(vd.v,true)}</b> <b>${
+    ''}${esc(gcSummary(g))}</b> <span class="muted small">${t('gc_checked_on',{d:fmtDate(g.d)})}</span></div><button type="button" class="btn btn-sm" data-gcgo="${
     esc(w.uid)}">🔍 ${t('gc_redo')}</button>`:`<button type="button" class="btn gc-go" data-gcgo="${esc(w.uid)}">🔍 ${t('gc_wish_go')}</button><p class="small muted gc-intro">${
     t('gc_wish_intro')}</p>`}</div></div>`;
 }
@@ -686,6 +746,9 @@ function gcAdjustStep(f){
   return `${nbMsg}${F.sk?`<p class="small gc-warn">⚠ ${t('gc_sk_mark')}</p>`:''}${
     F.etui?`<p class="small gc-warn">⚠ ${t('gc_etui_mark')}</p>`:''}${gcWhy(F)}${
     F.dist?`<p class="small gc-warn">⚠ ${t(gcDistK())}</p>`:''}<p class="small"><b>${t('gc_adjust')}</b> — ${t('gc_adjust_d')}</p>
+    <p class="small gc-bd"><svg width="26" height="36" viewBox="0 0 26 36" aria-hidden="true">${
+      ''}<rect class="bd" x="1" y="1" width="24" height="34" rx="2"/><rect class="im" x="5" y="5" width="16" height="26"/></svg><span>${
+      t('gc_border_d')}</span></p>
     <div class="gc-ed"><canvas class="gc-cv" id="gcCv" tabindex="0" role="img" aria-label="${esc(t('gc_canvas'))}"></canvas><canvas class="gc-loupe" id="gcLoupe" hidden></canvas></div>
     <div class="cg-bar"><div class="gc-lines" role="group" aria-label="${esc(t('gc_lines'))}">${GC_LINES.map(k=>`<button type="button" class="chip ${
       GC.sel===k?'on':''}" data-gcline="${k}" aria-pressed="${GC.sel===k}">${t('gc_ln_'+k)}</button>`).join('')}</div>
@@ -694,12 +757,22 @@ function gcAdjustStep(f){
     <p class="gc-live" id="gcLive" aria-live="polite">${gcLiveHtml(m,f)}</p><p class="small muted gc-leg">${t('gc_live_leg')}</p>
     <div class="gc-btns"><button type="button" class="btn" data-gcreset>${t('gc_reset')}</button>${back}<button type="button" class="btn primary" data-gcnext>${t('gc_next')}</button></div>`;
 }
+// marge d'une face en cours, en points. Lignes placées à la main (lot 11b, RETEX 2 B3) : au moins ce que valent GC_HAND mm d'erreur sur
+// la bordure (0,1 mm : écart constaté au 10d entre deux lectures) ; ≈ ± 1,7 avec des bordures de 3 mm, ± 3 avec 1,7 mm (Méga-Dracolosse)
+const GC_HAND=0.1,gcByHand=F=>!!(F.hand||F.manual&&F.nb);
+function gcFaceU(F){
+  if(F?.avg)return F.avg.u;
+  if(!F||!gcByHand(F))return F?.u??GC_U;
+  const L=F.L,w=Math.min(L.il-L.ol+L.or-L.ir,L.it-L.ot+L.ob-L.ib),h=100*GC_HAND*GC_K/Math.max(1,w)+(F.uc||0);
+  return gcUcap(Math.max(F.nb?GC_U:F.u??GC_U,h));
+}
+const gcHandMark=F=>F&&!F.avg&&gcByHand(F)?`<p class="small gc-warn">⚠ ${t('gc_hand_mark')}</p>`:'';
 // ratios en direct, colorés comme la zone du barème PSA 10 de la face (vert : compatible, orange : limite, rouge : au-delà)
 function gcLiveHtml(m,f){
   if(!m)return '—';
-  const P=GRADE_CENTER.psa.grades[0],one=v=>{const s=gcFaceState(v/10,f==='f'?P.f:P.b,GC[f]?.u??GC_U);
-    return `<b class="gc-${s}" title="${esc(t('gc_live_'+s))}">${gcPct(v)} ${s==='ok'?'✓':s==='lim'?'≈':'✗'}</b>`};
-  return `${t('gc_lr')} ${one(m.lr)} · ${t('gc_tb')} ${one(m.tb)} <span class="gc-pm">${gcPm(GC[f]?.u??GC_U)}</span>`;
+  const u=gcFaceU(GC[f]),P=GRADE_CENTER.psa.grades[0],one=(v,part)=>{const s=gcFaceState(v/10,f==='f'?P.f:P.b,u);
+    return `<b class="gc-${s}" title="${esc(t('gc_live_'+s))}">${gcPct(part)} ${s==='ok'?'✓':s==='lim'?'≈':'✗'}</b>`};
+  return `${t('gc_lr')} ${one(m.lr,m.s[0])} · ${t('gc_tb')} ${one(m.tb,m.s[1])} <span class="gc-pm">${gcPm(u)}</span>`;
 }
 // 2ᵉ photo d'une face « en limite », carte tournée d'un demi-tour (13 déc., étape 7 du brief gradation-deux-modes) : A = 1ʳᵉ mesure,
 // B = 2ᵉ (sa gauche est la droite de la carte) ; parts signées remises dans l'ordre, moyenne → {lr, tb, u} (u en points), ou null si
@@ -707,17 +780,17 @@ function gcLiveHtml(m,f){
 // moyenne reste sous 60 % de celle-ci), jamais moins de la moitié de l'écart entre les deux photos.
 function gcCombine(A,B){
   const sh=L=>{const l=L.il-L.ol,r=L.or-L.ir,t=L.it-L.ot,b=L.ob-L.ib;return[100*l/(l+r),100*t/(t+b)]};
-  const a=sh(A.L),b=sh(B.L).map(x=>100-x),uA=A.u??GC_U,uB=B.u??GC_U,d=Math.max(Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]));
+  const a=sh(A.L),b=sh(B.L).map(x=>100-x),uA=gcFaceU(A),uB=gcFaceU(B),d=Math.max(Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]));
   if(!(d<=uA+uB))return null;
   const m=[0,1].map(i=>(a[i]+b[i])/2),one=x=>Math.round(10*Math.max(x,100-x));
-  return{lr:one(m[0]),tb:one(m[1]),u:Math.round(10*Math.max(GC_UF.min,d/2,0.75*(uA+uB)/2))/10};
+  return{lr:one(m[0]),tb:one(m[1]),s:m.map(x=>Math.round(10*x)),u:Math.round(10*Math.max(GC_UF.min,d/2,0.75*(uA+uB)/2))/10};
 }
 // fin de la 2ᵉ photo (moyenne faite, instable ou annulée) : la 1ʳᵉ mesure et sa photo reprennent leur place
 function gc2ndEnd(){const f=GC.second;if(GC.first)GC[f]=GC.first;if(GC.p0)GC.p[f]=GC.p0;GC.first=GC.p0=GC.second=null}
 // la mesure enregistrable de l'état en cours ; sk : face mesurée de biais
 function gcCurrent(){
   const f=GC.f,b=GC.b,face=F=>{const m=F.avg?{lr:F.avg.lr,tb:F.avg.tb}:gcRatio(F.L);
-    return m&&{...m,u:Math.round((F.avg?F.avg.u:F.manual&&F.nb?gcUcap(GC_U+(F.uc||0)):F.u??GC_U)*10),...F.sk?{sk:true}:{}}};
+    return m&&{lr:m.lr,tb:m.tb,u:Math.round(gcFaceU(F)*10),...F.sk?{sk:true}:{}}};
   const g={d:today(),f:f&&(!f.nb||f.manual)?face(f):null,b:b?face(b):null,edges:{b:b?.white||[],...f?.white?.length?{f:f.white}:{}},chk:GC.chk.slice(),nb:!!f?.nb,...GC.mode==='photo'?{p:true}:{}};
   g.st=gcStatus(g);return g;
 }
@@ -739,18 +812,21 @@ const gcGobLbl=()=>GC.mode==='photo'?`🖼️ ${t('gc_imp_b')}`:`📷 ${t('gc_ph
 const GC_MEASURE_ONLY=['CCC'];
 const gcMeasureOnly=()=>GC_MEASURE_ONLY.map(n=>`<li class="gc-g na"><span class="gc-co">${n}</span><span class="small muted">${t('gc_ccc')}</span></li>`).join('');
 function gcResult(){
-  const g=gcCurrent(),fv=gcWorst(g.f),bv=gcWorst(g.b),P=GRADE_CENTER.psa.grades[0];
+  const g=gcCurrent(),fv=gcWorst(g.f),bv=gcWorst(g.b),P=GRADE_CENTER.psa.grades[0],sh=(k,m)=>(GC[k].avg||gcRatio(GC[k].L)).s||[m.lr,m.tb];
   const face=(k,m,v,extra)=>{const st=v==null?'na':gcFaceState(v,k==='f'?P.f:P.b,gcU(m));
-    return `<div class="gc-face"><div class="gc-fh"><b>${t('gc_face_'+k)}</b><span>${m?`${t('gc_lr')} ${gcPct(m.lr)} · ${t('gc_tb')} ${gcPct(m.tb)} <span class="gc-pm">${gcPm(gcU(m))}</span>`:extra}</span></div>${
-      m?.sk?`<p class="small gc-warn">⚠ ${t('gc_sk_mark')}</p>`:''}${m&&GC[k]?.etui?`<p class="small gc-warn">⚠ ${t('gc_etui_mark')}</p>`:''}${m?gcWhy(GC[k]):''}${
+    return `<div class="gc-face"><div class="gc-fh"><b>${t('gc_face_'+k)}</b><span>${
+      m?`${t('gc_lr')} ${gcPct(sh(k,m)[0])} · ${t('gc_tb')} ${gcPct(sh(k,m)[1])} <span class="gc-pm">${gcPm(gcU(m))}</span>`:extra}</span></div>${
+      m?.sk?`<p class="small gc-warn">⚠ ${t('gc_sk_mark')}</p>`:''}${m&&GC[k]?.etui?`<p class="small gc-warn">⚠ ${t('gc_etui_mark')}</p>`:''}${m?gcWhy(GC[k])+gcHandMark(GC[k]):''}${
       m&&GC[k]?.dist?`<p class="small gc-warn">⚠ ${t(gcDistK())}</p>`:''}${gc2nd(k,m,st)}${
       v!=null?`<div class="gc-bar ${st}" role="img" aria-label="${esc(t('gc_face_'+k)+' '+gcPct(v*10))}"><i style="width:${Math.max(4,Math.min(100,(v-50)*2))}%"></i><b class="gc-mark" style="left:${
       ((k==='f'?P.f[0]:P.b)-50)*2}%" title="PSA 10"></b></div>`:''}</div>`};
   const grades=gcGrades(g).map(r=>{const S=GRADE_CENTER[r.co];
     if(r.need)return `<li class="gc-g"><span class="gc-co">${S.name}</span><span class="muted">${t(r.need==='b'?'gc_need_b':'gc_need_f')}</span></li>`;
-    const lbl=r.g?`${S.name} ${r.g}`:t('gc_below',{g:`${S.name} ${S.grades[S.grades.length-1].g}`});
-    const why=[r.st==='lim'?t('gc_lim'):'',r.by?t('gc_by_'+r.by):'',r.fna?t('gc_fna'):'',S.sub?t('gc_bgs_sub'):''].filter(Boolean).join(' · ');
-    return `<li class="gc-g ${r.st}"><span class="gc-co">${S.name}</span><b class="gc-gr">${esc(lbl)}</b>${why?`<span class="small gc-why">${why}</span>`:''}</li>`}).join('');
+    const lbl=r.g?r.fna?t('gc_fna',{g:`${S.name} ${r.g}`}):`${S.name} ${r.g}`:t('gc_below',{g:`${S.name} ${S.grades[S.grades.length-1].g}`});
+    const why=[r.st==='lim'?t('gc_lim'):'',r.by?t('gc_by_'+r.by):'',S.sub?t('gc_bgs_sub'):''].filter(Boolean).join(' · ');
+    // vert : seulement la note maximale de la société, recto et verso mesurés (lot 11b, RETEX 2 C1 et C2)
+    const cls=!r.g?'ko':r.fna?'na':r.g===S.grades[0].g?r.st:'lim';
+    return `<li class="gc-g ${cls}"><span class="gc-co">${S.name}</span><b class="gc-gr">${esc(lbl)}</b>${why?`<span class="small gc-why">${why}</span>`:''}</li>`}).join('');
   const elite=gcElite(g).map(x=>{const one=v=>v==='yes'?`<span class="gc-ok">${t('gc_yes')}</span>`:v==='na'?`<span class="muted">${t('gc_na')}</span>`:v==='?'?`<span class="muted">${
       t('gc_unk')}</span>`:`<span class="gc-ko">${t('gc_miss',{n:v})}</span>`;
     return `<li><b>${t('gc_'+x.k)}</b> : <b class="${x.st==='ex'?'gc-ko':'muted'}">${
@@ -768,6 +844,7 @@ function gcResult(){
       gcGobLbl()}</button><button type="button" class="btn" data-gcforce>${t('gc_save_anyway')}</button></div></div>`:''}
     ${face('f',g.f,fv,g.nb?t('gc_nb_short'):t('gc_not_measured'))}${face('b',g.b,bv,t('gc_not_measured'))}
     ${!g.b?`<p class="small gc-warn">${t('gc_remind_b')} — <button type="button" class="linkbtn" data-gcgob>${gcGobLbl()}</button></p>`:''}
+    <div id="gcVd" class="money" aria-live="polite">${vdList(collection.find(x=>x.uid===GC.uid),g)}</div>
     <h3 class="gc-sh">${t('gc_max')}</h3><ul class="gc-grades">${grades}${gcMeasureOnly()}</ul>
     <p class="small muted">${t('gc_approx')}</p>
     <details class="gc-elite"><summary>${t('gc_elite')}</summary><ul>${elite}</ul></details>
@@ -807,7 +884,8 @@ function gcBind(box){
   box.querySelectorAll('[data-gcgob]').forEach(b=>b.onclick=()=>{GC.ask=false;GC.err=null;GC.step='b';gcDraw()});
   const fo=q('[data-gcforce]');if(fo)fo.onclick=()=>gcSave(true);
   const sv=q('[data-gcsave]');if(sv)sv.onclick=()=>gcSave(false);
-  box.querySelectorAll('[data-gcchk]').forEach(c=>c.onchange=()=>{GC.chk[+c.dataset.gcchk]=c.checked});
+  box.querySelectorAll('[data-gcchk]').forEach(c=>c.onchange=()=>{GC.chk[+c.dataset.gcchk]=c.checked;
+    q('#gcVd').innerHTML=vdList(collection.find(x=>x.uid===GC.uid),gcCurrent())});
   const cv=q('#gcCv');if(cv)gcEditorBind(box,cv);
   box.querySelectorAll('[data-gcz]').forEach(c=>gcZoomDraw(c,c.dataset.gcz[0],c.dataset.gcz.slice(1)));
 }
@@ -849,6 +927,22 @@ function gcSave(force){
   e.gc=g;e.upd=Date.now();saveCollection();
   const uid=GC.uid;GC=null;closeModal();render();toast(t('gc_saved'));openEntry(uid);
 }
+// ligne aimantée (lot 11b, RETEX 2 B2) : position v de la ligne k (px) → passage le plus net à moins de GC_SNAP.r px, médiane de 41 profils
+// en travers de la ligne ; v inchangée si aucun passage ne se détache (contraste min, et k fois celui des alentours). Jamais à moins de
+// 0,8 mm du bord de la carte (comme gcFrameSide) : c'est la découpe, pas le cadre.
+const GC_SNAP={r:7,min:30,k:1.5};
+function gcSnap(w,k,v){
+  const vert=gcVert(k),len=vert?w.w:w.h,span=vert?w.h:w.w,a=[0,0,0],b=[0,0,0],at=(p,j,o)=>vert?cgAt(w,p,j,o):cgAt(w,j,p,o),pts=[];
+  for(let p=v-GC_SNAP.r;p<=v+GC_SNAP.r;p+=0.5){
+    if(Math.min(p,len-p)<0.8*GC_K)continue;
+    const d=[];for(let n=0;n<41;n++){const j=span*(0.2+0.6*n/40);d.push(cgDist(at(p-1,j,a),at(p+1,j,b))+cgDist(at(p-2,j,a),at(p+2,j,b)))}
+    pts.push([p,cgMedian(d)/2]);
+  }
+  if(!pts.length)return v;
+  const best=pts.reduce((x,y)=>y[1]>x[1]?y:x);
+  if(best===pts[0]||best===pts[pts.length-1])return v;   // le plus net est plus loin : pas un bord d'ici
+  return best[1]>=GC_SNAP.min&&best[1]>=GC_SNAP.k*cgMedian(pts.map(x=>x[1]))?best[0]:v;
+}
 // éditeur : la carte redressée, 4 lignes déplaçables au doigt (loupe), aux boutons −/+ (1 pixel) ou au clavier (flèches, Maj = ×10)
 function gcEditorBind(box,cv){
   const f=GC.step[0],F=GC[f],W=GC_W,H=GC_H;
@@ -860,7 +954,7 @@ function gcEditorBind(box,cv){
   cv.style.width=cssW+'px';cv.style.height=cssH+'px';cv.width=Math.round(cssW*dpr);cv.height=Math.round(cssH*dpr);
   const x=cv.getContext('2d'),live=box.querySelector('#gcLive'),loupe=box.querySelector('#gcLoupe');
   const lim=k=>{const L=F.L,g=2;return k==='il'?[g,L.ir-g]:k==='ir'?[L.il+g,W-g]:k==='it'?[g,L.ib-g]:[L.it+g,H-g]};
-  const set=(k,v)=>{const[a,b]=lim(k);F.L[k]=Math.max(a,Math.min(b,v));F.show=true};
+  const set=(k,v)=>{const[a,b]=lim(k);F.L[k]=Math.max(a,Math.min(b,v));F.show=F.hand=true};
   const line=(c,k,v,len,on,w)=>{c.beginPath();if(gcVert(k)){c.moveTo(v,0);c.lineTo(v,len)}else{c.moveTo(0,v);c.lineTo(len,v)}
     c.strokeStyle='rgba(0,0,0,.6)';c.lineWidth=w+2;c.stroke();c.strokeStyle=on?'#2ee6c8':'#ff4fa3';c.lineWidth=w;c.stroke()};
   function paint(){
@@ -881,19 +975,21 @@ function gcEditorBind(box,cv){
   // position lue sur la taille réellement affichée
   const pos=ev=>{const r=cv.getBoundingClientRect(),k=W/(r.width||cssW);return[(ev.clientX-r.left)*k,(ev.clientY-r.top)*k]};
   // doigt près d'une ligne : elle est choisie ; ailleurs : la ligne choisie suit le doigt (déplacement relatif, le doigt ne la cache pas)
-  let drag=null,d0=0;
+  let drag=null,d0=0,moved=false;
   cv.onpointerdown=ev=>{const[px,py]=pos(ev);let best=null,bd=22/sc;
     for(const k of GC_LINES){const d=Math.abs((gcVert(k)?px:py)-F.L[k]);if(d<bd){bd=d;best=k}}
-    best=best||GC.sel;ev.preventDefault();GC.sel=best;drag=best;d0=F.L[best]-(gcVert(best)?px:py);cv.setPointerCapture?.(ev.pointerId);selBtns();paint();loupeOn()};
-  cv.onpointermove=ev=>{if(!drag)return;const[px,py]=pos(ev);set(drag,(gcVert(drag)?px:py)+d0);paint();loupeOn()};
-  cv.onpointerup=cv.onpointercancel=()=>{drag=null;loupe.hidden=true};
+    best=best||GC.sel;ev.preventDefault();GC.sel=best;drag=best;moved=false;d0=F.L[best]-(gcVert(best)?px:py);cv.setPointerCapture?.(ev.pointerId);selBtns();paint();loupeOn()};
+  cv.onpointermove=ev=>{if(!drag)return;const[px,py]=pos(ev);moved=true;set(drag,(gcVert(drag)?px:py)+d0);paint();loupeOn()};
+  // doigt levé : la ligne se colle au passage le plus net tout proche (les boutons −/+ et le clavier, eux, restent libres)
+  cv.onpointerup=()=>{if(drag&&moved){set(drag,gcSnap(F.w,drag,F.L[drag]));paint()}drag=null;loupe.hidden=true};
+  cv.onpointercancel=()=>{drag=null;loupe.hidden=true};
   cv.onkeydown=ev=>{const k=GC.sel,st=ev.shiftKey?10:1,d={ArrowLeft:-st,ArrowRight:st,ArrowUp:-st,ArrowDown:st}[ev.key];
     if(d==null||gcVert(k)!==(ev.key==='ArrowLeft'||ev.key==='ArrowRight'))return;ev.preventDefault();set(k,F.L[k]+d);paint()};
   cv.onblur=()=>{if(!drag)loupe.hidden=true};
   const selBtns=()=>box.querySelectorAll('[data-gcline]').forEach(b=>{const on=b.dataset.gcline===GC.sel;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
   box.querySelectorAll('[data-gcline]').forEach(b=>b.onclick=()=>{GC.sel=b.dataset.gcline;selBtns();paint();cv.focus({preventScroll:true})});
   box.querySelectorAll('[data-gcstep]').forEach(b=>b.onclick=()=>{set(GC.sel,F.L[GC.sel]+(+b.dataset.gcstep));paint();loupeOn()});
-  box.querySelector('[data-gcreset]').onclick=()=>{F.L={...F.auto};paint()};
+  box.querySelector('[data-gcreset]').onclick=()=>{F.L={...F.auto};F.hand=false;paint()};
   box.querySelector('[data-gcnext]').onclick=()=>{
     if(GC.second===f&&GC.first){const A=GC.first,m=gcCombine(A,F);gc2ndEnd();GC.err2=m?null:f;
       if(m){A.avg=m;if(F.sk)A.sk=true}GC.step='r';GC.err=null;gcDraw();return}

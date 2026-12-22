@@ -382,7 +382,7 @@ def body(s, only):
         p2.mouse.move(cx, cy); p2.mouse.down(); p2.mouse.move(cx - 20, cy, steps=4); p2.mouse.move(cx - 40, cy, steps=4)
         lp = p2.evaluate("""()=>{const l=document.querySelector('#gcLoupe'),c=document.querySelector('#gcCv').getBoundingClientRect(),r=l.getBoundingClientRect();
           return{shown:!l.hidden,inside:r.left>=c.left-1&&r.right<=c.right+1&&r.right<=innerWidth}}""")
-        p2.mouse.up(); ir1 = p2.evaluate("GC.f.L.ir"); want = 40 * g['W'] / g['w']
+        ir1 = p2.evaluate("GC.f.L.ir"); p2.mouse.up(); want = 40 * g['W'] / g['w']
         s.check(abs(ir0 - ir1 - want) <= 3, f'grand: « Droite » choisie, doigt glissé de 40 px au milieu de la carte → ligne déplacée de {ir0 - ir1:.0f} px d\'image (attendu ≈ {want:.0f})')
         s.check(lp['shown'] and lp['inside'], f'grand: loupe affichée et dans l\'image pendant le glissement ({lp})')
         LP = """()=>{const l=document.querySelector('#gcLoupe'),c=document.querySelector('#gcCv').getBoundingClientRect(),r=l.getBoundingClientRect();
@@ -501,7 +501,7 @@ def body(s, only):
                         ('blanchiment au recto', {'edges': {'b': [], 'f': ['tr']}}),
                         ('recto en limite', {'f': {'lr': 570, 'tb': 500}}), ('verso au-delà de 75/25', {'b': {'lr': 780, 'tb': 500}})):
             s.check(st({**base, **ch}) == 'check', f'bareme: {lab} → « À vérifier »')
-        s.check(st({**base, 'f': None, 'nb': True}) == 'cand', 'bareme: recto sans bordure, verso + bords + liste bons → « Candidate »')
+        s.check(st({**base, 'f': None, 'nb': True}) == 'check', 'bareme: recto sans bordure (verso seul) → jamais « Candidate » (lot 11b, C1)')
         # lot 11a (22 déc.) : BGS Gold = trois 10 et un 9.5, qui peut être celui du centrage → limite du 9.5 (55/45 | 60/40), pas du 10
         el = {x['k']: x for x in G['bgs']['elite']}
         s.check((el['bgs_gold']['f'], el['bgs_gold']['b'], el['bgs_black']['f'], el['bgs_black']['b']) == (55, 60, 50, 55),
@@ -564,6 +564,7 @@ def body(s, only):
         s.check(r.get('nb') is True, f'sansbordure: recto sans bordure reconnu ({r})')
     ctx.close()
     if part('sansbordure') or part('parcours') or part('galerie'): parcours(s, only)
+    if part('lignes'): lignes(s)
     if part('deuxieme'): deuxieme(s)
     if part('recto'): recto(s)
     if part('fournie'): fournie(s)
@@ -863,6 +864,48 @@ def recto(s):
     s.errors(pg, 'recto')
     ctx.close()
 
+def lignes(s):
+    # lot 11b (22 déc., RETEX 2 B2, B3, C2, C3) : gauche et haut affichés en premier, ligne aimantée au doigt seulement, marge élargie si une
+    # ligne est placée à la main, vert réservé à la note maximale
+    ctx, pg = s.page(412, 915, coll=[entry(1)])
+    T = lambda k, **v: pg.evaluate('([k,v])=>t(k,v)', [k, v])
+    shares = lambda txt: [float(x.replace(',', '.')) for x in re.findall(r'(\d+(?:,\d)?)/\d', txt)]
+    im, _, _ = card_img(42, 56, seed=71); open_check(s, pg, 'u1'); send(pg, photo(im, seed=71))
+    live = shares(pg.inner_text('#gcLive'))
+    s.check(len(live) == 2 and abs(live[0] - 42) <= 1.5 and abs(live[1] - 56) <= 1.5, f'lignes: bordure gauche plus fine → « G/D 42/58 », haut plus large → « H/B 56/44 » ({live})')
+    u0 = pg.evaluate('gcFaceU(GC.f)'); auto = pg.evaluate('({...GC.f.L})')
+    s.check(T('gc_border_d') in pg.inner_text('#gcBox') and pg.is_visible('.gc-bd svg'), 'lignes: explication et schéma de la bordure')
+    true = {'il': 72 * .42, 'ir': 756 - 72 * .58, 'it': 72 * .56, 'ib': 1056 - 72 * .44}   # bordures de 3 mm en moyenne, 12 px par mm
+    for k in ('il', 'ir', 'it', 'ib'):
+        hor = k in ('il', 'ir')
+        def drag(d):
+            pg.locator('#gcCv').scroll_into_view_if_needed(); b = pg.locator('#gcCv').bounding_box(); sc = b['width'] / pg.evaluate('GC_W'); v = pg.evaluate('k=>GC.f.L[k]', k)
+            x, y = (b['x'] + v * sc, b['y'] + b['height'] * .45) if hor else (b['x'] + b['width'] * .45, b['y'] + v * sc)
+            pg.mouse.move(x, y); pg.mouse.down()
+            if d: pg.mouse.move(x + (d * sc if hor else 0), y + (0 if hor else d * sc), steps=3)
+            pg.mouse.up(); return pg.evaluate('k=>GC.f.L[k]', k)
+        v = drag(0); s.check(v == auto[k], f'lignes: {k} touchée sans bouger → inchangée')
+        v = drag(5); s.check(abs(v - true[k]) <= 1.5, f'lignes: {k} lâchée à 5 px de la bordure → collée dessus ({v:.1f} / {true[k]:.1f})')
+        pg.click('[data-gcreset]')
+    pg.click('[data-gcline="il"]')
+    for _ in range(4): pg.click('[data-gcstep="1"]')
+    s.check(abs(pg.evaluate('GC.f.L.il') - auto['il'] - 4) < .01, 'lignes: bouton + → libre, jamais aimantée')
+    u1 = pg.evaluate('gcFaceU(GC.f)'); s.check(u1 > u0 and u1 >= 1.5, f'lignes: ligne placée à la main → marge élargie ({u0} → {u1})')
+    pg.click('[data-gcreset]'); s.check(pg.evaluate('gcFaceU(GC.f)') == u0, 'lignes: Réinitialiser → marge d\'avant')
+    snap = lambda js: pg.evaluate(js)
+    s.check(snap("(()=>{const d=new Uint8ClampedArray(GC_W*GC_H*4).fill(120);for(let y=0;y<GC_H;y++)for(let x=0;x<43;x++)d.fill(125,(y*GC_W+x)*4,(y*GC_W+x)*4+3);return gcSnap({w:GC_W,h:GC_H,d},'il',40)})()") == 40, 'lignes: bord à peine visible à côté → la ligne reste où elle est posée')
+    s.check(snap("(()=>{const d=new Uint8ClampedArray(GC_W*GC_H*4).fill(120);for(let y=0;y<GC_H;y++)for(let x=0;x<4;x++)d.fill(0,(y*GC_W+x)*4,(y*GC_W+x)*4+3);return gcSnap({w:GC_W,h:GC_H,d},'il',10)})()") == 10,
+            'lignes: jamais collée au bord de la carte')
+    pg.click('[data-gcstep="1"]'); pg.click('[data-gcnext]'); send(pg, BACK()); pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades')
+    face = pg.inner_text('.gc-face >> nth=0'); s.check(T('gc_hand_mark') in face and abs(shares(face)[0] - 42) <= 1.7, f'lignes: résultat → même sens, « lignes placées à la main » ({face!r})')
+    s.check(T('gc_hand_mark') not in pg.inner_text('.gc-face >> nth=1'), 'lignes: verso automatique → pas de mention')
+    s.check(set(pg.evaluate('gcCurrent().f')) == {'lr', 'tb', 'u'}, 'lignes: rien de nouveau dans les données enregistrées')
+    cls = lambda f, b: pg.evaluate("([f,b])=>{GC.f.avg={...f,tb:500,u:.5};GC.b.avg={...b,tb:500,u:.5};gcDraw();return[...document.querySelectorAll('.gc-grades .gc-gr')].slice(0,3).map(x=>x.textContent+'|'+x.closest('li').className)}", [{'lr': f}, {'lr': b}])
+    for f, b, want in ((500, 500, ['PSA 10|gc-g ok', 'CGC Gem Mint 10|gc-g ok', 'BGS 10|gc-g lim']), (530, 500, ['PSA 10|gc-g ok', 'CGC Gem Mint 10|gc-g ok', 'BGS 9.5|gc-g lim']),
+                       (680, 500, ['PSA 8|gc-g lim', T('gc_below', g='CGC Gem Mint 10') + '|gc-g ko', 'BGS 6|gc-g lim'])):
+        r = cls(f, b); s.check(r == want, f'lignes: {f/10} | {b/10} → vert seulement pour la note maximale ({r})')
+    s.errors(pg, 'lignes'); ctx.close()
+
 def deuxieme(s):
     ctx, pg = s.page(412, 915, coll=[entry(5)])
     T = lambda k, **v: pg.evaluate('([k,v])=>t(k,v)', [k, v])
@@ -871,9 +914,9 @@ def deuxieme(s):
     cb = pg.evaluate("""()=>{const L=(l,r,t,b)=>({ol:0,il:l,ir:l+100,or:l+100+r,ot:0,it:t,ib:t+100,ob:t+100+b});
       return[gcCombine({L:L(30,20,25,25),u:2.5},{L:L(22,28,25,25),u:2.5}),gcCombine({L:L(30,20,20,30),u:2.5},{L:L(22,28,30,20),u:2.5}),
         gcCombine({L:L(30,20,25,25),u:1},{L:L(20,30,25,25),u:1}),gcCombine({L:L(30,20,25,25),u:1},{L:L(30,20,25,25),u:1})]}""")
-    s.check(cb[0] == {'lr': 580, 'tb': 500, 'u': 2.0}, f'deuxieme: 60/40 puis 44/56 tournée → moyenne 58/42, marge = moitié de l’écart ({cb[0]})')
-    s.check(cb[1] == {'lr': 580, 'tb': 600, 'u': 2.0}, f'deuxieme: haut et bas remis dans le bon ordre aussi ({cb[1]})')
-    s.check(cb[2] == {'lr': 600, 'tb': 500, 'u': 0.8}, f'deuxieme: deux photos identiques (une fois la carte retournée) → même valeur, marge resserrée ({cb[2]})')
+    s.check(cb[0] == {'lr': 580, 'tb': 500, 's': [580, 500], 'u': 2.0}, f'deuxieme: 60/40 puis 44/56 tournée → moyenne 58/42, marge = moitié de l’écart ({cb[0]})')
+    s.check(cb[1] == {'lr': 580, 'tb': 600, 's': [580, 400], 'u': 2.0}, f'deuxieme: haut et bas remis dans le bon ordre aussi ({cb[1]})')
+    s.check(cb[2] == {'lr': 600, 'tb': 500, 's': [600, 500], 'u': 0.8}, f'deuxieme: deux photos identiques (une fois la carte retournée) → même valeur, marge resserrée ({cb[2]})')
     s.check(cb[3] is None, f'deuxieme: 60/40 puis 60/40 sans retourner la carte → instable ({cb[3]})')
     lim = lambda seed: photo(card_img(56, 50, seed=seed)[0], rot=3, seed=seed)
     def result(front):
@@ -935,7 +978,7 @@ def parcours(s, only):
         front = pg.inner_text('.gc-face >> nth=0')
         s.check(T('gc_nb_short') in front and not re.search(r'\d+[,.]?\d*/\d', front), f'sansbordure: aucun chiffre au recto ({front!r})')
         s.check(re.search(r'\d+[,.]?\d*/\d', pg.inner_text('.gc-face >> nth=1')) is not None, 'sansbordure: verso mesuré quand même')
-        s.check(T('gc_fna') in txt, 'sansbordure: notes signalées « verso seul »')
+        s.check(T('gc_fna', g='PSA 10') in txt and pg.locator('.gc-g.ok').count() == 0, 'sansbordure: notes signalées « recto non mesuré », aucune en vert')
         pg.evaluate('closeModal()')
         open_check(s, pg, 'u4'); send(pg, photo(card_img(borderless=True, seed=9)[0], rot=4)); pg.click('[data-gcmanual]'); pg.wait_for_selector('#gcCv')
         s.check(pg.inner_text('#gcLive').strip() not in ('', '—'), 'sansbordure: placement du recto à la main possible (mesure affichée)')
@@ -1002,7 +1045,7 @@ def parcours(s, only):
         v = pg.evaluate('GC.f.L.ir'); pg.click('[data-gcstep="1"]'); pg.click('[data-gcstep="1"]'); pg.click('[data-gcstep="-1"]')
         s.check(abs(pg.evaluate('GC.f.L.ir') - (v + 1)) < 0.01 and pg.is_visible('#gcLoupe'), 'parcours: −/+ déplacent la ligne choisie d’un pixel (loupe affichée)')
         # tirée loin : rouge (au-delà de 60/40)
-        pg.evaluate("GC.f.L.il=GC_W*0.09;"); pg.click('[data-gcstep="1"]')
+        pg.evaluate("GC.f.L.il=GC_W*0.11;"); pg.click('[data-gcstep="1"]')
         s.check(pg.locator('#gcLive b.gc-ko').count() >= 1, f'parcours: ratio au-delà de la limite PSA 10 → en rouge ({pg.inner_text("#gcLive")!r})')
         # « Retour aux coins » : l'outil des coins revient avec les coins validés, puis on revient aux lignes
         pg.click('[data-gccorners]'); pg.wait_for_selector('#gcCorners .cg-cv')
@@ -1167,7 +1210,7 @@ COND = ['scan_nocard', 'gc_skew_q', 'gc_sk_mark', 'gc_dist', 'gc_ccc', 'gc_dist_
         'gc_sk_short', 'gc_sum', 'gc_sum_need_b', 'gc_live_leg', 'gc_nb_f', 'gc_nb_b', 'gc_need_b', 'gc_by_f', 'gc_by_b', 'gc_by_fb', 'gc_lim',
         'gc_below', 'gc_fna', 'gc_bgs_sub', 'gc_white_ok', 'gc_white_ko',
         'gc_white_na', 'gc_ex', 'gc_nex', 'gc_yes', 'gc_miss', 'gc_na', 'gc_unk', 'gc_remind_b', 'gc_noback_q', 'gc_err_blur', 'gc_err_glare', 'gc_err_cut', 'gc_err_small',
-        'gc_err_read', 'gc_err_heic', 'gc_err_etui', 'gc_err_recule', 'gc_checked_on', 'gc_badge_cand', 'gc_badge_check', 'gc_not_measured', 'gc_nb_short', 'gc_intro', 'gc_redo']
+        'gc_err_read', 'gc_err_heic', 'gc_err_etui', 'gc_err_recule', 'gc_checked_on', 'gc_badge_cand', 'gc_badge_check', 'gc_not_measured', 'gc_nb_short', 'gc_intro', 'gc_redo', 'gc_border_d', 'gc_hand_mark']
 OVER = """()=>{const m=document.querySelector('.modal')||document.body,R=m.getBoundingClientRect(),bad=[];
   const ov=document.getElementById('ov');if(ov&&ov.scrollWidth>ov.clientWidth+1)bad.push('fenêtre qui défile de côté');
   if(m.scrollWidth>m.clientWidth+1)bad.push('fenêtre plus large que l’écran');
@@ -1252,6 +1295,7 @@ def ecrans(s):
             # 13 déc., étape 7 : recto en limite → 2ᵉ photo proposée ; mesure instable ; moyenne faite ; consigne de la 2ᵉ photo
             pg.evaluate("""()=>{const L=GC.f.L,s=L.il-L.ol+L.or-L.ir;L.il=L.ol+s*0.57;L.ir=L.or-s*0.43;GC.err2='f';gcDraw()}"""); look('recto en limite, mesure instable')
             pg.evaluate("GC.err2=null;GC.f.avg={lr:565,tb:505,u:0.6};gcDraw()"); look('recto, moyenne de 2 photos'); pg.evaluate("delete GC.f.avg;gcDraw()")
+            pg.evaluate("GC.f.hand=true;gcDraw()"); look('lignes placées à la main'); pg.evaluate("GC.f.hand=false;gcDraw()")
             pg.click('[data-gc2nd="f"]'); pg.wait_for_selector('[data-gc2ndno]'); look('2ᵉ photo (consigne)'); pg.click('[data-gc2ndno]'); pg.wait_for_selector('.gc-grades')
             # 13 déc., étape 8 : blanchiment au recto repéré, puis non vérifiable (bordure claire)
             pg.evaluate("GC.f.white=['tl','b'];gcDraw()"); look('blanchiment au recto'); pg.evaluate("GC.f.white=null;gcDraw()"); look('recto non vérifiable')
@@ -1312,6 +1356,13 @@ SABOTAGES = {
     '2e photo partout':  {'js': [("return st==='lim'?`${bad}", "return st!=='na'?`${bad}")], 'only': 'deuxieme'},
     'côtés non remis':   {'js': [("b=sh(B.L).map(x=>100-x)", "b=sh(B.L)")], 'only': 'deuxieme'},
     'instable accepté':  {'js': [("  if(!(d<=uA+uB))return null;\n", "")], 'only': 'deuxieme'},
+    'sens perdu':        {'js': [("s:[Math.round(l/(l+r)*1000),Math.round(tp/(tp+bt)*1000)]", "s:[Math.round(Math.max(l,r)/(l+r)*1000),Math.round(Math.max(tp,bt)/(tp+bt)*1000)]")], 'only': 'lignes'},
+    'sans aimant':       {'js': [("set(drag,gcSnap(F.w,drag,F.L[drag]))", "void 0")], 'only': 'lignes'},
+    'aimant sans seuil': {'js': [("return best[1]>=GC_SNAP.min&&best[1]>=GC_SNAP.k*cgMedian(pts.map(x=>x[1]))?best[0]:v;", "return best[0];")], 'only': 'lignes'},
+    'marge à la main':   {'js': [("F.show=F.hand=true}", "F.show=true}")], 'only': 'lignes'},
+    'vert partout':      {'js': [("r.g===S.grades[0].g?r.st:'lim'", "r.st")], 'only': 'lignes'},
+    'verso seul vert':   {'js': [("r.fna?'na':", "")], 'only': 'sansbordure'},
+    'verso seul candidat': {'js': [("const okF=fv!=null&&", "const okF=fv==null||")], 'only': 'bareme'},
     'moyenne oubliée':   {'js': [("const m=F.avg?{lr:F.avg.lr,tb:F.avg.tb}:gcRatio(F.L);", "const m=gcRatio(F.L);")], 'only': 'deuxieme'},
     '1re photo perdue':  {'js': [("if(GC.p0)GC.p[f]=GC.p0;", "")], 'only': 'deuxieme'},
     'recto non vérifié': {'js': [("  F.white=r.auto.nb?null:gcWhitening(r.w,r.auto);", "  F.white=f==='b'?(r.auto.nb?null:gcWhitening(r.w,r.auto)):[];")], 'only': 'recto'},

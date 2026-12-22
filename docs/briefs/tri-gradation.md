@@ -207,3 +207,15 @@ Une fois le nouveau moteur dans l'app et confirmé sur le téléphone : supprime
 - Le calcul ne tient pas encore compte de la mesure (une note exclue par le centrage peut être annoncée rentable ; l'écran dit que le calcul ne dit pas si la carte peut avoir la note) : **à relier en 11b**.
 - **Défaut trouvé au passage** : sur téléphone, une petite fenêtre plus haute que l'écran (clavier ouvert) avait son haut hors d'atteinte ; corrigé pour toutes (`.modal.sm`).
 - Tests : `python3 tests/rentabilite_t.py`, `python3 tests/gradation_t.py --only bareme`.
+
+### 11b. Verdict (22 déc. 2026) : fait, non publié
+
+- **Où** : résultat de la vérification (une ligne par société, à jour dès qu'on coche la liste), calcul de rentabilité, fiche. Wishlist : « PSA 10 : À éviter / À creuser », sur la mesure seule (pas de prix saisis). Caché en Mode Safe, comme la rentabilité.
+- **Règle** : la note jugée est la plus basse qui soit rentable. Non : pas rentable, ou exclue par toute la fourchette de mesure. Ça se tente : recto et verso dans la limite, aucun blanchiment repéré, liste cochée, calcul favorable. Tout le reste : À vérifier, avec la raison.
+- **Choix de Claude, à confirmer** : « pas rentable » donne Non (le brief ne parlait que des défauts) ; CCC jamais « Ça se tente » (aucun seuil publié) ; rentable seulement en note spéciale = À vérifier au mieux ; photo de biais hors limite = À vérifier, pas Non.
+- **BGS** : le barème est celui de la sous-note, et une note finale 9,5 tolère une sous-note 9 (connaissance de Claude, pas relue sur la page officielle) : exclue seulement si le seuil de la note d'en dessous est dépassé aussi.
+- **C1** : une carte sans bordure (verso seul) n'est plus jamais « Candidate » : une pastille ★ existante peut redevenir « À vérifier ». **C2** : vert pour la note maximale seulement. **C3** : gauche et haut affichés en premier (l'app mettait le plus grand côté devant).
+- **B2** : ligne collée au bord net à moins de 0,6 mm quand on lève le doigt ; −/+ et clavier libres. **B3** : marge d'au moins 0,1 mm d'erreur de placement (≈ ± 1,7 avec des bordures de 3 mm, ± 3 avec 1,7 mm).
+- **Moteur** : l'app mesure toujours avec l'ancien (le nouveau demande OpenCV, accord à part) ; le verdict fonctionnera sans changement avec le nouveau.
+- **Relevé au passage, pas corrigé** : 4 sabotages de `gradation_t.py` visent du code qui a changé depuis (conseil muet, vendeur grossier, reflet accepté, coins sautés) : à remettre à jour au prochain Contrôle béton.
+- Tests : `python3 tests/rentabilite_t.py --only verdict`, `python3 tests/gradation_t.py --only lignes`.
