@@ -114,7 +114,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 - **Brief** : `docs/briefs/tri-gradation.md`, partie « Lot 10 » (essai du 21 déc., réglages, limites connues).
 - **Fichiers** : `labo.html`, `labo/`, `tests/`. L'app ne change pas ; OpenCV dans le labo seulement.
 - **Étapes** (une session chacune si besoin) : 10a trouver, 10b mesurer, 10c comparer. **D'abord** vérifier que le navigateur peut lire les pixels des images officielles ; sinon s'arrêter et le dire.
-- **10a fait le 21 déc.** (non publié) : 36/36 photos trouvées, 0 mauvaise carte acceptée, coins justes 28/29 (ancien moteur 21/29) ; détail dans le RETEX du brief. Reste à l'utilisateur : mesurer le temps sur son téléphone une fois le labo en ligne, et choisir quoi faire pour One Piece (images illisibles par le navigateur). **Prochaine étape : 10b, mesurer.**
+- **10a fait le 21 déc.**, **labo en ligne le 22 déc.** : 36/36 photos trouvées, 0 mauvaise carte acceptée, coins justes 28/29 (ancien moteur 21/29) ; détail dans le RETEX du brief. Reste à l'utilisateur : mesurer le temps sur son téléphone (labo en ligne, envoyer l'export), et choisir quoi faire pour One Piece (images illisibles par le navigateur). **Prochaine étape : 10b, mesurer.**
 - **Critère de fin** : tableau ancien / nouveau moteur sur toutes les photos de `retex2/` et `etuis/` face aux seuils du brief, temps mesurable sur le téléphone de l'utilisateur, compte rendu dans le RETEX du brief.
 
 ## 11. Gradation : verdict et rentabilité
