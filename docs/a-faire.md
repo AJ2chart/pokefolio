@@ -117,12 +117,12 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 - **10a fait le 21 déc.**, **labo en ligne le 22 déc.** : 36/36 photos trouvées, 0 mauvaise carte acceptée, coins justes 28/29 (ancien moteur 21/29) ; détail dans le RETEX du brief. Reste à l'utilisateur : choisir quoi faire pour One Piece (images illisibles par le navigateur). Temps sur son téléphone, mesuré le 22 déc. : 0,9 s.
 - **10b fait le 22 déc.**, **labo en ligne le 22 déc.** : vrai bord en violet, orange renommé, centrage affiché ; 143 bords sur 144 tracés, le dernier annoncé « non visible » ; ≈ 1 point d'erreur sur des cartes à la découpe connue ; détail dans le RETEX du brief. Reste à l'utilisateur : vérifier le trait violet et le temps sur son téléphone.
 - **10c fait le 22 déc.** (non publié) : bouton « Reconnaître la carte » dans le labo, rien à taper ; 33 photos sur 36 reconnues (scan actuel : environ 7), aucune mauvaise carte annoncée, recherche à la main en secours ; détail dans le RETEX du brief. Restent : accord de l'utilisateur pour mettre le labo en ligne, puis temps à mesurer sur son téléphone.
-- **10d fait le 22 déc.** (non publié) : ancien et nouveau moteur comparés sur les 36 photos, références refaites à l'aveugle ; nouveau : coins justes 33/33 (ancien 21/33), centrage chiffré 68 fois sur 69 (ancien 10), écart médian 0,8 point ; détail dans le RETEX du brief. **Restent à l'utilisateur** : décider de la suite (Claude propose : passer au lot 11), valider les références, mesurer le temps complet sur son téléphone (10b et 10c).
+- **10d fait le 22 déc.** (non publié) : ancien et nouveau moteur comparés sur les 36 photos, références refaites à l'aveugle ; nouveau : coins justes 33/33 (ancien 21/33), centrage chiffré 68 fois sur 69 (ancien 10), écart médian 0,8 point ; détail dans le RETEX du brief. **Lot 10 validé par l'utilisateur le 22 déc.** Reste à l'utilisateur : mesurer le temps complet sur son téléphone (10b et 10c).
 - **Critère de fin** : tableau ancien / nouveau moteur sur toutes les photos de `retex2/` et `etuis/` face aux seuils du brief, temps mesurable sur le téléphone de l'utilisateur, compte rendu dans le RETEX du brief.
 
 ## 11. Gradation : verdict et rentabilité
 
-- **Ne pas commencer avant l'accord de l'utilisateur sur le résultat du lot 10.**
+- Lot 10 validé par l'utilisateur le 22 déc. : peut commencer.
 - **Objectif** : dire si payer une gradation peut valoir le coup (Non / À vérifier / Ça se tente) pour PSA, CCC, BGS et CGC, notes spéciales comprises, avec des prix saisis par l'utilisateur.
 - **Brief** : `docs/briefs/tri-gradation.md`, partie « Lot 11 ».
 - **Critère de fin** : verdict et calcul justes sur des cas connus (tests permanents), aucun « Ça se tente » avec le verso seul ou des photos de vendeur, seuil du BGS Gold corrigé, FR et EN.
