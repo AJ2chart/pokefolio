@@ -113,3 +113,4 @@ Les décisions qui ne servent plus au quotidien (de plus d'un mois, ou déjà re
 - 22 déc. 2026 — v-196 publiée avec l'accord de l'utilisateur (lot 11a : rentabilité d'une gradation, seuil du BGS Gold, notes spéciales), après le contrôle complet à 0 point.
 - 22 déc. 2026 — v-197 publiée avec l'accord de l'utilisateur (lot 11b : verdict Non / À vérifier / Ça se tente), après le contrôle complet à 0 point.
 - 22 déc. 2026 — Seuils de centrage de CCC à estimer nous-mêmes sur des cartes notées dont la sous-note de centrage est connue : chantier à part (lot 13), plus tard, avec des photos fournies par l'utilisateur.
+- 22 déc. 2026 — L'utilisateur fait préparer le lot 14 (nouveau moteur de gradation dans l'app), après l'essai de la v-197 sur un Psykokwak à bordure argentée que l'ancien moteur ne reconnaît pas ; les ≈ 4 Mo d'OpenCV restent à confirmer au démarrage.

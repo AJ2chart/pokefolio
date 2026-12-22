@@ -135,6 +135,14 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 - **Brief** : `docs/briefs/tri-gradation.md`, partie « Lot 12 ».
 - **Critère de fin** : aucune carte perdue sur les bancs, lignes et poids supprimés chiffrés, Contrôle béton.
 
+## 14. Gradation : mettre le nouveau moteur dans l'app
+
+- **Préparé le 22 déc. à la demande de l'utilisateur, pas commencé.** À faire avant les lots 12 et 13. **Accord à confirmer au démarrage** : OpenCV dans l'app, ≈ 4 Mo téléchargés à la première vérification.
+- **Objectif** : depuis une fiche, trouver la carte par son illustration et mesurer son centrage sans placer coins ni lignes à la main, bordures argentées et étuis compris.
+- **Brief** : `docs/briefs/moteur-dans-app.md` (à lire en entier), et le RETEX des lots 10a, 10b, 10d dans `docs/briefs/tri-gradation.md`.
+- **Étapes** (une session chacune) : 14a le moteur dans l'app, sans rien changer à l'écran ; 14b la marge ± ; 14c le parcours ; 14d essai sur le téléphone puis publication.
+- **Critère de fin** : seuils du brief tenus sur les 36 photos du banc, ancien moteur en secours dans tous les cas prévus, essai validé par l'utilisateur, contrôle complet à 0 point.
+
 ## 13. Gradation : estimer les seuils de centrage de CCC
 
 - **Plus tard, quand l'utilisateur aura des photos** (idée de l'utilisateur, 22 déc.). CCC ne publie aucun seuil : l'estimer en mesurant des cartes déjà notées.
