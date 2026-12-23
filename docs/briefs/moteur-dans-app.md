@@ -99,7 +99,7 @@ Lot 12 : supprimer les règles de l'ancien moteur devenues inutiles. Lot 13 : se
 - **Bord courbé** : dessiné courbe. Les coins sont le croisement des 4 bords, et les largeurs de bordure mesurées deviennent les 4 lignes : même chiffre sur les deux écrans.
 - **Premier usage** : téléchargement annoncé avant la photo, lancé quand on touche « Photo » ou « Importer » (jamais en ouvrant la fenêtre), puis message d'attente. Au bout de 30 s, ancien parcours ; le téléchargement continue pour la photo suivante.
 - **Secours sans message** : hors ligne, image officielle illisible, carte non trouvée, bord non visible, carte sans cadre, verso japonais, Magic, One Piece.
-- **Choix de Claude, à confirmer** : Pokémon seulement. Le brief laissait le recto Magic possible, mais aucune photo Magic n'est au banc pour le vérifier.
+- **Pokémon seulement pour l'instant** (confirmé par l'utilisateur le 23 déc.). Le brief laissait le recto Magic possible, mais aucune photo Magic n'est au banc pour le vérifier.
 - **Inchangé** : biais, flou, reflet, blanchiment, verdict, données enregistrées (`MIN_VERSION` aussi). 2ᵉ photo : le nouveau moteur lit la carte à l'endroit même tournée, la moyenne en tient compte.
 - **Bordure non trouvée par l'ancien moteur** : dit clairement, et la position de départ des lignes n'est « pas une mesure ».
 
