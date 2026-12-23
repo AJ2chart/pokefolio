@@ -113,3 +113,18 @@ Lot 12 : supprimer les règles de l'ancien moteur devenues inutiles. Lot 13 : se
 
 - **Pour la 14c-2** : photos du vendeur (`gcRefs` n'accepte que `GC.mode` `'main'`). Le « reflet » du Noctali est le blanc imprimé de la Pokéball : en photos du vendeur, ce contrôle ne bloque déjà plus ; à décider pour la carte en main.
 - Tests : `python3 tests/gradation_t.py --only neuf` (hors ligne) et `python3 tests/trouver_mesure.py --only app` (vrai moteur).
+
+### 14c-2 — photos du vendeur et faux reflet (23 déc. 2026, pas publiée)
+- **Photos du vendeur (Wishlist)** : même moteur et même écran que depuis une fiche, mêmes secours sans message, téléchargement annoncé de la même façon. Résultat toujours « indicatif », jamais de 2ᵉ photo, données inchangées. « Reprendre une photo » y devient « Importer une autre photo ».
+- **Blanc imprimé** (`gcHot`) : carte en main, le contrôle « reflet » est gardé, mais le blanc éclatant n'est compté que là où l'image officielle n'est pas blanche.
+
+| Blanc inexpliqué par l'image officielle | Part de la carte |
+|---|---|
+| Les 36 photos du banc, telles quelles | 0 % (verso du Noctali : 4,4 % de blanc, tout imprimé) |
+| Les mêmes avec un reflet ajouté (≈ 4,6 % de la carte) | de 0,64 à 4,8 % |
+| Seuil de refus (`GC_HOT`) | 0,4 % |
+
+- **Banc par l'écran de l'app** : 34 photos sur 36 mesurées sans rien placer, en main comme en photos du vendeur (33 avant), aucune hors de sa marge. Restent le verso OBF (flou) et le Chochodile (bas non visible, ancien parcours).
+- **Limites** : les reflets du banc sont dessinés, pas photographiés ; un reflet posé entièrement sur une zone blanche de la carte n'est pas vu (le centrage n'en dépend pas).
+- **À regarder en 14d** : la caméra guidée a son propre contrôle de reflet en direct, sans image officielle ; vérifier sur le téléphone que la photo automatique d'un verso part bien malgré le blanc de la Pokéball.
+- Tests : `gradation_t.py --only neuf` (vendeur, vrai reflet, blanc imprimé ; sabotages `neuf sans vendeur`, `neuf blanc imprimé`, `neuf reflet accepté`) et `trouver_mesure.py --only app` (les deux parcours).

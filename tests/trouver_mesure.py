@@ -15,7 +15,7 @@
 #             et marge ± (lot 14b) : aucune erreur de centrage au-delà d'elle, jamais serrée sur les 3 bas d'étui illisibles à l'œil
 #   marge   : (lot 14b) mêmes photos abîmées (VAR : réduites, sombres, ternes) : le centrage reste dans la marge ± annoncée, sauf MARGE_KO (connu)
 #   app     : (lot 14c) chaque photo par l'écran de l'app (index.html, protection CSP active), avec le vrai moteur : carte trouvée sans coins ni
-#             lignes, même centrage que js/bord.js seul ; photo refusée (floue, reflet) seulement si elle est dans APP_KO ; temps complet
+#             lignes (carte en main, puis photos du vendeur, lot 14c-2), même centrage que js/bord.js seul ; photo refusée (floue, reflet) seulement si elle est dans APP_KO ; temps complet
 #   labo    : par les vrais boutons, avec la protection CSP active : chercher, choisir, résultat affiché et exporté ; dos Pokémon
 #   python3 tests/trouver_mesure.py [--only bonnes|fausses|synth|reco|comparer|marge|app|labo] [--selftest]     (≈ 2,5 min, 4 navigateurs à la fois)
 import base64, collections, functools, hashlib, http.server, io, json, os, re, subprocess, sys, tarfile, threading, urllib.error, urllib.request
@@ -194,7 +194,7 @@ def around(L, check):
     U.sort(); U = U or [None]; check(n >= 235 and not bad, f'marge: {n} mesures sur photos abîmées, aucune hors de sa marge ± (médiane {U[len(U) // 2]}) ' + ' ; '.join(bad)[:600])
 
 # photos du banc que l'app refuse, carte en main (raison) ; NB : le banc est fait de photos d'annonces et de captures d'écran
-APP_KO = {'dracaufeu-obf-verso-capture.jpg': 'blur', 'noctali-verso-scan-capture.jpg': 'glare', 'etuis/18-chochodile-toploader.jpg': 'ancien parcours'}   # blanc de la Pokéball ; bas invisible
+APP_KO = {'dracaufeu-obf-verso-capture.jpg': 'blur', 'etuis/18-chochodile-toploader.jpg': 'ancien parcours'}   # bas invisible
 def appli(i, n):   # un quart des photos, par l'écran « Vérifier pour la gradation »
     from playwright.sync_api import sync_playwright
     out = []; F = sorted(CARDS)[i::n]
@@ -203,28 +203,28 @@ def appli(i, n):   # un quart des photos, par l'écran « Vérifier pour la grad
         img = {} if s in ('mep', '30th-c') else {'image': f'https://assets.tcgdex.net/fr/{serie(s)}/{s}/{l}'}
         return {'uid': f'u{k}', 'cardId': f'{s}-{l}', 'lang': 'fr', 'name': 'Carte', 'setId': s, 'setName': 'x', 'localId': l, 'official': 100, 'status': 'owned', 'qty': 1, 'variant': 'normal', 'cond': 'NM', 'added': 1, **img}
     with sync_playwright() as pw:
-        pg = page(pw, csp=True, net=True, app=[carte(k, CARDS[f]) for k, f in enumerate(F)])
-        for k, f in enumerate(F):
+        pg = page(pw, csp=True, net=True, app=[{**carte(k, CARDS[f]), 'uid': f'{m}{k}', 'status': st} for m, st in (('u', 'owned'), ('w', 'wish')) for k, f in enumerate(F)])
+        for m, inp, k, f in [(m, i_, k, f) for m, i_ in (('u', '#gcFile'), ('w', '#gcGal')) for k, f in enumerate(F)]:
             face = 'b' if CARDS[f] == 'dos-pokemon' else 'f'
-            pg.evaluate('([u,s])=>{closeModal();gcOpen(u);GC.step=s;gcDraw();window.__t=performance.now()}', [f'u{k}', face])
-            pg.set_input_files('#gcFile', f'{DIR}/{f}'); pg.wait_for_function("!GC.busy&&!document.querySelector('.gc-busy')&&document.querySelector('#gcFd,#gcCorners .cg-cv,.gc-err,[data-gcskewgo]')", timeout=90000)
+            pg.evaluate('([u,s])=>{closeModal();gcOpen(u);GC.step=s;gcDraw();window.__t=performance.now()}', [f'{m}{k}', face])
+            pg.set_input_files(inp, f'{DIR}/{f}'); pg.wait_for_function("!GC.busy&&!document.querySelector('.gc-busy')&&document.querySelector('#gcFd,#gcCorners .cg-cv,.gc-err,[data-gcskewgo]')", timeout=90000)
             ms = pg.evaluate('Math.round(performance.now()-__t)'); sk = pg.locator('[data-gcskewgo]').count() > 0
             if sk: pg.click('[data-gcskewgo]'); pg.wait_for_selector('#gcFd,#gcCv,.gc-err')
-            if '--shots' in A and pg.locator('#gcFd').count(): pg.screenshot(path=f"{arg('--shots')}/{f.replace('/', '-').rsplit('.', 1)[0]}.png")
-            out.append({'f': f, 'sk': sk, 'ms': ms, **pg.evaluate("k=>({step:GC.step,err:GC.err,s:GC[k]?gcRatio(GC[k].L).s:null,u:GC[k]?.u,why:(GC[k]?.why||[]).map(w=>w.k)})", face)})
-        out[-1]['errs'] = pg.errs
+            if '--shots' in A and pg.locator('#gcFd').count(): pg.screenshot(path=f"{arg('--shots')}/{m}-{f.replace('/', '-').rsplit('.', 1)[0]}.png")
+            out.append({'f': f, 'm': m, 'sk': sk, 'ms': ms, **pg.evaluate("k=>({step:GC.step,err:GC.err,s:GC[k]?gcRatio(GC[k].L).s:null,u:GC[k]?.u,why:(GC[k]?.why||[]).map(w=>w.k)})", face)})
+        out[-1]['errs'] = pg.errs   # les deux passages, notées sur le second
     print('@@' + json.dumps(out))
-def judge_app(L, check):
+def judge_app(L, check, who):
     REF = json.load(open(f'{DIR}/centrage.json', encoding='utf-8'))['photos']; bad = []; ko = {}; first = []
     for r in sorted(L, key=lambda r: r['f']):
         if r['step'] not in ('fn', 'bn'): ko[r['f']] = r['err'] or 'ancien parcours'; continue
         w = truth(REF[r['f']]); first.append(r['ms'])
         for x, g in zip(('G/D', 'H/B'), r['s']):
             if w[x] is not None and abs(g / 10 - w[x]) > r['u'] + .1: bad.append(f"{r['f']} {x} {g / 10} (vrai {w[x]:.1f} ± {r['u']})")
-    first.sort(); print(f"INFO app: {len(first)}/{len(L)} mesurées sans rien placer, {sum(r['sk'] for r in L)} alertes de biais ; {first[len(first) // 2]} ms (médiane), {first[-1]} ms (max), 4 navigateurs à la fois ; autres : {ko}")
-    check(not bad, 'app: centrage affiché dans la marge ± ' + ' ; '.join(bad)[:600])
-    check(ko == APP_KO, f'app: photos non mesurées = celles connues ({ko})')
-    e = [x for r in L for x in r.get('errs', []) if 'Failed to load resource' not in x]; check(not e, 'app: aucune erreur ni blocage CSP ' + ' | '.join(e)[:400])
+    first.sort(); print(f"INFO {who}: {len(first)}/{len(L)} mesurées sans rien placer, {sum(r['sk'] for r in L)} alertes de biais ; {first[len(first) // 2]} ms (médiane), {first[-1]} ms (max), 4 navigateurs à la fois ; autres : {ko}")
+    check(not bad, who + ': centrage affiché dans la marge ± ' + ' ; '.join(bad)[:600])
+    check(ko == APP_KO, f'{who}: photos non mesurées = celles connues ({ko})')
+    e = [x for r in L for x in r.get('errs', []) if 'Failed to load resource' not in x]; check(not e, who + ': aucune erreur ni blocage CSP ' + ' | '.join(e)[:400])
 
 # niveaux atteints le 22 déc. 2026 par le nouveau moteur : cotes = mesures de centrage chiffrées, med et p3 = écart médian (points) et part à ≤ 3 points,
 # coins = part des photos à ≤ 2 %, mm = écart médian du bord
@@ -388,7 +388,7 @@ def main():
             o = p.communicate()[0]
             if p.returncode or '@@' not in o: check(False, 'app: un navigateur du banc a échoué : ' + o[-300:])
             else: L += json.loads(o.split('@@')[1])
-        if L: judge_app(L, check)
+        for m in 'uw' if L else '': judge_app([r for r in L if r['m'] == m], check, {'u': 'app', 'w': 'app vendeur'}[m])
     if only in (None, 'comparer'):
         L = []
         for p in [subprocess.Popen([sys.executable, __file__, '--comppart', str(i)] + A, stdout=subprocess.PIPE, text=True) for i in range(4)]:

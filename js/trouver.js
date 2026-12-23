@@ -127,5 +127,5 @@ async function lfRefFrom(url){
   await new Promise((ok,ko)=>{i.onload=ok;i.onerror=()=>ko(new Error('image officielle illisible'));i.src=url});
   // dos de carte servi par Scrydex à la place d'une image absente (mêmes tailles que pfImgLoad)
   if(url.includes('scrydex')&&['367x511','640x892','245x341'].includes(i.naturalWidth+'x'+i.naturalHeight))throw new Error('pas d\'image officielle');
-  const o=cgPixels(i,2000);return{...lfRef(o),bord:leRef(o)};   // bord : pour le vrai bord et le centrage (js/bord.js)
+  const o=cgPixels(i,2000);return{...lfRef(o),bord:leRef(o),img:o};   // bord : pour le vrai bord et le centrage (js/bord.js) ; img : pour le blanc imprimé (gcHot)
 }

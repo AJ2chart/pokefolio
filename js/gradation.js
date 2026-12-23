@@ -358,10 +358,11 @@ function gcBars(o){
 // opt.photo (photos du vendeur, RETEX 2 A6, 21 déc. 2026) : un blanc éclatant au milieu de la carte ne bloque plus la mesure (le centrage
 // ne se lit que sur les bordures, et la photo ne peut pas être reprise ; verso du Noctali : blanc imprimé de la Pokéball pris pour un
 // reflet) ; carte en main, refus d'avant (« Reprendre une photo »). Reflet sur une bordure, dans les deux modes : ce côté incertain.
+// opt.hot (lot 14c-2, nouveau moteur) : part du blanc éclatant qui n'est pas imprimée sur la carte (gcHot) ; au plus GC_HOT : pas un reflet
 function gcMeasure(o,C,cc,opt={}){
   const w=cgWarp(o,C,GC_W,GC_H);if(!w)return{err:'cut'};
   const q=cgQuality(w,GC_K);
-  if(q.glare>GC_GLARE&&!opt.photo)return{err:'glare',q};
+  if(q.glare>GC_GLARE&&!opt.photo&&!(opt.hot<=GC_HOT))return{err:'glare',q};
   if(q.sharp<GC_SHARP)return{err:'blur',q};
   const auto=gcAutoLines(w),D=auto.nb?{curve:0,dist:false}:gcDistort(o,C,auto);
   const u0=gcUncert(auto,q,gcTilt(C,o.w,o.h)),u1=D.dist?u0+GC_DIST.k*(D.curve-GC_DIST.curve):u0,c=gcContourU(C,cc),g=gcGlareSides(w,auto);
@@ -463,7 +464,7 @@ function gcInner(d,outer,near){
    le relais, sans message d'erreur. Pokémon seulement : aucune photo Magic au banc, images One Piece illisibles par le navigateur. */
 const GC_DOS='icons/dos-pokemon.webp',GC_WAIT={cv:30000,img:8000};
 // images officielles à essayer pour une face ; dos japonais : différent, pas d'image
-const gcRefs=(e,f)=>!e||GC?.mode!=='main'||gameOf(e)!=='pk'?[]:f==='b'?e.lang==='ja'?[]:[GC_DOS]:imgCandidates(e.image,e.setId,e.localId,'high',e.lang);
+const gcRefs=(e,f)=>!e||gameOf(e)!=='pk'?[]:f==='b'?e.lang==='ja'?[]:[GC_DOS]:imgCandidates(e.image,e.setId,e.localId,'high',e.lang);
 const gcLate=(p,ms)=>{let h;return Promise.race([p,new Promise((_,ko)=>{h=setTimeout(()=>ko(new Error('trop long')),ms)})]).finally(()=>clearTimeout(h))};
 // OpenCV ; pf_gc_cv : déjà téléchargé sur cet appareil (l'écran ne prévient que la première fois)
 const gcCv=()=>lfLoad().then(()=>LS.set('pf_gc_cv',1));
@@ -475,6 +476,17 @@ function gcNeoCorners(c){
     return[a[0]+s*u[0],a[1]+s*u[1]]};
   const l=D('l'),r=D('r'),t=D('t'),b=D('b');return[X(l,t),X(r,t),X(r,b),X(l,b)];
 }
+// part (0 à 1) de la carte en blanc éclatant sur la photo là où l'image officielle n'est pas blanche (à 0,6 mm près) : un vrai reflet.
+// Le blanc imprimé (Pokéball du dos) était pris pour un reflet. Banc du 23 déc. : 0 % sur les 36 photos ; reflet ajouté (4,6 % de la
+// carte) : au moins 0,64 %, même posé sur un cadre de texte blanc.
+const GC_HOT=0.004,GC_PRINT=230;
+function gcHot(o,H,img){
+  const at=(p,x,y)=>{const k=(Math.max(0,Math.min(p.h-1,Math.round(y)))*p.w+Math.max(0,Math.min(p.w-1,Math.round(x))))*4;return Math.min(p.d[k],p.d[k+1],p.d[k+2])};
+  const D=[-0.6,0,0.6],white=(x,y)=>D.some(a=>D.some(b=>at(img,(x+a)/63*img.w,(y+b)/88*img.h)>=GC_PRINT));
+  let n=0,hot=0;
+  for(let y=6;y<82;y+=0.25)for(let x=6;x<57;x+=0.25){n++;const p=lfApply(H,x/63*LF.W,y/88*LF.H);if(at(o,p[0],p[1])>=250&&!white(x,y))hot++}
+  return hot/n;
+}
 async function gcNeo(e,f,o){
   const L=gcRefs(e,f);if(!L.length)return null;
   let R=null;
@@ -483,7 +495,7 @@ async function gcNeo(e,f,o){
     for(const u of L)try{R=await gcLate(lfRefFrom(u),GC_WAIT.img);break}catch(_){}
     const x=R?lfFind(o,R):{err:'image'};if(x.err)return null;
     const b=lfEdges(o,x.H,R.bord);if(b.lr==null||b.tb==null)return null;
-    const C=gcNeoCorners(b.cotes);return C.flat().every(isFinite)?{C,H:x.H,cotes:b.cotes,u:Math.max(b.u.lr,b.u.tb)}:null;
+    const C=gcNeoCorners(b.cotes);return C.flat().every(isFinite)?{C,H:x.H,cotes:b.cotes,u:Math.max(b.u.lr,b.u.tb),hot:gcHot(o,x.H,R.img)}:null;
   }catch(_){return null}finally{if(R)lfFree(R)}
 }
 // carte redressée d'après son dessin, avec GC_VW.m mm autour, et traits trouvés dans ce repère (le vrai bord reste courbe s'il l'est)
@@ -509,7 +521,7 @@ function gcFoundStep(f){
     <p class="small muted gc-key"><span><i class="ed"></i>${t('gc_key_edge')}</span> <span><i class="fr"></i>${t('gc_key_frame')}</span></p>
     ${F.sk?`<p class="small gc-warn">⚠ ${t('gc_sk_mark')}</p>`:''}${gcWhy(F)}
     <div class="gc-btns"><button type="button" class="btn primary" data-gcnext>${t('gc_next')}</button><button type="button" class="btn" data-gcfix>${
-      t('gc_fix')}</button><button type="button" class="linkbtn" data-gcretake>📷 ${t('gc_retake')}</button></div>`;
+      t('gc_fix')}</button><button type="button" class="linkbtn" data-gcretake>${gcAgainLbl()}</button></div>`;
 }
 
 /* ---------- parcours dans l'app ---------- */
@@ -746,11 +758,12 @@ function gcErrHtml(f,err){
   return `<div class="gc-err" role="alert"><b>⚠ ${t(gcErrK(err))}</b>${hand||skip?`<div class="gc-btns">${hand}${skip}</div>`:''}</div>`;
 }
 function gcSellerStep(f,err){
+  const one=gcFirst(collection.find(x=>x.uid===GC.uid),f);
   return `${gcErrHtml(f,err)}<p class="small">${t(f==='f'?'gc_pf_f':'gc_pf_b')}</p>
     ${f==='f'?`<div class="gc-seller"><b>${t('gc_seller_t')}</b><ul class="small">${GC_SELLER.map(k=>`<li>${t(k)}</li>`).join('')}</ul>
       <button type="button" class="btn btn-sm" data-gccopy>📋 ${t('gc_copy')}</button></div>`:''}
-    <p class="small muted gc-priv">🔒 ${t('gc_private')}</p>
-    ${GC.busy?`<p class="gc-busy" role="status"><span class="spin"></span> ${t('gc_busy')}</p>`:`<input type="file" accept="image/*" id="gcGal" hidden>
+    <p class="small muted gc-priv">🔒 ${t('gc_private')}</p>${one&&!GC.busy?`<p class="small muted gc-priv">⬇ ${t('gc_dl')}</p>`:''}
+    ${GC.busy?`<p class="gc-busy" role="status"><span class="spin"></span> ${t(one?'gc_dl_busy':'gc_busy')}</p>`:`<input type="file" accept="image/*" id="gcGal" hidden>
     <div class="gc-btns"><button type="button" class="btn primary" data-gcgal>🖼️ ${t(f==='f'?'gc_imp_f':'gc_imp_b')}</button>${
       f==='b'?`<button type="button" class="linkbtn" data-gcskip>${t('gc_skip_b')}</button>`:''}</div>`}`;
 }
@@ -783,12 +796,12 @@ function gcCornerStep(f){
   const P=GC.p[f];
   return `${P.nocard?`<div class="gc-err" role="alert"><b>${t('scan_nocard')}</b></div>`:''}<p class="small"><b>${t('gc_corners')}</b> — ${t('cg_adjust_d')}</p>
     <div id="gcCorners" class="gc-corners"></div>
-    <div class="gc-btns"><button type="button" class="linkbtn" data-gcretake>📷 ${t('gc_retake')}</button></div>`;
+    <div class="gc-btns"><button type="button" class="linkbtn" data-gcretake>${gcAgainLbl()}</button></div>`;
 }
 // photo prise trop de biais : reprendre, ou continuer (face marquée « de biais », jamais « Candidate »)
 function gcSkewStep(){
-  return `<div class="gc-err" role="alert"><b>⚠ ${t('gc_skew_q')}</b><div class="gc-btns"><button type="button" class="btn primary" data-gcretake>📷 ${
-    t('gc_retake')}</button><button type="button" class="btn" data-gcskewgo>${t('gc_skew_go')}</button></div></div>
+  return `<div class="gc-err" role="alert"><b>⚠ ${t('gc_skew_q')}</b><div class="gc-btns"><button type="button" class="btn primary" data-gcretake>${
+    gcAgainLbl()}</button><button type="button" class="btn" data-gcskewgo>${t('gc_skew_go')}</button></div></div>
     <div class="gc-btns"><button type="button" class="linkbtn" data-gccorners>${t('gc_back_corners')}</button></div>`;
 }
 // raisons d'une marge élargie par la photo (A6) : côté de la carte déduit, reflet sur une bordure, image trop petite
@@ -864,6 +877,7 @@ function gc2nd(k,m,st){
 const gcDistK=()=>GC?.mode==='photo'?'gc_dist_pf':'gc_dist';
 // verso demandé depuis le résultat : photo en main, import en photo fournie
 const gcGobLbl=()=>GC.mode==='photo'?`🖼️ ${t('gc_imp_b')}`:`📷 ${t('gc_photo_b')}`;
+const gcAgainLbl=()=>GC.mode==='photo'?`🖼️ ${t('gc_reimp')}`:`📷 ${t('gc_retake')}`;
 // sociétés en mesure seule (13 déc., étape 11 du brief gradation-deux-modes) : CCC note le centrage de 8 à 10 sans aucun ratio publié
 // (page « grading-scale » de cccgrading.com) : centrage mesuré affiché au-dessus, aucune note estimée, jamais « Candidate »
 const GC_MEASURE_ONLY=['CCC'];
@@ -962,7 +976,7 @@ async function gcPhoto(step,file,px){
   if(GC!==mine)return;
   GC.busy=false;
   if(r.err){GC.err=r.err;if(o)GC.raw={step,o,C:r.C||null,err:r.err};gcDraw();return}
-  GC.p[step]={o,C:r.C,nocard:!!r.nocard,cc:r.cc||null,neo:N};
+  GC.p[step]={o,C:r.C,nocard:!!r.nocard,cc:r.cc||null,neo:N,hot:N?.hot};
   if(N){gcSkewOr(step);return}
   GC.step=step+'c';gcDraw();
 }
@@ -977,7 +991,7 @@ function gcSkewOr(f){
 }
 const GC_WIDE=4;   // marge du nouveau moteur (points) au-delà de laquelle l'écran dit pourquoi
 function gcMeasureStep(f,sk){
-  const P=GC.p[f],r=gcMeasure(P.o,P.C,P.cc,{photo:GC.mode==='photo'});
+  const P=GC.p[f],r=gcMeasure(P.o,P.C,P.cc,{photo:GC.mode==='photo',hot:P.hot});
   if(r.err){delete GC.p[f];GC.err=r.err;GC.step=f;gcDraw();return}   // floue, reflet : « Reprendre une photo » avec la raison
   const F={w:r.w,auto:r.auto.L,L:{...r.auto.L},nb:r.auto.nb,manual:false,show:!r.auto.nb,sk,u:r.u,uc:r.uc,why:r.why,dist:!!r.dist};
   // nouveau moteur : ses bordures (mm) deviennent les 4 lignes, donc le même chiffre partout ; sa marge, plus les reflets sur un bord
