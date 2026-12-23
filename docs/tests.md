@@ -40,7 +40,7 @@
   - `python3 tests/rendu_t.py --ref <dossier>` : rien n'a changé à l'écran entre une version de référence (ex. `git worktree add /tmp/ref <commit>`) et l'actuelle (HTML, mise en page, pixels ; 8 combinaisons × 17 écrans). Indispensable pour tout rangement de code.
   - `python3 tests/i18n_t.py` : textes FR/EN complets, même ordre, une clé par ligne, toute clé de `t('…')` existe.
   - `python3 tests/css_t.py` : `styles.css` chargé dans le `<head>`, jamais de page sans style, une règle par ligne, CSP.
-  - `python3 tests/sw_t.py` : vrai service worker, ouverture hors ligne avec styles après installation et mises à jour.
+  - `python3 tests/sw_t.py` : vrai service worker, ouverture hors ligne avec styles après installation et mises à jour ; OpenCV (lot 14a, remplaçant servi localement) : rien à l'ouverture, un seul téléchargement au premier usage, gardé ensuite, même hors ligne et après un nouveau numéro de cache (7 sabotages).
   - `python3 tests/demarrage_mesure.py [--n 15]` : temps de démarrage (code prêt, 1er écran, temps JavaScript ; processeur normal et ×6) pour comparer deux versions (mesure, pas dans `tout.sh` ; alterner les deux versions plusieurs fois : la machine varie de ± 10 %).
   - `python3 tests/version_t.py` : même version partout (y compris chaque `js/*.js` présent sur le disque), `tools/bump.mjs` correct.
   - `python3 tests/decoupage_t.py` : découpage de `app.js` (`--only lignes` : chaque ligne de l'ancien `app.js` une fois et une seule, même ordre ; `page` : chaque `js/*.js` chargé une fois et commençant par `'use strict';` ; `demarrage` : démarrage et 5 onglets sans erreur, aussi en chargement lent).

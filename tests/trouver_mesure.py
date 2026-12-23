@@ -1,9 +1,9 @@
-# Carte trouvée par son illustration (labo/trouver.js, lot 10a ; brief docs/briefs/tri-gradation.md). Demande le réseau la première fois
+# Carte trouvée par son illustration (js/trouver.js, lot 10a ; brief docs/briefs/tri-gradation.md). Demande le réseau la première fois
 # (OpenCV depuis npm, images officielles depuis TCGdex, gardés dans $GV_TROUVER, /tmp/gv-trouver par défaut) : hors de tout.sh.
 #   bonnes  : chaque photo de tests/photos/retex2/ dont la carte a une image officielle (cartes.json) est trouvée, coins à ≤ 2,5 % de la
 #             référence quand il y en a une (seuil du brief : 2 % sur 90 % des photos, affiché dans le bilan)
 #   fausses : chaque photo contre toutes les autres cartes, plus des pièges (même Pokémon, même cadre) : aucune acceptée
-#   bords   : (avec bonnes) vrai bord de chaque côté (labo/bord.js, lot 10b) à ≤ 0,2 mm de bords.json, un bord non visible jamais chiffré ;
+#   bords   : (avec bonnes) vrai bord de chaque côté (js/bord.js, lot 10b) à ≤ 0,2 mm de bords.json, un bord non visible jamais chiffré ;
 #             centrage comparé aux lignes placées à la main (pour information, références à ± 2 points environ)
 #   synth   : cartes fabriquées, découpe décalée d'une valeur connue, sur table claire, table sombre et cadre noir d'étui : retrouvée à
 #             ≤ 0,15 mm (un bord déduit de l'image officielle donnerait toujours 0) ; bord effacé → « non visible »
@@ -27,7 +27,7 @@ TRAPS = ['me02.5-295', 'me02.5-277', 'me02.5-152', 'me02.5-294', '30th-149', '30
 GOOD = sorted({c for c in CARDS.values() }); ALL = GOOD + TRAPS
 if arg('--sabote') == 'seuils': ALL = TRAPS   # selftest : les pièges suffisent
 path = lambda c: f'{CACHE}/{c}.webp' if c != 'dos-pokemon' else f'{ROOT}/labo/dos-pokemon.webp'
-SRC = open(f'{ROOT}/labo/trouver.js', encoding='utf-8').read(); BORD = open(f'{ROOT}/labo/bord.js', encoding='utf-8').read()
+SRC = open(f'{ROOT}/js/trouver.js', encoding='utf-8').read(); BORD = open(f'{ROOT}/js/bord.js', encoding='utf-8').read()
 RECO = open(f'{ROOT}/labo/reconnaitre.js', encoding='utf-8').read()
 RECO_KO = {'dracaufeu-obf-recto-toploader-capture.jpg', 'dracaufeu-obf-recto-toploader.webp', 'dracolosse-asc-recto-presentoir.webp'}   # reflets holo : « non reconnue »
 MEME = {('30th-c-003', 'ex11-11')}
@@ -80,7 +80,7 @@ def page(pw, csp=False, net=False):
     def router(r):
         u = r.request.url
         if u.startswith(o):
-            if SAB and u.endswith(f'/labo/{SABOTE[SAB][0]}.js'):
+            if SAB and u.split('?')[0].endswith(('/labo/' if SABOTE[SAB][0] == 'reconnaitre' else '/js/') + SABOTE[SAB][0] + '.js'):
                 f, a, b, _ = SABOTE[SAB]; src = {'trouver': SRC, 'bord': BORD, 'reconnaitre': RECO}[f]; assert src.count(a) == 1, a
                 return r.fulfill(content_type='application/javascript', body=src.replace(a, b))
             return r.continue_()

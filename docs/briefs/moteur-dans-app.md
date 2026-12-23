@@ -72,4 +72,8 @@ Lot 12 : supprimer les règles de l'ancien moteur devenues inutiles. Lot 13 : se
 
 ## RETEX
 
-_À remplir à chaque étape._
+### 14a — le moteur dans l'app (23 déc. 2026, pas publiée)
+- `js/trouver.js` (OpenCV, image officielle, recherche de la carte) et `js/bord.js` (vrai bord, centrage) sont dans l'app et chargés par le labo. `labo/trouver.js` ne garde que l'écran du labo ; `labo/bord.js` n'existe plus. Rien ne change à l'écran : aucun code de l'app n'appelle encore ces fichiers.
+- Banc avant et après : résultats identiques ligne par ligne sur les six parties (hors temps) : 36/36 cartes trouvées, 0 mauvaise carte acceptée, centrage chiffré 68/69, écart médian 0,8 point, ≤ 3 points sur 65/68.
+- Hors ligne : OpenCV est gardé dans un cache à part (`gv-opencv-…`), sinon chaque nouveau numéro de cache de l'app l'aurait fait retélécharger. Ce nom ne doit pas commencer par `gleamvault-` : `js/demarrage.js` prend le premier cache de ce nom pour celui de l'app. Test : `tests/sw_t.py`, partie 6.
+- **Pour la 14c** : l'image du dos Pokémon est encore dans `labo/` (`LF_DOS`), que `sw.js` ne garde pas : la déplacer pour que le verso marche hors ligne. Pour l'image de secours, utiliser `scrydexId` de l'app (avec ses exceptions), pas `lfScrydex` du labo. `lfFree` est à appeler après chaque image officielle, sinon la mémoire d'OpenCV se remplit.

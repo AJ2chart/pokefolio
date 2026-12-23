@@ -56,7 +56,7 @@ def body(s, only):
         ver = re.search(r'name="app-version" content="([^"]+)"', html).group(1)
         # 1. le moteur de l'app, à sa version
         srcs = pg.evaluate("[...document.scripts].map(e=>e.getAttribute('src'))")
-        want = [f'{f}?v={ver}' for f in ('i18n.js', 'js/etat.js', 'js/cardgeom.js', 'js/gradation.js')]
+        want = [f'{f}?v={ver}' for f in ('i18n.js', 'js/etat.js', 'js/cardgeom.js', 'js/gradation.js', 'js/trouver.js', 'js/bord.js')]
         s.check(all(w in srcs for w in want) and pg.inner_text('#lbVer') == ver,
                 f'import: le labo charge le moteur de l\'app à sa version {ver} ({", ".join(x for x in srcs if x)})')
         s.check(pg.evaluate("typeof gcFind==='function'&&typeof gcMeasure==='function'&&typeof cgCornerEditor==='function'&&!document.getElementById('lbLoad')"),

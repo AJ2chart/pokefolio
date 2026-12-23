@@ -1,6 +1,6 @@
 'use strict';
-/* ============ Labo : vrai bord de la carte et centrage (lot 10b, 22 déc. 2026 ; brief docs/briefs/tri-gradation.md) ============
-   Entrée : la photo et la position de l'IMPRESSION trouvée par labo/trouver.js. Sortie, par côté : le vrai bord (la découpe), cherché sur
+/* ============ Vrai bord de la carte et centrage (lot 10b, 22 déc. 2026 ; dans l'app depuis le lot 14a ; briefs tri-gradation.md, moteur-dans-app.md) ============
+   Entrée : la photo et la position de l'IMPRESSION trouvée par js/trouver.js. Sortie, par côté : le vrai bord (la découpe), cherché sur
    la photo dans une bande étroite autour de cette position, ou « non visible » ; jamais déduit de l'image officielle (cela donnerait 50/50).
    Chaque côté est redressé en bande (80 lignes le long du côté, 12 px/mm, de 3,5 mm dehors à 7 mm dedans), puis :
    1. dessin : décalage local entre l'image officielle et la photo (objectif, carte bombée) → courbe douce a + b·u + c·(u² − 1/3), u de −1 à 1 ;
@@ -9,12 +9,12 @@
       un fond sombre) et le plafond (un passage net vaut autant qu'un passage très net) ;
    3. contrôles : la taille imprimée est connue, donc un bord trop loin du dessin n'est pas celui de la carte ;
    4. centrage : cadre intérieur de l'image officielle, reporté sur la photo par le décalage du dessin, moins le vrai bord.
-   Réglages faits sur les 36 photos du banc (tests/bord_mesure.py). */
+   Réglages faits sur les 36 photos du banc (tests/trouver_mesure.py). */
 
 // min : bande au moins aussi marquée (0 à 1) ; deep/minDeep : au-delà de 0,5 mm à l'intérieur (texte du bas, reflets) il faut un bord franc ;
 // far : si un cadre ou un étui est vu, un bord à plus de 0,7 mm dehors est le sien ; sum : écart de taille permis (mm, deux côtés opposés)
 const LE={K:12,out:3.5,in:7,n:80,log:25,floor:12,cap:60,min:0.42,deep:0.5,minDeep:0.8,far:-0.7,sum:1,dbl:0.7};
-const LE_W=Math.round((LE.out+LE.in)*LE.K),LE_O=LE.out*LE.K,LE_S=['l','r','t','b'],LE_NOM={l:'gauche',r:'droite',t:'haut',b:'bas'};
+const LE_W=Math.round((LE.out+LE.in)*LE.K),LE_O=LE.out*LE.K,LE_S=['l','r','t','b'];
 const leU=i=>2*i/(LE.n-1)-1,leCurve=(a,b,c,u)=>a+b*u+c*(u*u-1/3);
 const LE_T0=0.07,LE_T1=0.93;   // partie du côté lue : les coins arrondis sont laissés de côté
 // point (d px de l'impression vers l'intérieur, t de 0 à 1 le long du côté) → pixel de la photo
