@@ -972,6 +972,7 @@ def deuxieme(s):
 NEO = r"""async L=>{window.NEO={urls:[],load:0,H:null,err:null};const px=async b=>{const i=new Image();i.src='data:image/png;base64,'+b;await i.decode();return cgPixels(i,2000)};
   const I={f:await px(L[0]),b:await px(L[1])},R={f:leRef(I.f),b:leRef(I.b)};NEO.blanc=await px(L[2]);lfLoad=async()=>{NEO.load++;if(NEO.wait)await NEO.wait;if(NEO.off)throw new Error('hors ligne')};
   lfRefFrom=async u=>{NEO.urls.push(u);if(NEO.noimg)throw new Error('image');return{bord:R[u.includes('dos-')?'b':'f'],img:NEO.img||I[u.includes('dos-')?'b':'f'],desc:{delete(){NEO.free=(NEO.free||0)+1}},g:{delete(){}}}};
+  lfPix=async u=>{if(NEO.off)throw new Error('hors ligne');return NEO.img||I[u.includes('dos-')?'b':'f']};
   lfFind=()=>NEO.err?{err:NEO.err}:{H:NEO.H}}"""
 def neo_on(pg):   # images officielles : la carte et le dos, parfaitement centrés
     def b64(im): b = io.BytesIO(); im.convert('RGB').save(b, 'PNG'); return base64.b64encode(b.getvalue()).decode()
@@ -1060,6 +1061,21 @@ def neuf(s):
     pg.wait_for_timeout(600); open_check(s, pg, 'u1'); pg.evaluate('NEO.go()'); pg.wait_for_timeout(1200)
     s.check(pg.evaluate("GC.step==='f'&&!GC.busy&&!GC.f") and pg.locator('[data-gcphoto]').count() == 1, 'neuf: fermée pendant la mesure → rien ne revient dans la nouvelle fenêtre')
     pg.evaluate('closeModal()'); s.errors(pg, 'neuf'); ctx.close()
+    # lot 14d : caméra guidée, même règle : le blanc imprimé ne bloque plus la photo automatique, un vrai reflet toujours ; sans image officielle, comme avant
+    ctx, pg = s.page(412, 915, coll=[entry(1, image='https://assets.tcgdex.net/fr/sv/sv02/001')], init=CAM); neo_on(pg)
+    wait = 60000 if SLOW else 30000
+    for lab, js, turn, ok in (('blanc imprimé', 'NEO.img=NEO.blanc', False, True), ('blanc imprimé, carte tournée', 'NEO.img=NEO.blanc', True, True),
+                              ('vrai reflet', 'NEO.img=null', False, False), ('hors ligne', 'NEO.off=true', False, False)):
+        pg.evaluate('js=>{closeModal();Object.assign(NEO,{img:null,off:false});eval(js)}', js)
+        cam_set(pg, neo_shot(pg, 50, 50, glare=True, rot=1, turn=turn)); open_check(s, pg, 'u1'); pg.click('[data-gcphoto]')
+        if ok:
+            try: pg.wait_for_selector('#gcFd,#gcCorners .cg-cv,.gc-err', timeout=wait); got = pg.locator('#gcFd').count() == 1
+            except Exception: got = False
+            s.check(got, f'neuf: caméra, {lab} → photo automatique, carte mesurée')
+        else:
+            pg.wait_for_function("k=>document.querySelector('#gcCam .scl-hint')?.textContent===t(k)", arg='gc_live_glare', timeout=wait); pg.wait_for_timeout(9000 if SLOW else 2500)
+            s.check(pg.locator('#gcCam').count() == 1, f'neuf: caméra, {lab} → pas de photo automatique, consigne du reflet')
+    pg.evaluate('closeModal()'); s.errors(pg, 'neuf caméra'); ctx.close()
 
 def parcours(s, only):
     P = s.patch
@@ -1532,6 +1548,9 @@ SABOTAGES = {
     'fourchette cachée':  {'js': [(' <span class="gc-pm">${gcPm(gcU(m))}</span>`:extra}', '`:extra}')], 'only': 'camera'},
     'neuf sans vendeur': {'js': [("const gcRefs=(e,f)=>!e||", "const gcRefs=(e,f)=>!e||GC?.mode!=='main'||")], 'only': 'neuf'},
     'neuf blanc imprimé': {'js': [("&&!white(x,y))hot++", ")hot++")], 'only': 'neuf'},
+    'neuf aperçu sans image': {'js': [("hot:gcLiveHot(collection.find(x=>x.uid===GC.uid),f),", "")], 'only': 'neuf'},
+    'neuf aperçu à l\'endroit': {'js': [("gcHot(w,[-a,0,w.w,0,-b,w.h,0,0,1],img)", "1")], 'only': 'neuf'},
+    'neuf aperçu aveugle': {'js': [("gz=h?'carte':''", "gz=''")], 'only': 'neuf'},
     'neuf reflet accepté': {'js': [("const GC_HOT=0.004,", "const GC_HOT=1,")], 'only': 'neuf'},
     'neuf débranché':    {'js': [("r=N||gcFind(", "N=null;r=gcFind(")], 'only': 'neuf'},
     'neuf sans secours': {'js': [("if(b.lr==null||b.tb==null)return null;", "")], 'only': 'neuf'},

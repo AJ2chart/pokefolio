@@ -487,6 +487,13 @@ function gcHot(o,H,img){
   for(let y=6;y<82;y+=0.25)for(let x=6;x<57;x+=0.25){n++;const p=lfApply(H,x/63*LF.W,y/88*LF.H);if(at(o,p[0],p[1])>=250&&!white(x,y))hot++}
   return hot/n;
 }
+// même règle sur l'aperçu de la caméra (lot 14d) : le blanc de la Pokéball bloquait la photo automatique du verso. Image officielle chargée
+// à part ; tant qu'elle manque : null (règles du scan). Carte à l'endroit ou tournée d'un demi-tour : le moins de blanc inexpliqué des deux.
+function gcLiveHot(e,f){
+  let img=null;(async()=>{for(const u of gcRefs(e,f))try{img=await gcLate(lfPix(u),GC_WAIT.img);return}catch(_){}})();
+  return w=>{if(!img)return null;const a=w.w/LF.W,b=w.h/LF.H;
+    return Math.min(gcHot(w,[a,0,0,0,b,0,0,0,1],img),gcHot(w,[-a,0,w.w,0,-b,w.h,0,0,1],img))>GC_HOT};
+}
 async function gcNeo(e,f,o){
   const L=gcRefs(e,f);if(!L.length)return null;
   let R=null;
@@ -935,7 +942,8 @@ function gcBind(box){
     inp.onchange=()=>{const fl=inp.files?.[0];if(fl)gcPhoto(GC.step,fl)}}
   const cam=q('#gcCam');
   if(cam&&!cam.firstChild){const step=GC.step;scanLive(null,src=>{if(!GC)return;GC.cam=false;gcPhoto(step,null,src.pixels)},{host:cam,game:'pk',mode:'gradation',max:GC_MAXPX,
-    anyGlare:true,guide:gcGuide,title:step==='f'?'gc_photo_f':'gc_photo_b',onImport:()=>{GC.cam=false;gcDraw();document.getElementById('gcGal')?.click()},onCancel:()=>{GC.cam=false;gcDraw()}})}
+    anyGlare:true,hot:gcLiveHot(collection.find(x=>x.uid===GC.uid),f),guide:gcGuide,
+    title:step==='f'?'gc_photo_f':'gc_photo_b',onImport:()=>{GC.cam=false;gcDraw();document.getElementById('gcGal')?.click()},onCancel:()=>{GC.cam=false;gcDraw()}})}
   const gal=q('#gcGal'),gb=q('[data-gcgal]');
   if(gb&&gal){gb.onclick=()=>{pre();gal.click()};gal.onchange=()=>{const fl=gal.files?.[0];if(fl)gcPhoto(GC.step,fl)}}
   const cp=q('[data-gccopy]');if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(gcSellerText());toast(t('gc_copied'))}catch(_){toast(t('gc_copy_ko'))}};

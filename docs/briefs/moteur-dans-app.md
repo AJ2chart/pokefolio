@@ -128,3 +128,8 @@ Lot 12 : supprimer les règles de l'ancien moteur devenues inutiles. Lot 13 : se
 - **Limites** : les reflets du banc sont dessinés, pas photographiés ; un reflet posé entièrement sur une zone blanche de la carte n'est pas vu (le centrage n'en dépend pas).
 - **À regarder en 14d** : la caméra guidée a son propre contrôle de reflet en direct, sans image officielle ; vérifier sur le téléphone que la photo automatique d'un verso part bien malgré le blanc de la Pokéball.
 - Tests : `gradation_t.py --only neuf` (vendeur, vrai reflet, blanc imprimé ; sabotages `neuf sans vendeur`, `neuf blanc imprimé`, `neuf reflet accepté`) et `trouver_mesure.py --only app` (les deux parcours).
+
+### 14d — essai et publication (23 déc. 2026, en cours)
+- **Photo automatique du verso** : l'aperçu de la caméra prenait le blanc de la Pokéball pour un « reflet sur le numéro » (vu sur le verso du Noctali) et la photo ne partait jamais seule. L'aperçu compare maintenant à l'image officielle, comme après la photo (`gcLiveHot`, option `hot` de `scanLive`) ; vrai reflet toujours bloqué ; hors ligne ou sans image officielle, règles d'avant.
+- Tests : `gradation_t.py --only neuf` (caméra : blanc imprimé, carte tournée, vrai reflet, hors ligne ; sabotages `neuf aperçu …`).
+- Reste : essai de l'utilisateur sur son téléphone (temps par photo, 5 à 10 cartes dont le Psykokwak).

@@ -167,6 +167,7 @@ let scanCam=null;   // the open camera stream (one at a time), stopped on close 
 function scanCamStop(){if(scanCam){try{scanCam.getTracks().forEach(k=>k.stop())}catch(_){}scanCam=null}}
 // opt (gradation) : host = élément où afficher la caméra (dans la fenêtre déjà ouverte, au lieu d'une nouvelle), game, mode (journal),
 // max (taille de la photo), anyGlare (tout reflet sur la carte bloque la photo automatique), title, onImport, onCancel,
+// hot (carte redressée → true : reflet, false : seulement du blanc imprimé, null : image officielle pas là, règles habituelles),
 // guide (contour, largeur, hauteur → clé du conseil de placement, '' si bien placée ; la photo automatique attend)
 async function scanLive(input,run,opt={}){
   const html=`<div class="scl"><h2 class="scl-h">📷 ${t(opt.title||'scan_live_title')}</h2>
@@ -212,7 +213,9 @@ async function scanLive(input,run,opt={}){
     next=now+Math.max(100,2.5*dt);
     let ok=!!f.corners&&!f.why,q=null,gz='';
     if(f.corners)seen={C:f.corners,o};   // dernier contour vu, même gris : départ des coins à la main
-    if(ok){const w=cgWarp(o,f.corners,126,176);q=w&&cgQuality(w,2);gz=w?scanGlareZone(w,game):'';if(opt.anyGlare&&!gz&&q&&q.glare>SCAN_GLARE)gz='carte'}
+    if(ok){const w=cgWarp(o,f.corners,126,176);q=w&&cgQuality(w,2);const h=w&&opt.hot?opt.hot(w):null;
+      if(h!=null){gz=h?'carte':'';if(!h)q.glare=0}
+      else{gz=w?scanGlareZone(w,game):'';if(opt.anyGlare&&!gz&&q&&q.glare>SCAN_GLARE)gz='carte'}}
     const tol=Math.min(o.w,o.h)*0.015,steady=ok&&last&&last.C&&f.corners.every((p,i)=>Math.hypot(p[0]-last.C[i][0],p[1]-last.C[i][1])<tol);
     // bouge = contour différent du précédent ; sans contour précédent (1re analyse) rien n'a bougé (Contrôle béton du 15 déc.)
     const moved=!steady&&!!(last&&last.C);
