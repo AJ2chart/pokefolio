@@ -1,6 +1,6 @@
 'use strict';
-/* ============ Labo : vrai bord de la carte et centrage (lot 10b, 22 déc. 2026 ; brief docs/briefs/tri-gradation.md) ============
-   Entrée : la photo et la position de l'IMPRESSION trouvée par labo/trouver.js. Sortie, par côté : le vrai bord (la découpe), cherché sur
+/* ============ Vrai bord de la carte et centrage (lot 10b, 22 déc. 2026 ; dans l'app depuis le lot 14a ; briefs tri-gradation.md, moteur-dans-app.md) ============
+   Entrée : la photo et la position de l'IMPRESSION trouvée par js/trouver.js. Sortie, par côté : le vrai bord (la découpe), cherché sur
    la photo dans une bande étroite autour de cette position, ou « non visible » ; jamais déduit de l'image officielle (cela donnerait 50/50).
    Chaque côté est redressé en bande (80 lignes le long du côté, 12 px/mm, de 3,5 mm dehors à 7 mm dedans), puis :
    1. dessin : décalage local entre l'image officielle et la photo (objectif, carte bombée) → courbe douce a + b·u + c·(u² − 1/3), u de −1 à 1 ;
@@ -9,12 +9,12 @@
       un fond sombre) et le plafond (un passage net vaut autant qu'un passage très net) ;
    3. contrôles : la taille imprimée est connue, donc un bord trop loin du dessin n'est pas celui de la carte ;
    4. centrage : cadre intérieur de l'image officielle, reporté sur la photo par le décalage du dessin, moins le vrai bord.
-   Réglages faits sur les 36 photos du banc (tests/bord_mesure.py). */
+   Réglages faits sur les 36 photos du banc (tests/trouver_mesure.py). */
 
 // min : bande au moins aussi marquée (0 à 1) ; deep/minDeep : au-delà de 0,5 mm à l'intérieur (texte du bas, reflets) il faut un bord franc ;
 // far : si un cadre ou un étui est vu, un bord à plus de 0,7 mm dehors est le sien ; sum : écart de taille permis (mm, deux côtés opposés)
 const LE={K:12,out:3.5,in:7,n:80,log:25,floor:12,cap:60,min:0.42,deep:0.5,minDeep:0.8,far:-0.7,sum:1,dbl:0.7};
-const LE_W=Math.round((LE.out+LE.in)*LE.K),LE_O=LE.out*LE.K,LE_S=['l','r','t','b'],LE_NOM={l:'gauche',r:'droite',t:'haut',b:'bas'};
+const LE_W=Math.round((LE.out+LE.in)*LE.K),LE_O=LE.out*LE.K,LE_S=['l','r','t','b'];
 const leU=i=>2*i/(LE.n-1)-1,leCurve=(a,b,c,u)=>a+b*u+c*(u*u-1/3);
 const LE_T0=0.07,LE_T1=0.93;   // partie du côté lue : les coins arrondis sont laissés de côté
 // point (d px de l'impression vers l'intérieur, t de 0 à 1 le long du côté) → pixel de la photo
@@ -125,10 +125,30 @@ function leChoose(S){
     for(const s of[A,B])if(!s.why&&(s===worst||s.E.e*sg>-LE.far))s.why='taille';
   }
 }
+// marge ± d'un sens (G/D ou H/B), en points (lot 14b, 23 déc. 2026) : erreur possible en mm, rapportée à la somme w des deux bordures.
+// - base : lecture normale d'une photo nette ;
+// - désaccord : la taille de la carte est connue. Si les deux bords opposés, ensemble, s'en écartent de t mm, l'un des deux peut porter
+//   tout l'écart : t / 2 sur le centrage. De même si un autre bord plausible (force ≥ rs) est tout près de celui retenu : à moins de ri mm
+//   à l'intérieur (écarté à tort ?), ro mm à l'extérieur (plus loin, c'est l'étui ou l'ombre) ;
+// - bord faible : moins marqué que s0 (bas d'un étui sur fond sombre, illisible à l'œil sur 3 photos du banc) ;
+// - image petite : au-dessous de px pixels par mm, chaque pixel compte davantage.
+// Réglée sur les 36 photos du banc et sur les mêmes photos abîmées (réduites, floues, sombres) : tests/trouver_mesure.py, partie marge.
+const LE_U={base:0.08,s0:0.8,weak:0.4,rs:0.5,ri:0.8,ro:0.5,px:10,res:0.2};
+// écart (mm) entre le bord retenu et l'autre bord plausible le plus éloigné ; 0 : aucun doute
+function leRival(s){
+  const L=s.P.filter(p=>p.s>=LE_U.rs).map(p=>p.e-s.E.e).filter(d=>d<LE_U.ri&&d>-LE_U.ro).map(Math.abs);
+  return Math.max(0,...L);
+}
+function leMarge(A,B,w,ppm){
+  const U=LE_U,mm=U.base+Math.max(Math.abs(A.E.e+B.E.e),leRival(A),leRival(B))/2
+    +U.weak*(Math.max(0,U.s0-A.E.s)+Math.max(0,U.s0-B.E.s))+U.res*Math.max(0,1/ppm-1/U.px);
+  return Math.ceil(1000*mm/w)/10;
+}
 // vrai bord des 4 côtés et centrage ; H : homographie rendue par lfFind (image officielle → photo), R : leRef
-// pts : courbes sur la photo (bord, cadre) ; lr, tb : comme gcRatio, seulement si les deux bords opposés sont visibles
+// bord, cadre : courbes sur la photo ; lr, tb : comme gcRatio, seulement si les deux bords opposés sont visibles ;
+// u : {lr, tb} marge ± de chacun, en points (null comme lui) ; peut dépasser GC_UMAX : à borner avec gcUcap pour l'enregistrer
 function lfEdges(o,H,R){
-  const t0=performance.now(),S={},r={cotes:{},lr:null,tb:null};for(const k of LE_S)S[k]=leSide(o,H,R,k);
+  const t0=performance.now(),S={},r={cotes:{},lr:null,tb:null,u:{lr:null,tb:null}};for(const k of LE_S)S[k]=leSide(o,H,R,k);
   leChoose(S);
   const line=(k,p,add)=>Array.from({length:21},(_,i)=>{const u=i/10-1;return lePoint(H,k,leCurve(p.a,p.b,p.c,u)+add,LE_T0+(LE_T1-LE_T0)*(u+1)/2)});
   for(const k of LE_S){
@@ -136,6 +156,9 @@ function lfEdges(o,H,R){
     r.cotes[k]={vu,why:s.why,e:s.E?s.E.e:null,s:s.E?s.E.s:0,w,bord:vu?line(k,s.E,-LE_O):null,cadre:s.F?line(k,s.d,s.F*LE.K):null};
   }
   const c=r.cotes,pc=(a,b)=>a.w>0&&b.w>0?Math.round(Math.max(a.w,b.w)/(a.w+b.w)*1000):null;
-  r.lr=pc(c.l,c.r);r.tb=pc(c.t,c.b);r.ms=Math.round(performance.now()-t0);
+  r.lr=pc(c.l,c.r);r.tb=pc(c.t,c.b);
+  const at=(k,t)=>lePoint(H,k,0,t),len=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]),ppm=(len(at('l',0),at('l',1))+len(at('r',0),at('r',1)))/176;
+  for(const[k,p,q]of[['lr','l','r'],['tb','t','b']])if(r[k])r.u[k]=leMarge(S[p],S[q],c[p].w+c[q].w,ppm);
+  r.ms=Math.round(performance.now()-t0);
   return r;
 }

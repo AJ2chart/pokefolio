@@ -34,6 +34,8 @@
 # donnees     : champ gc nettoyé (sauvegarde piégée), gardé par une sauvegarde puis restauration, et par la fusion de la synchro.
 # ecrans      : 320 / 412 / 1366 × sombre / clair × FR / EN × Mode Safe, données extrêmes : rien ne déborde, aucun texte cassé,
 #               chaque texte conditionnel de la vérification affiché au moins une fois.
+# neuf        : 23 déc. (lot 14c) : nouveau moteur dans l'écran (carte trouvée sans coins ni lignes, traits, « Corriger à la main », verso, 2ᵉ photo
+#               tournée, données inchangées) et chaque secours vers l'ancien parcours sans message ; seule la recherche (OpenCV) est simulée.
 # precision   : 13 déc. (brief gradation-deux-modes.md, étape 0) : banc de précision. Photos nettes, appareil incliné de 3 / 6 / 10°,
 #               distorsion en barillet, 3 profils de téléphone (définition, flou, grain, JPEG), photos « de vendeur » : erreur
 #               moyenne et maximale par groupe, jamais au-dessus de la référence PREC_REF ; objectif du brief affiché (INFO).
@@ -566,6 +568,7 @@ def body(s, only):
     if part('sansbordure') or part('parcours') or part('galerie'): parcours(s, only)
     if part('lignes'): lignes(s)
     if part('deuxieme'): deuxieme(s)
+    if part('neuf'): neuf(s)
     if part('recto'): recto(s)
     if part('fournie'): fournie(s)
     if part('impasse'): impasse(s)
@@ -965,6 +968,99 @@ def deuxieme(s):
     s.errors(pg, 'deuxieme')
     ctx.close()
 
+# ---------- 23 déc. (lot 14c) : nouveau moteur dans l'écran ; hors ligne : seule la recherche de la carte (OpenCV) est simulée ----------
+NEO = r"""async L=>{window.NEO={urls:[],load:0,H:null,err:null};const px=async b=>{const i=new Image();i.src='data:image/png;base64,'+b;await i.decode();return cgPixels(i,2000)};
+  const I={f:await px(L[0]),b:await px(L[1])},R={f:leRef(I.f),b:leRef(I.b)};NEO.blanc=await px(L[2]);lfLoad=async()=>{NEO.load++;if(NEO.wait)await NEO.wait;if(NEO.off)throw new Error('hors ligne')};
+  lfRefFrom=async u=>{NEO.urls.push(u);if(NEO.noimg)throw new Error('image');return{bord:R[u.includes('dos-')?'b':'f'],img:NEO.img||I[u.includes('dos-')?'b':'f'],desc:{delete(){NEO.free=(NEO.free||0)+1}},g:{delete(){}}}};
+  lfFind=()=>NEO.err?{err:NEO.err}:{H:NEO.H}}"""
+def neo_on(pg):   # images officielles : la carte et le dos, parfaitement centrés
+    def b64(im): b = io.BytesIO(); im.convert('RGB').save(b, 'PNG'); return base64.b64encode(b.getvalue()).decode()
+    pg.evaluate(NEO, [b64(card_img(seed=31)[0]), b64(card_img(border=(28, 60, 150), seed=32)[0]), b64(card_img(seed=31, glare=True)[0])])   # la 3ᵉ : grand blanc imprimé
+def neo_shot(pg, lr, tb, verso=False, rot=3, turn=False, persp=0.0, glare=False):
+    """Photo d'une carte dont le dessin est décalé (découpe connue), et la position que la recherche donnerait."""
+    im = card_img(lr, tb, border=(28, 60, 150) if verso else (235, 200, 40), seed=32 if verso else 31, glare=glare)[0]; W, H = 1500, 1900
+    hh = H * 0.41; hw = hh * 63 / 88; a = math.radians(rot + (180 if turn else 0))
+    dst = [(W / 2 + x * math.cos(a) - y * math.sin(a), H / 2 + x * math.sin(a) + y * math.cos(a)) for x, y in ((-hw * (1 - persp), -hh), (hw * (1 - persp), -hh), (hw, hh), (-hw, hh))]
+    M = np.array(_coeffs([(0, 0), (63, 0), (63, 88), (0, 88)], dst) + [1]).reshape(3, 3); dx, dy = 6 * (lr - 50) / 100, 6 * (tb - 50) / 100
+    def at(x, y): q = M @ [x + dx, y + dy, 1]; return (q[0] / q[2] - .5, q[1] / q[2] - .5)
+    pg.evaluate('h=>{NEO.H=h}', _coeffs([(-.5, -.5), (359.5, -.5), (359.5, 494.5), (-.5, 494.5)], [at(0, 0), at(63, 0), at(63, 88), at(0, 88)]) + [1])
+    return photo(im, pts=dst, seed=31)
+def neuf(s):
+    ctx, pg = s.page(412, 915, coll=[entry(1, image='https://assets.tcgdex.net/fr/sv/sv02/001'), entry(2, cardId='mg:abc'), entry(3, lang='ja', image='https://assets.tcgdex.net/ja/SV/SV1a/001'), entry(4, status='wish')])
+    T = lambda k, **v: pg.evaluate('([k,v])=>t(k,v)', [k, v]); neo_on(pg)
+    face = lambda k: pg.evaluate('k=>{const F=GC[k],g=gcCurrent()[k];return{...g,s:gcRatio(F.L).s,step:GC.step,why:F.why.map(w=>w.k)}}', k)
+    def shoot(png, sel='#gcFd,#gcCorners .cg-cv,.gc-err'): pg.set_input_files('#gcFile', upload(png)); pg.wait_for_selector(sel, timeout=30000); pg.wait_for_timeout(100)
+    open_check(s, pg, 'u1')
+    s.check(T('gc_dl') in pg.inner_text('#gcBox') and pg.evaluate('NEO.load') == 0, 'neuf: premier usage → téléchargement annoncé, rien de chargé en ouvrant la fenêtre')
+    shoot(neo_shot(pg, 55, 48)); r = face('f'); txt = pg.inner_text('#gcBox')
+    s.check(r['step'] == 'fn' and pg.locator('#gcCorners').count() == 0 and T('gc_found') in txt, 'neuf: photo → carte trouvée et mesurée, ni coins ni lignes à placer')
+    s.check(abs(r['s'][0] - 550) <= r['u'] and abs(r['s'][1] - 480) <= r['u'] and r['u'] <= 45, f"neuf: découpe 55/45 · 48/52 retrouvée dans la marge ± ({r['s']}, ± {r['u'] / 10})")
+    s.check(len(re.findall(r'\d/\d', pg.inner_text('#gcLive'))) == 2 and '±' in pg.inner_text('#gcLive'), f"neuf: centrage et marge affichés ({pg.inner_text('#gcLive')!r})")
+    s.check(pg.evaluate("(()=>{const r=document.querySelector('[data-gcnext]').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})()"), 'neuf: « Continuer » visible sans défiler')
+    # traits dessinés sur la vraie découpe : la couleur du bord (vert d'eau) à 4 mm du tour de la vue, au milieu de chaque côté
+    d = pg.evaluate("""(()=>{const c=document.getElementById('gcFd'),x=c.getContext('2d'),k=GC_VW.k,W=c.width,H=c.height,R=[],hit=(X,Y,w,h)=>{const d=x.getImageData(X,Y,w,h).data;for(let i=0;i<d.length;i+=4)if(d[i]<90&&d[i+1]>200&&d[i+2]>170)return true;return false};
+      const m=GC_VW.m*k,z=6;return[hit(m-z-2.4,H/2,2*z,3),hit(W-m-z-2.4,H/2,2*z,3),hit(W/2,m-z,3,2*z),hit(W/2,H-m-z,3,2*z)]})()""")
+    s.check(all(d), f'neuf: bord trouvé dessiné sur les 4 côtés de la carte ({d})')
+    s.check(pg.evaluate('NEO.urls.join()') == 'https://assets.tcgdex.net/fr/sv/sv02/001/high.webp' and pg.evaluate('NEO.free') == 1, 'neuf: image officielle de la carte, mémoire rendue ensuite')
+    pg.click('[data-gcfix]'); pg.wait_for_selector('#gcCv'); r2 = face('f')
+    s.check(r2['s'] == r['s'] and r2['u'] == r['u'], 'neuf: « Corriger à la main » → 4 lignes posées sur la même mesure')
+    pg.click('[data-gcstep="1"]'); s.check(face('f')['s'] != r['s'] and face('f')['u'] >= r['u'], 'neuf: ligne corrigée → chiffre recalculé, marge jamais plus serrée')
+    pg.click('[data-gcreset]'); pg.click('[data-gcnext]'); pg.wait_for_selector('[data-gcskip]')
+    s.check(T('gc_dl') not in pg.inner_text('#gcBox'), 'neuf: téléchargement annoncé une seule fois')
+    shoot(neo_shot(pg, 47, 53, verso=True)); b = face('b')
+    s.check(b['step'] == 'bn' and pg.evaluate('NEO.urls.at(-1)') == 'icons/dos-pokemon.webp' and abs(b['s'][0] - 470) <= b['u'] and abs(b['s'][1] - 530) <= b['u'], f"neuf: verso mesuré avec le dos Pokémon ({b['s']}, ± {b['u'] / 10})")
+    pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades')
+    # 2ᵉ photo, carte tournée : le nouveau moteur lit la carte à l'endroit, rien à retourner
+    pg.evaluate("GC.step='r';gcDraw()"); st = pg.locator('[data-gc2nd="f"]').count(); s.check(st == 1, 'neuf: recto en limite → 2ᵉ photo proposée')
+    if st:
+        pg.click('[data-gc2nd="f"]'); pg.wait_for_selector('[data-gc2ndno]'); shoot(neo_shot(pg, 55, 48, turn=True)); pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades')
+        m = pg.evaluate('GC.f.avg'); s.check(m and abs(m['s'][0] - 550) <= 15 and m['u'] * 10 < r['u'], f"neuf: 2ᵉ photo tournée d'un demi-tour → moyenne juste, marge plus petite ({m})")
+    pg.click('[data-gcsave]'); pg.wait_for_selector('.sh', timeout=15000); g = pg.evaluate("collection.find(e=>e.uid==='u1').gc")
+    s.check(sorted(g['f']) == ['lr', 'tb', 'u'] and sorted(g['b']) == ['lr', 'tb', 'u'], f"neuf: forme des données enregistrées inchangée ({g['f']})")
+    # photo de biais : même alerte qu'avant, puis la mesure du nouveau moteur, marquée
+    open_check(s, pg, 'u1'); shoot(neo_shot(pg, 50, 50, persp=0.2), '[data-gcskewgo],#gcFd'); s.check(pg.locator('[data-gcskewgo]').count() == 1, 'neuf: photo de biais → alerte gardée')
+    if pg.locator('[data-gcskewgo]').count(): pg.click('[data-gcskewgo]'); pg.wait_for_selector('#gcFd'); s.check(face('f').get('sk') is True and T('gc_sk_mark') in pg.inner_text('#gcBox'), 'neuf: de biais → mesure marquée')
+    # secours : l'ancien parcours (les 4 coins), sans message d'erreur
+    def fallback(uid, js, why, verso=False):
+        pg.evaluate('()=>{closeModal();Object.assign(NEO,{off:false,noimg:false,err:null,wait:null})}'); open_check(s, pg, uid); pg.evaluate(js)
+        if verso: pg.evaluate("GC.step='b';gcDraw()")
+        shoot(neo_shot(pg, 52, 50, verso=verso)); s.check(pg.locator('#gcCorners .cg-cv').count() == 1 and pg.locator('.gc-err').count() == 0, f'neuf: {why} → ancien parcours (coins), sans message d\'erreur')
+    fallback('u1', '()=>{NEO.off=true}', 'hors ligne'); fallback('u1', '()=>{NEO.noimg=true}', 'image officielle illisible'); fallback('u1', "()=>{NEO.err='autre'}", 'carte non trouvée')
+    fallback('u1', '()=>{GC_WAIT.cv=200;NEO.wait=new Promise(()=>{})}', 'téléchargement trop long'); pg.evaluate('GC_WAIT.cv=30000')
+    fallback('u1', '()=>{window.__e=lfEdges;lfEdges=(...a)=>{const r=__e(...a);r.cotes.b.vu=false;r.cotes.b.bord=null;r.tb=null;return r}}', 'un bord non visible'); pg.evaluate('lfEdges=__e;1')
+    fallback('u1', '()=>{lfEdges=(...a)=>{const r=__e(...a);r.cotes.b.w=r.cotes.b.cadre=r.tb=r.u.tb=null;return r}}', 'carte sans cadre imprimé'); pg.evaluate('lfEdges=__e;1')
+    n = pg.evaluate('NEO.load'); fallback('u2', '()=>{}', 'carte Magic'); s.check(T('gc_dl') not in pg.inner_text('#gcBox') and pg.evaluate('NEO.load') == n, 'neuf: Magic → OpenCV jamais demandé')
+    fallback('u3', '()=>{}', 'verso japonais', verso=True); s.check(pg.evaluate('NEO.load') == n, 'neuf: verso japonais → OpenCV jamais demandé')
+    pg.evaluate('()=>{closeModal();NEO.err=null}'); open_check(s, pg, 'u3'); shoot(neo_shot(pg, 52, 50)); s.check(pg.locator('#gcFd').count() == 1, 'neuf: recto japonais → mesuré')
+    # floue : refusée comme avant, même quand la carte est trouvée
+    pg.evaluate('()=>closeModal()'); open_check(s, pg, 'u1'); im = Image.open(io.BytesIO(neo_shot(pg, 50, 50))).filter(ImageFilter.GaussianBlur(9)); o = io.BytesIO(); im.save(o, 'PNG'); shoot(o.getvalue())
+    s.check(T('gc_err_blur') in pg.inner_text('#gcBox'), 'neuf: photo floue toujours refusée')
+    # lot 14c-2 : blanc au milieu de la carte en main. Vrai reflet (l'image officielle n'est pas blanche là) refusé comme avant ; blanc imprimé mesuré
+    white = neo_shot(pg, 50, 50, glare=True); pg.evaluate('closeModal()'); open_check(s, pg, 'u1'); shoot(white)
+    s.check(pg.evaluate('GC.err') == 'glare' and T('gc_err_glare') in pg.inner_text('#gcBox'), 'neuf: vrai reflet au milieu de la carte → toujours refusé')
+    pg.evaluate('()=>{closeModal();NEO.img=NEO.blanc}'); open_check(s, pg, 'u1'); shoot(white); hot = pg.evaluate('GC.p.f?.hot')
+    s.check(pg.locator('#gcFd').count() == 1 and hot == 0, f'neuf: blanc imprimé sur la carte → mesurée, pas « reflet » (blanc inexpliqué : {hot})'); pg.evaluate('NEO.img=null')
+    # lot 14c-2 : photos du vendeur (Wishlist), même moteur ; résultat toujours « indicatif », ancien parcours en secours
+    pg.evaluate("()=>{closeModal();LS.set('pf_gc_cv',0);NEO.load=0}"); open_check(s, pg, 'u4')
+    def sold(png): pg.set_input_files('#gcGal', upload(png)); pg.wait_for_selector('#gcFd,#gcCorners .cg-cv,.gc-err', timeout=30000); pg.wait_for_timeout(100)
+    s.check(T('gc_dl') in pg.inner_text('#gcBox') and pg.evaluate('NEO.load') == 0, 'neuf: vendeur, premier usage → téléchargement annoncé, rien de chargé en ouvrant la fenêtre')
+    sold(neo_shot(pg, 55, 48)); r = face('f') if pg.locator('#gcFd').count() else {'step': None, 's': [0, 0], 'u': 0}; txt = pg.inner_text('#gcBox')
+    s.check(r['step'] == 'fn' and abs(r['s'][0] - 550) <= r['u'] and abs(r['s'][1] - 480) <= r['u'], f"neuf: photo du vendeur → mesurée sans coins ni lignes ({r['s']}, ± {r['u'] / 10})")
+    s.check(T('gc_reimp') in txt and T('gc_retake') not in txt, 'neuf: vendeur → « Importer une autre photo », pas « Reprendre une photo »')
+    if r['step']:
+        pg.click('[data-gcnext]'); pg.wait_for_selector('[data-gcskip]'); s.check(T('gc_dl') not in pg.inner_text('#gcBox'), 'neuf: vendeur, téléchargement annoncé une seule fois')
+        sold(neo_shot(pg, 47, 53, verso=True)); s.check(pg.evaluate("GC.step==='bn'&&NEO.urls.at(-1)==='icons/dos-pokemon.webp'"), 'neuf: vendeur, verso mesuré avec le dos Pokémon')
+        pg.click('[data-gcnext]'); pg.wait_for_selector('.gc-grades'); s.check(T('gc_ind_d') in pg.inner_text('.gc-ind') and pg.locator('[data-gc2nd]').count() == 0, 'neuf: vendeur → « indicatif », pas de 2ᵉ photo')
+        pg.click('[data-gcsave]'); pg.wait_for_selector('.sh', timeout=15000); g = pg.evaluate("collection.find(e=>e.uid==='u4').gc")
+        s.check(g['p'] is True and g['st'] == 'check' and sorted(g['f']) == ['lr', 'tb', 'u'], f'neuf: vendeur → données inchangées, marquées photos du vendeur ({g})')
+    pg.evaluate('()=>{closeModal();NEO.off=true}'); open_check(s, pg, 'u4'); sold(neo_shot(pg, 52, 50))
+    s.check(pg.locator('#gcCorners .cg-cv').count() == 1 and pg.locator('.gc-err').count() == 0, "neuf: vendeur hors ligne → ancien parcours (coins), sans message d'erreur"); pg.evaluate('NEO.off=false')
+    # fenêtre fermée pendant le téléchargement, puis rouverte : l'ancienne photo ne revient pas
+    pg.evaluate('()=>{closeModal();NEO.wait=new Promise(r=>{NEO.go=r})}'); open_check(s, pg, 'u1'); pg.set_input_files('#gcFile', upload(neo_shot(pg, 50, 50))); pg.wait_for_function('NEO.wait&&GC.busy')
+    pg.wait_for_timeout(600); open_check(s, pg, 'u1'); pg.evaluate('NEO.go()'); pg.wait_for_timeout(1200)
+    s.check(pg.evaluate("GC.step==='f'&&!GC.busy&&!GC.f") and pg.locator('[data-gcphoto]').count() == 1, 'neuf: fermée pendant la mesure → rien ne revient dans la nouvelle fenêtre')
+    pg.evaluate('closeModal()'); s.errors(pg, 'neuf'); ctx.close()
+
 def parcours(s, only):
     P = s.patch
     coll = [entry(1), entry(2), entry(3, grade={'co': 'PSA', 'g': '10', 'cert': '1'}), entry(4), entry(5)]
@@ -1204,13 +1300,14 @@ def donnees(s):
     s.errors(pg, 'donnees'); ctx.close()
 
 # textes conditionnels de la vérification : chacun doit apparaître au moins une fois dans les écrans ci-dessous
-COND = ['scan_nocard', 'gc_skew_q', 'gc_sk_mark', 'gc_dist', 'gc_ccc', 'gc_dist_pf', 'gc_wish_go', 'gc_wish_intro', 'gc_ind', 'gc_ind_d', 'gc_pf_f', 'gc_pf_b', 'gc_imp_f', 'gc_imp_b',
+COND = ['scan_nocard', 'gc_skew_q', 'gc_sk_mark', 'gc_dist', 'gc_ccc', 'gc_dist_pf', 'gc_wish_go', 'gc_wish_intro', 'gc_ind', 'gc_ind_d', 'gc_pf_f', 'gc_pf_b', 'gc_imp_f', 'gc_imp_b', 'gc_reimp',
         'gc_seller_t', 'gc_seller_1', 'gc_seller_2', 'gc_seller_3', 'gc_seller_4', 'gc_copy', 'gc_cmp_pred', 'gc_cmp_noscale', 'gc_cmp_got', 'gc_cmp_add', 'gc_cmp_d0', 'gc_cmp_up', 'gc_cmp_dn',
         'gc_cmp_avg', 'gc_cmp_s_up', 'gc_cmp_s_dn', 'gc_cmp_s_0', 'gc_cmp_few', 'gc_white_ok_f', 'gc_white_nv', 'gc_2nd', 'gc_2nd_d', 'gc_2nd_tip', 'gc_2nd_done', 'gc_2nd_unstable',
         'gc_sk_short', 'gc_sum', 'gc_sum_need_b', 'gc_live_leg', 'gc_nb_f', 'gc_nb_b', 'gc_need_b', 'gc_by_f', 'gc_by_b', 'gc_by_fb', 'gc_lim',
         'gc_below', 'gc_fna', 'gc_bgs_sub', 'gc_white_ok', 'gc_white_ko',
         'gc_white_na', 'gc_ex', 'gc_nex', 'gc_yes', 'gc_miss', 'gc_na', 'gc_unk', 'gc_remind_b', 'gc_noback_q', 'gc_err_blur', 'gc_err_glare', 'gc_err_cut', 'gc_err_small',
-        'gc_err_read', 'gc_err_heic', 'gc_err_etui', 'gc_err_recule', 'gc_checked_on', 'gc_badge_cand', 'gc_badge_check', 'gc_not_measured', 'gc_nb_short', 'gc_intro', 'gc_redo', 'gc_border_d', 'gc_hand_mark']
+        'gc_err_read', 'gc_err_heic', 'gc_err_etui', 'gc_err_recule', 'gc_checked_on', 'gc_badge_cand', 'gc_badge_check', 'gc_not_measured', 'gc_nb_short', 'gc_intro', 'gc_redo', 'gc_border_d', 'gc_hand_mark',
+        'gc_found', 'gc_found_d', 'gc_key_edge', 'gc_key_frame', 'gc_fix', 'gc_why_neo', 'gc_dl', 'gc_dl_busy', 'gc_nb_lines']
 OVER = """()=>{const m=document.querySelector('.modal')||document.body,R=m.getBoundingClientRect(),bad=[];
   const ov=document.getElementById('ov');if(ov&&ov.scrollWidth>ov.clientWidth+1)bad.push('fenêtre qui défile de côté');
   if(m.scrollWidth>m.clientWidth+1)bad.push('fenêtre plus large que l’écran');
@@ -1258,12 +1355,15 @@ def ecrans(s):
             pg.evaluate("u=>{closeModal();openEntry(u)}", 'u9'); pg.wait_for_selector('[data-gcgo="u9"]'); look('fiche wishlist')
             pg.click('[data-gcgo="u9"]'); pg.wait_for_selector('#gcBox [data-gcgal]'); look('photos du vendeur : recto')
             pg.evaluate("GC.step='b';gcDraw()"); look('photos du vendeur : verso'); pg.evaluate("GC.step='r';gcDraw()"); look('photos du vendeur : résultat vide')
-            pg.evaluate("GC.step='b';gcDraw()"); pg.set_input_files('#gcGal', upload(fpng)); after_photo(pg); pg.evaluate("GC.b.dist=true;gcDraw()"); look('photos du vendeur : bords courbés (lignes)')
+            pg.evaluate("GC.step='b';gcDraw()"); pg.set_input_files('#gcGal', upload(fpng)); pg.wait_for_selector('#gcCorners .cg-cv'); look('photos du vendeur : coins'); after_photo(pg); pg.evaluate("GC.b.dist=true;gcDraw()"); look('photos du vendeur : bords courbés (lignes)')
             for uid in ('u2', 'u3', 'u4', 'u1'):
                 pg.evaluate('u=>{closeModal();openEntry(u)}', uid); pg.wait_for_selector(f'[data-gcgo="{uid}"]'); look(f'fiche {uid}')
             pg.click('[data-gcgo]'); pg.wait_for_selector('#gcBox'); look('recto (consignes)')
             # temps 1 : carte trouvée, puis photo sans carte (fond uni) → « Carte non trouvée », rectangle par défaut
+            pg.evaluate("GC.busy=true;gcDraw()"); look('téléchargement'); pg.evaluate("GC.busy=false;gcDraw()")
             pg.set_input_files('#gcFile', upload(fpng)); pg.wait_for_selector('#gcCorners .cg-cv'); look('coins (carte trouvée)')
+            neo_on(pg); pg.click('[data-gcretake]'); pg.set_input_files('#gcFile', upload(neo_shot(pg, 55, 50))); pg.wait_for_selector('#gcFd')
+            pg.evaluate("GC.f.why=[{k:'neo'}];GC.f.sk=true;gcDraw()"); look('nouveau moteur : carte trouvée'); pg.evaluate("NEO.err='autre'")
             pg.click('[data-gcretake]'); send(pg, photo(card_img()[0], size=0.0001), corners=False); look('coins (carte non trouvée)')
             pg.click('[data-gcretake]'); send(pg, photo(card_img(55, 50, seed=5)[0], persp=0.3, seed=5), skew='stop'); look('photo de biais')
             pg.click('[data-gcskewgo]'); pg.wait_for_selector('#gcCv'); look('lignes (face de biais)')
@@ -1276,6 +1376,7 @@ def ecrans(s):
             pg.set_input_files('#gcGal', {'name': 'IMG_1.HEIC', 'mimeType': 'image/heic', 'buffer': b'\x00\x00\x00\x18ftypheic' + bytes(64)})
             pg.wait_for_function("document.querySelector('.gc-err')?.textContent.includes('HEIC')"); look('photo HEIC (galerie)')
             send(pg, photo(card_img(borderless=True, seed=9)[0])); look('recto sans bordure')
+            pg.evaluate("GC.f.manual=true;gcDraw()"); look('recto sans bordure, lignes à placer'); pg.evaluate("GC.f.manual=false;gcDraw()")
             pg.click('[data-gcnbskip]'); pg.click('[data-gcskip]'); pg.wait_for_selector('.gc-grades'); look('résultat sans recto ni verso')
             pg.click('[data-gcsave]'); look('verso redemandé')
             pg.click('[data-gcgob]'); send(pg, bpng); look('verso (lignes)')
@@ -1391,8 +1492,8 @@ SABOTAGES = {
     'reflet bord perdu': {'js': [("if(g&&g<=41*GC_SATMAX){for(let c=0;", "if(0){for(let c=0;")], 'only': 'refletbord'},
     'reflet bord muet':  {'js': [("return GC_SIDES.filter(k=>f[k]-lo>GC_GSIDE.min);", "return[];")], 'only': 'refletbord'},
     'reflet bordure blanche': {'js': [("if(GC_SIDES.some(k=>auto?.bc?.[k]&&lum(auto.bc[k].bc)>GC_WLIGHT))return[];", "")], 'only': 'refletbord'},
-    'reflet vendeur refusé': {'js': [("if(q.glare>GC_GLARE&&!opt.photo)", "if(q.glare>GC_GLARE)")], 'only': 'refletbord'},
-    'reflet accepté':    {'js': [('if(q.glare>GC_GLARE)return{err:\'glare\',q};', '')], 'only': 'photo'},
+    'reflet vendeur refusé': {'js': [("if(q.glare>GC_GLARE&&!opt.photo&&", "if(q.glare>GC_GLARE&&")], 'only': 'refletbord'},
+    'reflet accepté':    {'js': [("if(q.glare>GC_GLARE&&!opt.photo&&!(opt.hot<=GC_HOT))return{err:'glare',q};", '')], 'only': 'photo'},
     'sans bordure chiffré': {'js': [('const nb=Object.values(s).some(x=>!x);', 'const nb=false;')], 'only': 'sansbordure'},
     'clavier inopérant': {'js': [('ev.preventDefault();set(k,F.L[k]+d);paint()};', 'ev.preventDefault()};')], 'only': 'parcours'},
     'pastille absente':  {'js': [(':!opts.wish&&gcSt(e)?gcBadge(e.gc):\'\'}', ":''}")], 'only': 'parcours'},
@@ -1429,6 +1530,13 @@ SABOTAGES = {
     'inclinaison fausse': {'js': [('const GC_FOV=66;', 'const GC_FOV=40;')], 'only': 'zoneverte'},
     'zone verte ignorée': {'js': [('if(gcTilt(C,w,h)>GC_GUIDE.tilt||gcSkew(C).bad)', 'if(gcSkew(C).bad)')], 'only': 'zoneverte'},
     'fourchette cachée':  {'js': [(' <span class="gc-pm">${gcPm(gcU(m))}</span>`:extra}', '`:extra}')], 'only': 'camera'},
+    'neuf sans vendeur': {'js': [("const gcRefs=(e,f)=>!e||", "const gcRefs=(e,f)=>!e||GC?.mode!=='main'||")], 'only': 'neuf'},
+    'neuf blanc imprimé': {'js': [("&&!white(x,y))hot++", ")hot++")], 'only': 'neuf'},
+    'neuf reflet accepté': {'js': [("const GC_HOT=0.004,", "const GC_HOT=1,")], 'only': 'neuf'},
+    'neuf débranché':    {'js': [("r=N||gcFind(", "N=null;r=gcFind(")], 'only': 'neuf'},
+    'neuf sans secours': {'js': [("if(b.lr==null||b.tb==null)return null;", "")], 'only': 'neuf'},
+    'neuf retourné':     {'js': [("x=>B.neo?x:100-x", "x=>100-x")], 'only': 'neuf'},
+    'neuf revenant':     {'js': [("if(GC!==mine)return;   // fenêtre", "// fenêtre"), ("  if(GC!==mine)return;\n  GC.busy=false;", "  if(!GC)return;\n  GC.busy=false;")], 'only': 'neuf'},
     'texte coupé':       {'css': '.gc-fh span{white-space:nowrap;overflow:hidden;max-width:40px;display:inline-block}', 'only': 'ecrans'},
 }
 

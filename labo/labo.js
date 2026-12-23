@@ -1,7 +1,7 @@
 'use strict';
 /* ============ Labo de gradation (RETEX 2, étape 0, 20 déc. 2026 ; brief docs/briefs/retex-2.md) ============
    Page de test à part (labo.html, reliée à rien dans l'app) : plusieurs photos d'un coup, chacune passée dans LE MÊME moteur que
-   « Vérifier pour la gradation » (js/cardgeom.js, js/gradation.js : chargés depuis index.html avec leur ?v=, aucune copie de code),
+   « Vérifier pour la gradation » (js/cardgeom.js, js/gradation.js, js/trouver.js, js/bord.js : chargés depuis index.html avec leur ?v=, aucune copie de code),
    verdicts « contour / lignes » en un tap, correction à la main avec les outils de l'app (cgCornerEditor, éditeur des lignes de
    gcEditorBind) qui donne la valeur de référence, bilan, export JSON (mesures et verdicts, jamais de photo).
    Chemin d'une photo, comme gcPhoto → coins validés tels quels → gcCornersOk → gcMeasureStep dans l'app :
@@ -9,7 +9,7 @@
    des coins) → gcSkew → gcMeasure → lignes automatiques, ratios gcRatio, marge u. tests/labo_t.py vérifie l'égalité avec l'app. */
 
 const LB={mode:'photo',rows:[],busy:false,ver:''};
-const LB_ENGINE=/^(i18n\.js|js\/etat\.js|js\/cardgeom\.js|js\/gradation\.js)$/;   // ce que le moteur et ses outils utilisent
+const LB_ENGINE=/^(i18n\.js|js\/etat\.js|js\/cardgeom\.js|js\/gradation\.js|js\/trouver\.js|js\/bord\.js)$/;   // ce que le moteur et ses outils utilisent
 
 // fichiers du moteur, avec la version que la page de l'app nomme (même cache que l'app sur un téléphone où elle est installée)
 async function lbBoot(){
@@ -20,7 +20,7 @@ async function lbBoot(){
     const css=(html.match(/<link rel="stylesheet" href="(styles\.css[^"]*)"/)||[])[1];
     if(css){const l=document.createElement('link');l.rel='stylesheet';l.href=css;document.head.insertBefore(l,document.head.querySelector('link'))}
     const srcs=[...html.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1]).filter(s=>LB_ENGINE.test(s.split('?')[0]));
-    if(srcs.length!==4)throw new Error('moteur introuvable dans index.html ('+srcs.length+'/4)');
+    if(srcs.length!==6)throw new Error('moteur introuvable dans index.html ('+srcs.length+'/6)');
     for(const s of srcs)await new Promise((ok,ko)=>{const e=document.createElement('script');e.src=s;e.onload=ok;e.onerror=()=>ko(new Error(s));document.body.appendChild(e)});
   }catch(e){st.textContent='Moteur non chargé : '+e.message;return}
   st.remove();lbShell();
