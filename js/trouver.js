@@ -6,7 +6,7 @@
    3. contrôles : quadrilatère convexe, proportions, points répartis sur la carte, ressemblance de l'image redressée.
    Les coins sont ceux de l'IMPRESSION (l'image officielle reportée sur la photo), pas la découpe : ils ne donnent jamais un centrage (10b).
    OpenCV (≈ 4 Mo compressés) n'est chargé qu'à la première recherche, jamais à l'ouverture ; sw.js le garde ensuite (hors ligne).
-   Utilisé par le labo (labo/trouver.js) ; l'écran de gradation s'en servira à partir du lot 14c. */
+   Utilisé par l'écran de gradation (gcNeo, js/gradation.js, lot 14c) et par le labo (labo/trouver.js). */
 
 // changer de version : la même dans sw.js (OPENCV), vérifié par tests/sw_t.py
 const LF_SRC='https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.11.0-release.1/dist/opencv.js';

@@ -39,7 +39,7 @@ await Promise.all(Array.from({ length: 8 }, async () => {
     } catch (_) { errors++ }
   }
 }));
-h['dos-pokemon'] = await print(fs.readFileSync('labo/dos-pokemon.webp'));
+h['dos-pokemon'] = await print(fs.readFileSync('icons/dos-pokemon.webp'));
 for (const id in u) if (!h[id]) delete u[id];
 const sorted = Object.fromEntries(Object.entries(h).sort(([x], [y]) => x < y ? -1 : 1));
 fs.writeFileSync(OUT, JSON.stringify({ v: 1, h: sorted, u }).replace(/","/g, '",\n"') + '\n');

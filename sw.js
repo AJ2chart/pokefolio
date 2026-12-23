@@ -5,7 +5,7 @@
 // The app's code and styles are in versioned files (js/*.js, boot.js, i18n.js, icons.js, styles.css ?v=…, named in the page by
 // <script src> and <link rel="stylesheet">): a cached page is only replaced once the files it names are cached, so an offline
 // launch never finds a page without its code or its styles.
-const CACHE = 'gleamvault-v21';
+const CACHE = 'gleamvault-v22';
 // OpenCV (gradation, js/trouver.js, about 4 MB compressed): kept from its first use, in a cache of its own so that a new CACHE number
 // does not download it again. Its name must not start with « gleamvault- »: js/demarrage.js takes the first such cache as the app's.
 const OPENCV = 'https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.11.0-release.1/dist/opencv.js', OPENCV_CACHE = 'gv-opencv-4.11.0-release.1';
@@ -76,7 +76,8 @@ self.addEventListener('fetch', e => {
       e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => { if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(req, copy))); } return res; })));
       return;
     }
-    if (url.pathname.includes('/scelle-svg/')) {   // dessins des produits scellés : gardés dès la 1re vue, pour le hors ligne
+    // dessins des produits scellés, dos Pokémon (gradation) : gardés dès la 1re vue, pour le hors ligne
+    if (url.pathname.includes('/scelle-svg/') || url.pathname.endsWith('/icons/dos-pokemon.webp')) {
       e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
         if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(req, copy))); }
         return res;

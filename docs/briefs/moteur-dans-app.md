@@ -93,3 +93,23 @@ Lot 12 : supprimer les règles de l'ancien moteur devenues inutiles. Lot 13 : se
 - **Ce que ça donne pour le verdict** : sur les 33 rectos, 3 « compatibles » PSA 10 et 26 à 29 « en limite » (selon le seuil 55/45 ou 60/40 encore à confirmer). C'est surtout la marge des étuis. À avoir en tête en 14c : la 2ᵉ photo (moyenne) et le conseil « sors la carte de l'étui » deviennent le vrai moyen d'obtenir une réponse nette.
 - **Pour la 14c** : marge d'une face = `gcUcap(Math.max(u.lr, u.tb))` (garder une marge par sens ne change aucun résultat du banc, donc pas de changement des données). Reste à écrire la raison d'une marge large à l'écran (`gcWhy`).
 - Tests : `python3 tests/trouver_mesure.py`, parties `comparer`, `marge` et `synth` ; fautes volontaires `accord` et `rival`.
+
+### 14c-1 — le parcours depuis une fiche (23 déc. 2026, pas publiée)
+- **Parcours** : photo → « Mesure en cours » → carte redressée, bord (trait plein) et cadre (pointillés), centrage et marge → Continuer. « Corriger à la main » ouvre les 4 lignes, posées sur la même mesure ; de là, « Retour aux coins » repasse par l'ancien moteur.
+- **Bord courbé** : dessiné courbe. Les coins sont le croisement des 4 bords, et les largeurs de bordure mesurées deviennent les 4 lignes : même chiffre sur les deux écrans.
+- **Premier usage** : téléchargement annoncé avant la photo, lancé quand on touche « Photo » ou « Importer » (jamais en ouvrant la fenêtre), puis message d'attente. Au bout de 30 s, ancien parcours ; le téléchargement continue pour la photo suivante.
+- **Secours sans message** : hors ligne, image officielle illisible, carte non trouvée, bord non visible, carte sans cadre, verso japonais, Magic, One Piece.
+- **Choix de Claude, à confirmer** : Pokémon seulement. Le brief laissait le recto Magic possible, mais aucune photo Magic n'est au banc pour le vérifier.
+- **Inchangé** : biais, flou, reflet, blanchiment, verdict, données enregistrées (`MIN_VERSION` aussi). 2ᵉ photo : le nouveau moteur lit la carte à l'endroit même tournée, la moyenne en tient compte.
+- **Bordure non trouvée par l'ancien moteur** : dit clairement, et la position de départ des lignes n'est « pas une mesure ».
+
+| Les 36 photos par l'écran de l'app | Résultat |
+|---|---|
+| Mesurées sans rien placer | 33 |
+| Centrage hors de sa marge | 0 |
+| Refusées | 1 floue (verso OBF), 1 « reflet » (verso du Noctali) |
+| Ancien parcours | 1 (Chochodile, bas non visible) |
+| Temps par photo | ≈ 1 s en médiane sur le serveur ; téléphone à mesurer en 14d |
+
+- **Pour la 14c-2** : photos du vendeur (`gcRefs` n'accepte que `GC.mode` `'main'`). Le « reflet » du Noctali est le blanc imprimé de la Pokéball : en photos du vendeur, ce contrôle ne bloque déjà plus ; à décider pour la carte en main.
+- Tests : `python3 tests/gradation_t.py --only neuf` (hors ligne) et `python3 tests/trouver_mesure.py --only app` (vrai moteur).

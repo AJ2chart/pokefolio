@@ -3,7 +3,7 @@
    Le calcul est celui de l'app (js/trouver.js, js/bord.js, chargés par labo/labo.js) : aucune copie ici. */
 
 const LE_NOM={l:'gauche',r:'droite',t:'haut',b:'bas'};
-const LF_API='https://api.tcgdex.net/v2/fr/cards',LF_DOS={id:'dos-pokemon',name:'Dos Pokémon',url:'labo/dos-pokemon.webp'};
+const LF_API='https://api.tcgdex.net/v2/fr/cards',LF_DOS={id:'dos-pokemon',name:'Dos Pokémon',url:'icons/dos-pokemon.webp'};
 // carte sans image sur TCGdex (promos MEP…) : image de secours de l'app, même règle que scrydexId (js/interface.js) sans ses exceptions
 function lfScrydex(id){
   const m=/^(.+)-([^-]+)$/.exec(id);if(!m||/^30th/.test(m[1]))return null;
