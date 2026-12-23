@@ -5,7 +5,10 @@
 // The app's code and styles are in versioned files (js/*.js, boot.js, i18n.js, icons.js, styles.css ?v=…, named in the page by
 // <script src> and <link rel="stylesheet">): a cached page is only replaced once the files it names are cached, so an offline
 // launch never finds a page without its code or its styles.
-const CACHE = 'gleamvault-v20';
+const CACHE = 'gleamvault-v22';
+// OpenCV (gradation, js/trouver.js, about 4 MB compressed): kept from its first use, in a cache of its own so that a new CACHE number
+// does not download it again. Its name must not start with « gleamvault- »: js/demarrage.js takes the first such cache as the app's.
+const OPENCV = 'https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.11.0-release.1/dist/opencv.js', OPENCV_CACHE = 'gv-opencv-4.11.0-release.1';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const LIBS = /^https:\/\/(cdn\.jsdelivr\.net\/npm\/(@supabase\/supabase-js@2[\d.]*\/|tesseract\.js@5[\d.]*\/dist\/tesseract\.min\.js)|cdnjs\.cloudflare\.com\/ajax\/libs\/Chart\.js\/|fonts\.googleapis\.com\/css2|fonts\.gstatic\.com\/)/;
 
@@ -38,7 +41,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== OPENCV_CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -73,7 +76,8 @@ self.addEventListener('fetch', e => {
       e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => { if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(req, copy))); } return res; })));
       return;
     }
-    if (url.pathname.includes('/scelle-svg/')) {   // dessins des produits scellés : gardés dès la 1re vue, pour le hors ligne
+    // dessins des produits scellés, dos Pokémon (gradation) : gardés dès la 1re vue, pour le hors ligne
+    if (url.pathname.includes('/scelle-svg/') || url.pathname.endsWith('/icons/dos-pokemon.webp')) {
       e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
         if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(req, copy))); }
         return res;
@@ -81,6 +85,13 @@ self.addEventListener('fetch', e => {
       return;
     }
     e.respondWith(caches.match(req).then(hit => hit || fetch(req)));
+    return;
+  }
+  if (req.url === OPENCV) {   // exact version, never changes: no refresh in the background
+    e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
+      if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(OPENCV_CACHE).then(c => c.put(req, copy)).catch(() => {})); }
+      return res;
+    })));
     return;
   }
   if (LIBS.test(req.url)) { e.respondWith(staleWhileRevalidate(e, req, req)); return; }

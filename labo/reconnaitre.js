@@ -3,7 +3,7 @@
    1. candidates : empreinte d'image du scan (tools/phash.mjs, tables hashes/ + labo/empreintes.json pour les promos), calculée tout autour du
       contour trouvé par le moteur actuel, donc même un peu faux (lqNear) ; le texte ne sert pas, il est illisible sous plastique ;
    2. secours, si rien n'est prouvé : empreinte calculée à toutes les places et tailles possibles dans la photo, sans contour (lqAll) ;
-   3. preuve : chaque candidate est cherchée par son illustration (lfFind, labo/trouver.js) ; seule une carte acceptée là est annoncée.
+   3. preuve : chaque candidate est cherchée par son illustration (lfFind, js/trouver.js) ; seule une carte acceptée là est annoncée.
    Aucune carte acceptée → « non reconnue », recherche à la main. */
 
 // max : grand côté de la photo réduite ; marge : photo gardée autour du contour ; near / all : candidates vérifiées, par lots

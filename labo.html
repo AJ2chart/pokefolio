@@ -9,8 +9,8 @@
 <title>Labo de gradation · Gleamvault</title>
 <!-- Labo de gradation (RETEX 2, étape 0, 20 déc. 2026) : page de test à part, reliée à rien dans l'app. labo/labo.js lit la version
      de index.html et charge les mêmes fichiers que l'app (même moteur, aucune copie). Aucune photo ne quitte l'appareil.
-     labo/trouver.js (lot 10a) : carte trouvée par son illustration ; OpenCV et images officielles chargés seulement à la demande.
-     labo/bord.js (lot 10b) : vrai bord de la carte autour de cette position, et centrage.
+     labo/trouver.js (lot 10a) : carte trouvée par son illustration (calcul : js/trouver.js) ; OpenCV et images officielles chargés seulement à la demande.
+     js/bord.js (lot 10b) : vrai bord de la carte autour de cette position, et centrage.
      labo/reconnaitre.js (lot 10c) : carte reconnue sans rien taper (empreintes hashes/ et labo/empreintes.json, puis illustration). -->
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="stylesheet" href="labo/labo.css">
@@ -22,7 +22,6 @@
   <p id="lbLoad" role="status">Chargement du moteur…</p>
 </main>
 <script src="labo/trouver.js"></script>
-<script src="labo/bord.js"></script>
 <script src="labo/reconnaitre.js"></script>
 <script src="labo/labo.js"></script>
 </body>

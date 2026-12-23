@@ -1,9 +1,9 @@
-# Carte trouvée par son illustration (labo/trouver.js, lot 10a ; brief docs/briefs/tri-gradation.md). Demande le réseau la première fois
+# Carte trouvée par son illustration (js/trouver.js, lot 10a ; brief docs/briefs/tri-gradation.md). Demande le réseau la première fois
 # (OpenCV depuis npm, images officielles depuis TCGdex, gardés dans $GV_TROUVER, /tmp/gv-trouver par défaut) : hors de tout.sh.
 #   bonnes  : chaque photo de tests/photos/retex2/ dont la carte a une image officielle (cartes.json) est trouvée, coins à ≤ 2,5 % de la
 #             référence quand il y en a une (seuil du brief : 2 % sur 90 % des photos, affiché dans le bilan)
 #   fausses : chaque photo contre toutes les autres cartes, plus des pièges (même Pokémon, même cadre) : aucune acceptée
-#   bords   : (avec bonnes) vrai bord de chaque côté (labo/bord.js, lot 10b) à ≤ 0,2 mm de bords.json, un bord non visible jamais chiffré ;
+#   bords   : (avec bonnes) vrai bord de chaque côté (js/bord.js, lot 10b) à ≤ 0,2 mm de bords.json, un bord non visible jamais chiffré ;
 #             centrage comparé aux lignes placées à la main (pour information, références à ± 2 points environ)
 #   synth   : cartes fabriquées, découpe décalée d'une valeur connue, sur table claire, table sombre et cadre noir d'étui : retrouvée à
 #             ≤ 0,15 mm (un bord déduit de l'image officielle donnerait toujours 0) ; bord effacé → « non visible »
@@ -12,8 +12,12 @@
 #   comparer: (lot 10d) ancien moteur (celui de l'app, photos du vendeur) et nouveau, sur les 36 photos, face aux mêmes références lues à
 #             l'aveugle (centrage.json) : coins, écart du bord en mm, centrage signé (côté gauche, côté haut) en points, temps ; tableau
 #             complet affiché, alerte si le nouveau moteur recule sous les niveaux du 22 déc. 2026 (COMP) ou ne bat plus l'ancien
+#             et marge ± (lot 14b) : aucune erreur de centrage au-delà d'elle, jamais serrée sur les 3 bas d'étui illisibles à l'œil
+#   marge   : (lot 14b) mêmes photos abîmées (VAR : réduites, sombres, ternes) : le centrage reste dans la marge ± annoncée, sauf MARGE_KO (connu)
+#   app     : (lot 14c) chaque photo par l'écran de l'app (index.html, protection CSP active), avec le vrai moteur : carte trouvée sans coins ni
+#             lignes, même centrage que js/bord.js seul ; photo refusée (floue, reflet) seulement si elle est dans APP_KO ; temps complet
 #   labo    : par les vrais boutons, avec la protection CSP active : chercher, choisir, résultat affiché et exporté ; dos Pokémon
-#   python3 tests/trouver_mesure.py [--only bonnes|fausses|synth|reco|comparer|labo] [--selftest]     (≈ 2 min, 4 navigateurs à la fois)
+#   python3 tests/trouver_mesure.py [--only bonnes|fausses|synth|reco|comparer|marge|app|labo] [--selftest]     (≈ 2,5 min, 4 navigateurs à la fois)
 import base64, collections, functools, hashlib, http.server, io, json, os, re, subprocess, sys, tarfile, threading, urllib.error, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); DIR = f'{HERE}/photos/retex2'
 CACHE = os.environ.get('GV_TROUVER', '/tmp/gv-trouver'); A = sys.argv[1:]
@@ -26,8 +30,8 @@ TRAPS = ['me02.5-295', 'me02.5-277', 'me02.5-152', 'me02.5-294', '30th-149', '30
          'neo2-32', 'neo2-20', 'me01-188', 'sv08-238']
 GOOD = sorted({c for c in CARDS.values() }); ALL = GOOD + TRAPS
 if arg('--sabote') == 'seuils': ALL = TRAPS   # selftest : les pièges suffisent
-path = lambda c: f'{CACHE}/{c}.webp' if c != 'dos-pokemon' else f'{ROOT}/labo/dos-pokemon.webp'
-SRC = open(f'{ROOT}/labo/trouver.js', encoding='utf-8').read(); BORD = open(f'{ROOT}/labo/bord.js', encoding='utf-8').read()
+path = lambda c: f'{CACHE}/{c}.webp' if c != 'dos-pokemon' else f'{ROOT}/icons/dos-pokemon.webp'
+SRC = open(f'{ROOT}/js/trouver.js', encoding='utf-8').read(); BORD = open(f'{ROOT}/js/bord.js', encoding='utf-8').read()
 RECO = open(f'{ROOT}/labo/reconnaitre.js', encoding='utf-8').read()
 RECO_KO = {'dracaufeu-obf-recto-toploader-capture.jpg', 'dracaufeu-obf-recto-toploader.webp', 'dracolosse-asc-recto-presentoir.webp'}   # reflets holo : « non reconnue »
 MEME = {('30th-c-003', 'ex11-11')}
@@ -38,6 +42,8 @@ SABOTE = {'seuils': ('trouver', 'okPts:150,okLike:0.58,okCells:15', 'okPts:0,okL
           'contour': ('reconnaitre', 'const g=LQ.marge,H=cgHomography(C,1,1);if(!H)', 'const g=LQ.marge,H=cgHomography(C,1,1);if(1)', 'reco'),
           'preuve': ('reconnaitre', 'filter(r=>!r.F.err)', 'filter(r=>r.F.like!=null)', 'reco'),
           'cadre': ('bord', "w=vu&&s.F?s.F-s.E.e:null", "w=vu&&s.F?s.F:null", 'comparer'),
+          'accord': ('bord', 'Math.max(Math.abs(A.E.e+B.E.e),', 'Math.max(0,', 'comparer'),
+          'rival': ('bord', 'return Math.max(0,...L);', 'return 0;', 'marge'),
           'officielle': ('bord', "e:(p.a-x)/LE.K}", "e:0}", 'synth')}
 
 def prepare():
@@ -68,7 +74,7 @@ def online(r, u, H):   # carte ou image d'une candidate : prise en ligne une seu
         open(f'{f}.{os.getpid()}', 'wb').write(b); os.replace(f'{f}.{os.getpid()}', f)
     r.fulfill(body=open(f, 'rb').read(), content_type='application/json' if 'api.' in u else 'image/webp', headers=H)
 
-def page(pw, csp=False, net=False):
+def page(pw, csp=False, net=False, app=None):
     class Q(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Q, directory=ROOT)); threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -80,7 +86,7 @@ def page(pw, csp=False, net=False):
     def router(r):
         u = r.request.url
         if u.startswith(o):
-            if SAB and u.endswith(f'/labo/{SABOTE[SAB][0]}.js'):
+            if SAB and u.split('?')[0].endswith(('/labo/' if SABOTE[SAB][0] == 'reconnaitre' else '/js/') + SABOTE[SAB][0] + '.js'):
                 f, a, b, _ = SABOTE[SAB]; src = {'trouver': SRC, 'bord': BORD, 'reconnaitre': RECO}[f]; assert src.count(a) == 1, a
                 return r.fulfill(content_type='application/javascript', body=src.replace(a, b))
             return r.continue_()
@@ -95,6 +101,9 @@ def page(pw, csp=False, net=False):
             return r.fulfill(json=[{'id': f'me02.5-{n}', 'localId': n, 'name': 'Méga-Dracolosse-ex', 'image': im(n)} for n in ('152', '290', '295')]
                              + [{'id': 'mep-102', 'localId': '102', 'name': 'Victini'}], headers=H)
         r.abort()
+    if app is not None:   # l'app elle-même, avec une collection
+        pg.add_init_script(f"localStorage.setItem('pf_tour','1');localStorage.setItem('pf_news','99');localStorage.setItem('pf_settings','{{\"lang\":\"fr\",\"lastRefresh\":9e12}}');localStorage.setItem('pf_collection',{json.dumps(json.dumps(app))})")
+        pg.route('**/*', router); pg.goto(o + '/index.html#collection'); pg.wait_for_function("!document.getElementById('splash')"); return pg
     pg.route('**/*', router); pg.goto(o + '/labo.html'); pg.wait_for_selector('[data-lbadd]'); return pg
 
 def part(i, n):   # un quart des photos : bonne carte et toutes les autres
@@ -144,10 +153,78 @@ def compare(i, n):   # un quart des photos, dans les deux moteurs ; coordonnées
         for f in sorted(CARDS)[i::n]:
             out.append({'f': f, **pg.evaluate("""async([u,f,b])=>{const B=await(await fetch(u)).blob(),bm=await createImageBitmap(B),{a,o}=await lbAnalyze(new File([B],f,{type:B.type}),'photo');
               const k=o.w/bm.width,P=L=>L?L.map(([x,y])=>[x/k,y/k]):null,ro=await px('data:;base64,'+b),R=lfRef(ro),x=lfFind(o,R),N={err:x.err||null,C:P(x.C),ms:x.ms};lfFree(R);
-              if(!x.err){const e=lfEdges(o,x.H,leRef(ro));N.ms+=e.ms;N.w=Object.fromEntries(LE_S.map(s=>[s,e.cotes[s].w]));N.bord=Object.fromEntries(LE_S.map(s=>[s,P(e.cotes[s].bord)]))}
+              if(!x.err){const e=lfEdges(o,x.H,leRef(ro));N.ms+=e.ms;N.u=e.u;N.w=Object.fromEntries(LE_S.map(s=>[s,e.cotes[s].w]));N.bord=Object.fromEntries(LE_S.map(s=>[s,P(e.cotes[s].bord)]))}
               const L=a.L;return{old:{err:a.err||null,nb:!!a.nb,C:a.err?null:P(a.C),ms:a.ms,w:a.err||a.nb?null:{l:L.il-L.ol,r:L.or-L.ir,t:L.it-L.ot,b:L.ob-L.ib}},neuf:N}}""",
               [f'tests/photos/retex2/{f}', f, base64.b64encode(open(path(CARDS[f]), 'rb').read()).decode()])})
     print('@@' + json.dumps(out))
+
+# photos abîmées : [taille, filtre, qualité JPEG] ; MARGE_KO : bas du scan du Noctali, le vrai bord y disparaît, son ombre (0,7 mm plus loin) reste
+VAR = {'demi': [.5, 'none', .85], 'tiers': [.3, 'none', .8], 'sombre': [1, 'brightness(.45)', .8], 'terne': [.6, 'contrast(.6) blur(1px)', .8]}
+MARGE_KO = {('noctali-verso-scan-capture.jpg', 'H/B')}
+def marge(i, n):   # un quart des photos, chacune abîmée de 4 façons
+    from playwright.sync_api import sync_playwright
+    out = []
+    with sync_playwright() as pw:
+        pg = page(pw)
+        pg.evaluate("async()=>{await lfLoad();window.gvImg=async u=>{const i=new Image();i.src=u;await i.decode();return i}}")
+        for f in sorted(CARDS)[i::n]:
+            out += pg.evaluate("""async([u,f,b,V])=>{const i=await gvImg(u),ro=cgPixels(await gvImg('data:;base64,'+b),GC_MAXPX),R=lfRef(ro),B=leRef(ro),L=[];
+              for(const[v,[k,flt,q]]of Object.entries(V)){const c=document.createElement('canvas');c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);
+                const x=c.getContext('2d');x.imageSmoothingQuality='high';x.filter=flt;x.drawImage(i,0,0,c.width,c.height);
+                const o=cgPixels(await gvImg(c.toDataURL('image/jpeg',q)),GC_MAXPX),r=lfFind(o,R);if(r.err){L.push({f,v,err:r.err});continue}
+                const e=lfEdges(o,r.H,B);L.push({f,v,u:e.u,w:Object.fromEntries(LE_S.map(s=>[s,e.cotes[s].w]))})}
+              lfFree(R);return L}""", [f'tests/photos/retex2/{f}', f, base64.b64encode(open(path(CARDS[f]), 'rb').read()).decode(), VAR])
+    print('@@' + json.dumps(out))
+
+share = lambda a, b: 100 * a / (a + b) if a and b and a > 0 and b > 0 else None
+def truth(R):   # centrage lu à l'aveugle (centrage.json) : part de la gauche et du haut, None si illisible
+    g = {}
+    for k in 'lrtb': d = [c - b for b, c in zip(R[k]['bord'], R[k]['cadre']) if None not in (b, c)]; g[k] = sum(d) / len(d) if d else None
+    return {'G/D': share(g['l'], g['r']), 'H/B': share(g['t'], g['b'])}
+def spread(r, want):   # [(erreur ou None, marge ±, sens)] des mesures chiffrées
+    got = {'G/D': (share(r['w']['l'], r['w']['r']), r['u']['lr']), 'H/B': (share(r['w']['t'], r['w']['b']), r['u']['tb'])}
+    return [(None if want[x] is None else abs(g - want[x]), u, x) for x, (g, u) in got.items() if g is not None]
+def around(L, check):
+    REF = json.load(open(f'{DIR}/centrage.json', encoding='utf-8'))['photos']; bad = []; U = []; n = 0
+    for r in L:
+        if r.get('err'): continue
+        for e, u, x in spread(r, truth(REF[r['f']])):
+            U.append(u); n += e is not None
+            if e is not None and e > u: (print(f"INFO marge: {r['f']} {x} {r['v']} · erreur {e:.1f}, marge {u} (connu)") if (r['f'], x) in MARGE_KO else bad.append(f"{r['f']} {x} {r['v']} {e:.1f} > {u}"))
+    U.sort(); U = U or [None]; check(n >= 235 and not bad, f'marge: {n} mesures sur photos abîmées, aucune hors de sa marge ± (médiane {U[len(U) // 2]}) ' + ' ; '.join(bad)[:600])
+
+# photos du banc que l'app refuse, carte en main (raison) ; NB : le banc est fait de photos d'annonces et de captures d'écran
+APP_KO = {'dracaufeu-obf-verso-capture.jpg': 'blur', 'noctali-verso-scan-capture.jpg': 'glare', 'etuis/18-chochodile-toploader.jpg': 'ancien parcours'}   # blanc de la Pokéball ; bas invisible
+def appli(i, n):   # un quart des photos, par l'écran « Vérifier pour la gradation »
+    from playwright.sync_api import sync_playwright
+    out = []; F = sorted(CARDS)[i::n]
+    def carte(k, c):
+        s, l = ('sv03', '125') if c == 'dos-pokemon' else c.rsplit('-', 1)
+        img = {} if s in ('mep', '30th-c') else {'image': f'https://assets.tcgdex.net/fr/{serie(s)}/{s}/{l}'}
+        return {'uid': f'u{k}', 'cardId': f'{s}-{l}', 'lang': 'fr', 'name': 'Carte', 'setId': s, 'setName': 'x', 'localId': l, 'official': 100, 'status': 'owned', 'qty': 1, 'variant': 'normal', 'cond': 'NM', 'added': 1, **img}
+    with sync_playwright() as pw:
+        pg = page(pw, csp=True, net=True, app=[carte(k, CARDS[f]) for k, f in enumerate(F)])
+        for k, f in enumerate(F):
+            face = 'b' if CARDS[f] == 'dos-pokemon' else 'f'
+            pg.evaluate('([u,s])=>{closeModal();gcOpen(u);GC.step=s;gcDraw();window.__t=performance.now()}', [f'u{k}', face])
+            pg.set_input_files('#gcFile', f'{DIR}/{f}'); pg.wait_for_function("!GC.busy&&!document.querySelector('.gc-busy')&&document.querySelector('#gcFd,#gcCorners .cg-cv,.gc-err,[data-gcskewgo]')", timeout=90000)
+            ms = pg.evaluate('Math.round(performance.now()-__t)'); sk = pg.locator('[data-gcskewgo]').count() > 0
+            if sk: pg.click('[data-gcskewgo]'); pg.wait_for_selector('#gcFd,#gcCv,.gc-err')
+            if '--shots' in A and pg.locator('#gcFd').count(): pg.screenshot(path=f"{arg('--shots')}/{f.replace('/', '-').rsplit('.', 1)[0]}.png")
+            out.append({'f': f, 'sk': sk, 'ms': ms, **pg.evaluate("k=>({step:GC.step,err:GC.err,s:GC[k]?gcRatio(GC[k].L).s:null,u:GC[k]?.u,why:(GC[k]?.why||[]).map(w=>w.k)})", face)})
+        out[-1]['errs'] = pg.errs
+    print('@@' + json.dumps(out))
+def judge_app(L, check):
+    REF = json.load(open(f'{DIR}/centrage.json', encoding='utf-8'))['photos']; bad = []; ko = {}; first = []
+    for r in sorted(L, key=lambda r: r['f']):
+        if r['step'] not in ('fn', 'bn'): ko[r['f']] = r['err'] or 'ancien parcours'; continue
+        w = truth(REF[r['f']]); first.append(r['ms'])
+        for x, g in zip(('G/D', 'H/B'), r['s']):
+            if w[x] is not None and abs(g / 10 - w[x]) > r['u'] + .1: bad.append(f"{r['f']} {x} {g / 10} (vrai {w[x]:.1f} ± {r['u']})")
+    first.sort(); print(f"INFO app: {len(first)}/{len(L)} mesurées sans rien placer, {sum(r['sk'] for r in L)} alertes de biais ; {first[len(first) // 2]} ms (médiane), {first[-1]} ms (max), 4 navigateurs à la fois ; autres : {ko}")
+    check(not bad, 'app: centrage affiché dans la marge ± ' + ' ; '.join(bad)[:600])
+    check(ko == APP_KO, f'app: photos non mesurées = celles connues ({ko})')
+    e = [x for r in L for x in r.get('errs', []) if 'Failed to load resource' not in x]; check(not e, 'app: aucune erreur ni blocage CSP ' + ' | '.join(e)[:400])
 
 # niveaux atteints le 22 déc. 2026 par le nouveau moteur : cotes = mesures de centrage chiffrées, med et p3 = écart médian (points) et part à ≤ 3 points,
 # coins = part des photos à ≤ 2 %, mm = écart médian du bord
@@ -157,13 +234,12 @@ def versus(L, check):
     from retex2_t import homog, cerr
     REF = json.load(open(f'{DIR}/centrage.json', encoding='utf-8'))['photos']; T = (0.2, 0.5, 0.8); K = {'l': (0, 3), 'r': (1, 2), 't': (0, 1), 'b': (3, 2)}
     S = {m: {'cent': [], 'mm': [], 'coins': [], 'ms': [], 'err': 0, 'nb': 0} for m in ('old', 'neuf')}
-    mean = lambda v: float(np.mean(v)) if v else None; part = lambda a, b: 100 * a / (a + b) if a and b and a > 0 and b > 0 else None
+    mean = lambda v: float(np.mean(v)) if v else None; part = share; M_ = []
     for r in sorted(L, key=lambda r: r['f']):
         R = REF[r['f']]; M = np.linalg.inv(homog(R['repere'])); inv = lambda p: (lambda q: q[:2] / q[2])(M @ [p[0], p[1], 1])
         dep = lambda k, p: p[0] if k == 'l' else 63 - p[0] if k == 'r' else p[1] if k == 't' else 88 - p[1]   # profondeur (mm) d'un point, depuis le côté k
         along = lambda k, p: p[1] / 88 if k in 'lr' else p[0] / 63
-        gap_ = {k: mean([c - b for b, c in zip(R[k]['bord'], R[k]['cadre']) if None not in (b, c)]) for k in 'lrtb'}
-        want = {'G/D': part(gap_['l'], gap_['r']), 'H/B': part(gap_['t'], gap_['b'])}
+        want = truth(R); M_ += [(*x, r['f']) for x in spread(r['neuf'], want)] if not r['neuf']['err'] else []
         full = all(None not in R[k]['bord'] for k in 'lrtb'); TC = None
         if full:   # vrais coins : droites passant par les trois points lus de chaque côté
             D = {k: np.polyfit(T, R[k]['bord'], 1) for k in 'lrtb'}; A = homog(R['repere']); TC = []
@@ -194,7 +270,11 @@ def versus(L, check):
         print(f"INFO comparer, {nom} : coins à ≤ 2 % {sum(x <= 2 for x in c)}/{len(c)} (≤ 1 % : {sum(x <= 1 for x in c)}) ; bord : écart médian {o['mm']:.2f} mm, ≤ 0,3 mm {sum(x <= 0.3 for x in mm)}/{len(mm)} côtés ; centrage chiffré {len(d)}/{n}, "
               f"écart médian {o['med']:.1f} pt, ≤ 3 pt {sum(x <= 3 for x in g)}/{len(d)} ; {s['err']} refusées, {s['nb']} sans bordure ; {ms[len(ms) // 2]} ms (médiane), {ms[-1]} ms (max) ; plus grands : "
               + ', '.join(f'{x[1]} {x[2]} {x[0]:.1f}' for x in d[:-7:-1]))
-    o, a = out['neuf'], out['old']
+    o, a = out['neuf'], out['old']; us = sorted(m[1] for m in M_); out_ = [f'{f} {x} {e:.1f} > {u}' for e, u, x, f in M_ if e is not None and e > u]; blind = [u for e, u, _, _ in M_ if e is None]
+    print(f"INFO marge ± : médiane {us[len(us) // 2]}, quart le plus net ≤ {us[len(us) // 4]}, max {us[-1]} ; au plus près : " + ', '.join(f'{f} {x} {e:.1f} pour ± {u}' for e, u, x, f in sorted((m for m in M_ if m[0] is not None), key=lambda m: -m[0] / m[1])[:3]))
+    check(not out_, f'comparer: aucune erreur de centrage au-delà de la marge ± ({len(M_) - len(blind)} mesures) ' + ' ; '.join(out_))
+    check(len(blind) == 3 and min(blind) >= 4, f'comparer: bas des étuis illisibles à l\'œil, jamais une marge serrée ({blind})')
+    check(us[len(us) // 2] <= 4.5 and us[len(us) // 4] <= 3, 'comparer: marge ± encore utile sur les photos nettes')
     check(o['cotes'] >= COMP['cotes'] and o['med'] <= COMP['med'] and o['p3'] >= COMP['p3'], f"comparer: centrage du nouveau moteur au niveau du 22 déc. ({o['cotes']} mesures, médiane {o['med']:.2f}, ≤ 3 pt {o['p3']:.0%})")
     check(o['coins'] >= COMP['coins'] and o['mm'] <= COMP['mm'], f"comparer: position et bord au niveau du 22 déc. (coins {o['coins']:.0%}, bord {o['mm']:.2f} mm)")
     check(o['coins'] > a['coins'] and o['cotes'] > a['cotes'] and o['mm'] < a['mm'], "comparer: le nouveau moteur bat l'ancien (coins, bord, nombre de mesures)")
@@ -232,10 +312,10 @@ def synth(check):   # découpe connue : l'image officielle glisse de (dx, dy) mm
                             ['data:;base64,' + base64.b64encode(open(path(c), 'rb').read()).decode(), photo(c, dx, dy, f, eff)])
             if r.get('err'): check(False, f'synth: {c} {f} non trouvée'); continue
             e = {k: v['e'] if v['vu'] else None for k, v in r['cotes'].items()}; name = f"synth: {c}, découpe décalée de {dx:+} / {dy:+} mm, fond {f}"
-            if eff: check(e['r'] is None and r['lr'] is None and r['tb'] is not None, f'{name}, côté droit effacé → non visible, pas de G/D ({e})'); continue
+            if eff: check(e['r'] is None and r['lr'] is None and r['u']['lr'] is None and r['tb'] is not None, f'{name}, côté droit effacé → non visible, pas de G/D ({e})'); continue
             want = {'l': -dx, 'r': dx, 't': -dy, 'b': dy}; F = r['F']; w = max(F[0] + dx, F[1] - dx) / (F[0] + F[1]) * 100
-            check(all(e[k] is not None and abs(e[k] - want[k]) <= 0.15 for k in 'lrtb') and r['lr'] and abs(r['lr'] / 10 - w) <= 2,
-                  name + ' → ' + ' '.join(f"{k} {'—' if e[k] is None else format(e[k], '+.2f')}" for k in 'lrtb') + f" · G/D {(r['lr'] or 0) / 10} (vrai {w:.1f})")
+            check(all(e[k] is not None and abs(e[k] - want[k]) <= 0.15 for k in 'lrtb') and r['lr'] and abs(r['lr'] / 10 - w) <= min(2, r['u']['lr']),
+                  name + ' → ' + ' '.join(f"{k} {'—' if e[k] is None else format(e[k], '+.2f')}" for k in 'lrtb') + f" · G/D {(r['lr'] or 0) / 10} ± {r['u']['lr']} (vrai {w:.1f})")
 
 def ui(check):
     from playwright.sync_api import sync_playwright
@@ -295,6 +375,20 @@ def main():
             if p.returncode or '@@' not in o: check(False, 'reco: un navigateur du banc a échoué : ' + o[-300:])
             else: L += json.loads(o.split('@@')[1])
         judge(L, check)
+    if only in (None, 'marge'):
+        L = []
+        for p in [subprocess.Popen([sys.executable, __file__, '--margepart', str(i)] + A, stdout=subprocess.PIPE, text=True) for i in range(4)]:
+            o = p.communicate()[0]
+            if p.returncode or '@@' not in o: check(False, 'marge: un navigateur du banc a échoué : ' + o[-300:])
+            else: L += json.loads(o.split('@@')[1])
+        around(L, check)
+    if only in (None, 'app'):
+        L = []
+        for p in [subprocess.Popen([sys.executable, __file__, '--apppart', str(i)] + A, stdout=subprocess.PIPE, text=True) for i in range(4)]:
+            o = p.communicate()[0]
+            if p.returncode or '@@' not in o: check(False, 'app: un navigateur du banc a échoué : ' + o[-300:])
+            else: L += json.loads(o.split('@@')[1])
+        if L: judge_app(L, check)
     if only in (None, 'comparer'):
         L = []
         for p in [subprocess.Popen([sys.executable, __file__, '--comppart', str(i)] + A, stdout=subprocess.PIPE, text=True) for i in range(4)]:
@@ -302,7 +396,7 @@ def main():
             if p.returncode or '@@' not in o: check(False, 'comparer: un navigateur du banc a échoué : ' + o[-300:])
             else: L += json.loads(o.split('@@')[1])
         versus(L, check)
-    if only not in ('synth', 'reco', 'labo', 'comparer'):
+    if only not in ('synth', 'reco', 'labo', 'comparer', 'marge', 'app'):
         ps = [subprocess.Popen([sys.executable, __file__, '--part', str(i)] + A, stdout=subprocess.PIPE, text=True) for i in range(4)]
         L = []
         for p in ps:
@@ -333,6 +427,8 @@ def main():
 
 if '--part' in A: part(int(arg('--part')), 4)
 elif '--comppart' in A: compare(int(arg('--comppart')), 4)
+elif '--margepart' in A: marge(int(arg('--margepart')), 4)
+elif '--apppart' in A: appli(int(arg('--apppart')), 4)
 elif '--recopart' in A: reco(int(arg('--recopart')), 4)
 elif '--selftest' in A:   # chaque faute de SABOTE doit être vue par la partie qui la surveille
     from concurrent.futures import ThreadPoolExecutor   # deux fautes à la fois (4 navigateurs chacune) : au-delà, la mémoire manque

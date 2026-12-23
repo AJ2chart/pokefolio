@@ -1076,6 +1076,11 @@ canvas{max-width:100%}
 .gc-btns .linkbtn{min-height:24px}
 .gc-ed{position:relative;justify-self:center;max-width:100%}
 .gc-cv{display:block;touch-action:none;border-radius:10px;max-width:100%;outline-offset:3px}
+.gc-fd{display:block;justify-self:center;max-width:100%;max-height:52vh;border-radius:10px}
+.gc-key{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0}
+.gc-key span{display:inline-flex;align-items:center;gap:6px}
+.gc-key i{width:22px;border-top:3px solid #2ee6c8}
+.gc-key i.fr{border-top:3px dashed #ff4fa3}
 .gc-loupe{position:absolute;border:2px solid var(--accent);border-radius:50%;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.45)}
 .gc-lines{display:flex;flex-wrap:wrap;gap:6px}
 .gc-lines .chip{padding:5px 10px;font-size:12.5px;min-height:28px}

@@ -137,7 +137,10 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 
 ## 14. Gradation : mettre le nouveau moteur dans l'app
 
-- **Préparé le 22 déc. à la demande de l'utilisateur, pas commencé.** À faire avant les lots 12 et 13. **Accord donné par l'utilisateur le 23 déc.** : OpenCV dans l'app, ≈ 4 Mo téléchargés une seule fois, à la première vérification. Commencer par la 14a.
+- **14a faite le 23 déc.**, pas publiée (rien de visible ; publication prévue en 14d) : chiffres du banc identiques, détail dans le RETEX du brief.
+- **14b faite le 23 déc.**, pas publiée (rien de visible) : marge ± calculée par le nouveau moteur, aucune des 68 mesures du banc hors de sa marge ; détail dans le RETEX du brief.
+- **14c coupée en deux. 14c-1 faite le 23 déc.**, pas publiée : depuis une fiche Pokémon, la photo donne le centrage sans coins ni lignes, l'ancien parcours en secours. **Prochaine : 14c-2** (photos du vendeur dans la Wishlist ; reflet au centre du verso, voir le RETEX), puis 14d.
+- **Préparé le 22 déc. à la demande de l'utilisateur.** À faire avant les lots 12 et 13. **Accord donné par l'utilisateur le 23 déc.** : OpenCV dans l'app, ≈ 4 Mo téléchargés une seule fois, à la première vérification.
 - **Objectif** : depuis une fiche, trouver la carte par son illustration et mesurer son centrage sans placer coins ni lignes à la main, bordures argentées et étuis compris.
 - **Brief** : `docs/briefs/moteur-dans-app.md` (à lire en entier), et le RETEX des lots 10a, 10b, 10d dans `docs/briefs/tri-gradation.md`.
 - **Étapes** (une session chacune) : 14a le moteur dans l'app, sans rien changer à l'écran ; 14b la marge ± ; 14c le parcours ; 14d essai sur le téléphone puis publication.

@@ -5,8 +5,12 @@
 # 4b. « Update » stores the new page and all its files (styles.css included) BEFORE reloading (reload blocked in a copy)
 # 5. the new page served by a worker that does not know styles.css (an older worker the browser has not replaced yet, as after an
 #    update made by v-152): the page stores its own missing files once online, so it still opens offline with its styles
-# --selftest: styles.css not kept by the worker, applyUpdate not storing styles.css, page not storing its missing files: each must be caught.
-import functools, http.server, os, re, shutil, sys, tempfile, threading
+# 6. OpenCV (gradation, js/trouver.js; a small stand-in served locally): not downloaded when the app opens, downloaded once at the first use,
+#    then kept: next launch, new cache number of the worker, offline. The address in js/trouver.js and in sw.js is the same.
+# --selftest: OpenCV loaded at opening, not kept, dropped with the old cache, other address in the worker;
+#             styles.css not kept by the worker, applyUpdate not storing styles.css, page not storing its missing files: each must be caught.
+import base64, functools, hashlib, http.server, os, re, shutil, subprocess, sys, tempfile, threading
+from concurrent.futures import ThreadPoolExecutor
 from playwright.sync_api import sync_playwright
 
 ARGS = sys.argv[1:]
@@ -50,6 +54,21 @@ CACHED = "async()=>{const out=[];for(const k of await caches.keys()){const c=awa
 LOOK = """()=>({v:document.querySelector('meta[name=app-version]')?.content,bg:getComputedStyle(document.body).backgroundColor,
   tabs:document.querySelectorAll('#tabbar a').length,tabDisplay:document.getElementById('tabbar')?getComputedStyle(document.getElementById('tabbar')).display:null,
   sheets:[...document.styleSheets].filter(s=>{try{return s.href&&s.href.includes('styles.css')&&s.cssRules.length>100}catch(e){return false}}).length})"""
+
+class Cdn:   # stand-in for jsDelivr: another origin, counts the downloads of OpenCV, never kept by the browser's own cache
+    BODY = b'window.cv={Mat:function(){},standIn:1};'
+    def __init__(self):
+        cdn = self; self.hits = 0
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+            def do_GET(self):
+                if self.path.endswith('/opencv.js'): cdn.hits += 1
+                self.send_response(200 if self.path.endswith('/opencv.js') else 404)
+                for k, v in (('Access-Control-Allow-Origin', '*'), ('Cache-Control', 'no-store'), ('Content-Type', 'application/javascript')): self.send_header(k, v)
+                self.end_headers(); self.wfile.write(cdn.BODY)
+        self.httpd = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.url = f'http://127.0.0.1:{self.httpd.server_port}'
+        self.sri = 'sha384-' + base64.b64encode(hashlib.sha384(self.BODY).digest()).decode()
 
 def run(cur_patches=()):
     fails = []
@@ -146,19 +165,51 @@ def run(cur_patches=()):
         check(wait_cached(pg, [f'styles.css?v={V["cur"]}'], 15000), '5. with an older worker, the page stores its own styles.css in the cache')
         offline(ctx, pg, '5. new page, older worker', V['cur'])
         if pg.errs: check(False, '5: script errors ' + ' | '.join(pg.errs)[:300])
-        ctx.close(); b.close()
+        ctx.close()
+
+        # 6. OpenCV: nothing at opening, one download at the first use, then kept
+        txt = lambda f: open(f'{cur}/{f}', encoding='utf-8').read()
+        src, sri = (re.search(rf"const {k}='([^']+)'", txt('js/trouver.js')).group(1) for k in ('LF_SRC', 'LF_SRI'))
+        check(f"const OPENCV = '{src}'" in txt('sw.js'), '6. OpenCV: same address in js/trouver.js and in sw.js')
+        cdn = Cdn(); jsd = 'https://cdn.jsdelivr.net'
+        ocv = make_copy(cur, patches=[('index.html', jsd, f'{jsd} {cdn.url}'), ('js/trouver.js', jsd, cdn.url), ('js/trouver.js', sri, cdn.sri),
+                                      ('sw.js', f"const OPENCV = '{jsd}", f"const OPENCV = '{cdn.url}")])
+        ocv2 = make_copy(ocv, patches=[('sw.js', f"'gleamvault-v{cache_n}'", f"'gleamvault-v{cache_n + 1}'")])
+        load = "lfLoad().then(()=>LF_CV&&LF_CV.standIn===1,e=>String(e))"
+        ctx, pg = fresh(ocv); open_app(pg); install(pg); open_app(pg); pg.wait_for_timeout(1500)
+        check(cdn.hits == 0, f'6. OpenCV: nothing downloaded when the app opens ({cdn.hits})')
+        got = pg.evaluate(load); check(got is True and cdn.hits == 1, f'6. OpenCV: downloaded at the first use ({got}, {cdn.hits} download)')
+        wait_cached(pg, ['opencv.js'], 5000); open_app(pg); got = pg.evaluate(load); pg.wait_for_timeout(500)
+        check(got is True and cdn.hits == 1, f'6. OpenCV: not downloaded again at the next launch ({got}, {cdn.hits} download(s))')
+        srv.publish(ocv2); pg.evaluate("navigator.serviceWorker.getRegistration().then(r=>r.update())")
+        check(until(pg, f"caches.keys().then(l=>l.includes('gleamvault-v{cache_n + 1}')&&!l.includes('gleamvault-v{cache_n}'))", 20000), '6. (set-up) new cache number in place')
+        app_cache = pg.evaluate("caches.keys().then(l=>l.filter(n=>n.startsWith('gleamvault-')))")
+        check(app_cache == [f'gleamvault-v{cache_n + 1}'], f'6. only the app\'s cache is named gleamvault- (js/demarrage.js takes the first one) {app_cache}')
+        open_app(pg); ctx.set_offline(True); got = pg.evaluate(load)
+        check(got is True and cdn.hits == 1, f'6. OpenCV: still there offline after a new cache number ({got}, {cdn.hits} download(s))')
+        if pg.errs: check(False, '6: script errors ' + ' | '.join(pg.errs)[:300])
+        ctx.close(); b.close(); cdn.httpd.shutdown()
     srv.httpd.shutdown()
-    for d in (cur, nxt, cur_noreload, cur_oldsw): shutil.rmtree(d, ignore_errors=True)
+    for d in (cur, nxt, cur_noreload, cur_oldsw, ocv, ocv2): shutil.rmtree(d, ignore_errors=True)
     return fails
 
 if '--selftest' in ARGS:
-    cases = {'css not kept by the worker': [('sw.js', '|link rel="stylesheet" href', '')],
+    cases = {'OpenCV loaded at opening': [('js/trouver.js', 'const lfFree=', 'setTimeout(()=>lfLoad().catch(()=>{}),0);\nconst lfFree=')],
+             'OpenCV not kept': [('sw.js', 'if (req.url === OPENCV)', 'if (false)')],
+             'OpenCV dropped with the old cache': [('sw.js', ' && k !== OPENCV_CACHE', '')],
+             'OpenCV: other address in the worker': [('sw.js', 'opencv-js@4.11.0-release.1/', 'opencv-js@4.10.0-release.1/')],
+             'css not kept by the worker': [('sw.js', '|link rel="stylesheet" href', '')],
              'applyUpdate without styles': [('js/demarrage.js', '<(?:script src|link rel="stylesheet" href)="([^":]+)"/g', '<script src="([^":]+)"/g')],
              'page not repairing the cache': [('js/demarrage.js', "await c.match(u.href))continue;const r=await fetch(u.href);if(r.ok)await c.put(u.href,r)", "await c.match(u.href)||1)continue;")]}
+    if '--case' in ARGS: sys.exit(1 if run(cases[ARGS[ARGS.index('--case') + 1]]) else 0)   # one sabotage, in its own process
+    def one(name):
+        r = subprocess.run([sys.executable, os.path.abspath(__file__), *ARGS, '--case', name], capture_output=True, text=True)
+        return name, r, re.findall(r'^FAIL (.*)', r.stdout, re.M)
     missed = 0
-    for name, p in cases.items():
-        print(f'--- sabotage: {name}'); f = run(p)
-        print(('caught ' if f else 'MISSED ') + name + (': ' + f[0][:120] if f else '')); missed += not f
+    with ThreadPoolExecutor(3) as ex:   # 3 browsers at once
+        for name, r, f in ex.map(one, cases):
+            if not f and r.returncode: f = ['stopped by an error: ' + (r.stderr.strip().split('\n') or [''])[-1]]   # the bug broke the run itself
+            print(('caught ' if f else 'MISSED ') + name + (': ' + f[0][:120] if f else ''), flush=True); missed += not f
     print('\nsw selftest: ' + ('every sabotage was caught' if not missed else f'{missed} missed')); sys.exit(1 if missed else 0)
 fails = run()
 print(f'\n===== Service worker (sw_t): {len(fails)} problème(s) =====')
