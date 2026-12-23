@@ -77,3 +77,19 @@ Lot 12 : supprimer les règles de l'ancien moteur devenues inutiles. Lot 13 : se
 - Banc avant et après : résultats identiques ligne par ligne sur les six parties (hors temps) : 36/36 cartes trouvées, 0 mauvaise carte acceptée, centrage chiffré 68/69, écart médian 0,8 point, ≤ 3 points sur 65/68.
 - Hors ligne : OpenCV est gardé dans un cache à part (`gv-opencv-…`), sinon chaque nouveau numéro de cache de l'app l'aurait fait retélécharger. Ce nom ne doit pas commencer par `gleamvault-` : `js/demarrage.js` prend le premier cache de ce nom pour celui de l'app. Test : `tests/sw_t.py`, partie 6.
 - **Pour la 14c** : l'image du dos Pokémon est encore dans `labo/` (`LF_DOS`), que `sw.js` ne garde pas : la déplacer pour que le verso marche hors ligne. Pour l'image de secours, utiliser `scrydexId` de l'app (avec ses exceptions), pas `lfScrydex` du labo. `lfFree` est à appeler après chaque image officielle, sinon la mémoire d'OpenCV se remplit.
+
+### 14b — la marge ± (23 déc. 2026, pas publiée)
+- **Où** : `js/bord.js`, `leMarge` (réglages `LE_U`). `lfEdges` rend `u: {lr, tb}`, en points, une marge par sens ; `null` si un bord n'est pas visible. Rien ne change à l'écran.
+- **Ce qui l'élargit** : les deux bords opposés en désaccord avec la taille connue de la carte (le signe commun des plus grosses erreurs), un autre bord plausible tout près de celui retenu, un bord faible, une image petite.
+
+| Banc | Résultat | Seuil |
+|---|---|---|
+| Mesures hors de leur marge | **0 sur 68** (au plus près : 2,3 points pour ± 3,2) | 0 |
+| Marge | médiane ± 3,9 ; quart le plus net ≤ ± 2,5 ; pire ± 12,2 (présentoir) | |
+| Bas des étuis 02, 03, 06 (illisibles) | ± 8,3, ± 5,1, ± 6,7 | jamais serrée |
+| Mêmes photos réduites, sombres ou ternes | 250 mesures : 3 hors marge, toutes sur le bas du verso du Noctali | |
+
+- **Limite connue** (`MARGE_KO` dans le test) : sur ce scan abîmé, le vrai bord disparaît et seule reste son ombre, 0,7 mm plus loin. Rien sur la photo ne le trahit : erreur de 4,7 à 4,9 points pour ± 2,2 à 2,7. Une photo très floue (essai à part, flou de 3 px) sort aussi de sa marge sur un Méga-Dracolosse : le contrôle « photo floue » de l'app reste donc nécessaire en 14c.
+- **Ce que ça donne pour le verdict** : sur les 33 rectos, 3 « compatibles » PSA 10 et 26 à 29 « en limite » (selon le seuil 55/45 ou 60/40 encore à confirmer). C'est surtout la marge des étuis. À avoir en tête en 14c : la 2ᵉ photo (moyenne) et le conseil « sors la carte de l'étui » deviennent le vrai moyen d'obtenir une réponse nette.
+- **Pour la 14c** : marge d'une face = `gcUcap(Math.max(u.lr, u.tb))` (garder une marge par sens ne change aucun résultat du banc, donc pas de changement des données). Reste à écrire la raison d'une marge large à l'écran (`gcWhy`).
+- Tests : `python3 tests/trouver_mesure.py`, parties `comparer`, `marge` et `synth` ; fautes volontaires `accord` et `rival`.

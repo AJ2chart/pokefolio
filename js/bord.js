@@ -125,10 +125,30 @@ function leChoose(S){
     for(const s of[A,B])if(!s.why&&(s===worst||s.E.e*sg>-LE.far))s.why='taille';
   }
 }
+// marge ± d'un sens (G/D ou H/B), en points (lot 14b, 23 déc. 2026) : erreur possible en mm, rapportée à la somme w des deux bordures.
+// - base : lecture normale d'une photo nette ;
+// - désaccord : la taille de la carte est connue. Si les deux bords opposés, ensemble, s'en écartent de t mm, l'un des deux peut porter
+//   tout l'écart : t / 2 sur le centrage. De même si un autre bord plausible (force ≥ rs) est tout près de celui retenu : à moins de ri mm
+//   à l'intérieur (écarté à tort ?), ro mm à l'extérieur (plus loin, c'est l'étui ou l'ombre) ;
+// - bord faible : moins marqué que s0 (bas d'un étui sur fond sombre, illisible à l'œil sur 3 photos du banc) ;
+// - image petite : au-dessous de px pixels par mm, chaque pixel compte davantage.
+// Réglée sur les 36 photos du banc et sur les mêmes photos abîmées (réduites, floues, sombres) : tests/trouver_mesure.py, partie marge.
+const LE_U={base:0.08,s0:0.8,weak:0.4,rs:0.5,ri:0.8,ro:0.5,px:10,res:0.2};
+// écart (mm) entre le bord retenu et l'autre bord plausible le plus éloigné ; 0 : aucun doute
+function leRival(s){
+  const L=s.P.filter(p=>p.s>=LE_U.rs).map(p=>p.e-s.E.e).filter(d=>d<LE_U.ri&&d>-LE_U.ro).map(Math.abs);
+  return Math.max(0,...L);
+}
+function leMarge(A,B,w,ppm){
+  const U=LE_U,mm=U.base+Math.max(Math.abs(A.E.e+B.E.e),leRival(A),leRival(B))/2
+    +U.weak*(Math.max(0,U.s0-A.E.s)+Math.max(0,U.s0-B.E.s))+U.res*Math.max(0,1/ppm-1/U.px);
+  return Math.ceil(1000*mm/w)/10;
+}
 // vrai bord des 4 côtés et centrage ; H : homographie rendue par lfFind (image officielle → photo), R : leRef
-// pts : courbes sur la photo (bord, cadre) ; lr, tb : comme gcRatio, seulement si les deux bords opposés sont visibles
+// bord, cadre : courbes sur la photo ; lr, tb : comme gcRatio, seulement si les deux bords opposés sont visibles ;
+// u : {lr, tb} marge ± de chacun, en points (null comme lui) ; peut dépasser GC_UMAX : à borner avec gcUcap pour l'enregistrer
 function lfEdges(o,H,R){
-  const t0=performance.now(),S={},r={cotes:{},lr:null,tb:null};for(const k of LE_S)S[k]=leSide(o,H,R,k);
+  const t0=performance.now(),S={},r={cotes:{},lr:null,tb:null,u:{lr:null,tb:null}};for(const k of LE_S)S[k]=leSide(o,H,R,k);
   leChoose(S);
   const line=(k,p,add)=>Array.from({length:21},(_,i)=>{const u=i/10-1;return lePoint(H,k,leCurve(p.a,p.b,p.c,u)+add,LE_T0+(LE_T1-LE_T0)*(u+1)/2)});
   for(const k of LE_S){
@@ -136,6 +156,9 @@ function lfEdges(o,H,R){
     r.cotes[k]={vu,why:s.why,e:s.E?s.E.e:null,s:s.E?s.E.s:0,w,bord:vu?line(k,s.E,-LE_O):null,cadre:s.F?line(k,s.d,s.F*LE.K):null};
   }
   const c=r.cotes,pc=(a,b)=>a.w>0&&b.w>0?Math.round(Math.max(a.w,b.w)/(a.w+b.w)*1000):null;
-  r.lr=pc(c.l,c.r);r.tb=pc(c.t,c.b);r.ms=Math.round(performance.now()-t0);
+  r.lr=pc(c.l,c.r);r.tb=pc(c.t,c.b);
+  const at=(k,t)=>lePoint(H,k,0,t),len=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]),ppm=(len(at('l',0),at('l',1))+len(at('r',0),at('r',1)))/176;
+  for(const[k,p,q]of[['lr','l','r'],['tb','t','b']])if(r[k])r.u[k]=leMarge(S[p],S[q],c[p].w+c[q].w,ppm);
+  r.ms=Math.round(performance.now()-t0);
   return r;
 }

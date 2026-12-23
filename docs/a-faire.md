@@ -137,7 +137,8 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 
 ## 14. Gradation : mettre le nouveau moteur dans l'app
 
-- **14a faite le 23 déc.**, pas publiée (rien de visible ; publication prévue en 14d) : chiffres du banc identiques, détail dans le RETEX du brief. **Prochaine : 14b.**
+- **14a faite le 23 déc.**, pas publiée (rien de visible ; publication prévue en 14d) : chiffres du banc identiques, détail dans le RETEX du brief.
+- **14b faite le 23 déc.**, pas publiée (rien de visible) : marge ± calculée par le nouveau moteur, aucune des 68 mesures du banc hors de sa marge ; détail dans le RETEX du brief. **Prochaine : 14c.**
 - **Préparé le 22 déc. à la demande de l'utilisateur.** À faire avant les lots 12 et 13. **Accord donné par l'utilisateur le 23 déc.** : OpenCV dans l'app, ≈ 4 Mo téléchargés une seule fois, à la première vérification.
 - **Objectif** : depuis une fiche, trouver la carte par son illustration et mesurer son centrage sans placer coins ni lignes à la main, bordures argentées et étuis compris.
 - **Brief** : `docs/briefs/moteur-dans-app.md` (à lire en entier), et le RETEX des lots 10a, 10b, 10d dans `docs/briefs/tri-gradation.md`.
