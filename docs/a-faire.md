@@ -153,7 +153,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 - **Brief** : `docs/briefs/import-groupe.md` (à lire en entier).
 - **Étapes** (une session chacune) : 15a « Tout reconnaître » dans le labo (peut se faire tout de suite, sert aux essais du lot 14) ; 15b la reconnaissance dans l'app, rien de visible ; 15c l'écran d'import, maquette d'abord ; 15d essai puis publication.
 - **Ne pas commencer 15b avant** : lot 14 validé par l'utilisateur, et son accord pour utiliser OpenCV (≈ 4 Mo) hors de la gradation.
-- **15a faite le 24 déc.** (labo seulement, pas encore en ligne) : « Tout reconnaître », arrêt et reprise, bilan, marge ± à côté de « Vrai bord » ; 20 photos sur 20, mêmes résultats que ligne par ligne ; détail dans le RETEX du brief. Reste : accord de l'utilisateur pour mettre le labo en ligne.
+- **15a faite le 24 déc.**, **labo en ligne le 24 déc.** : « Tout reconnaître », arrêt et reprise, bilan, marge ± à côté de « Vrai bord » ; 20 photos sur 20, mêmes résultats que ligne par ligne ; détail dans le RETEX du brief. Reste à l'utilisateur : essai sur son téléphone, avec des cartes jamais photographiées si possible.
 - **Critère de fin** : seuils du brief tenus, aucune carte ajoutée sans validation, « Annuler » défait tout le lot, essai validé par l'utilisateur, contrôle complet à 0 point.
 
 ## 13. Gradation : estimer les seuils de centrage de CCC
