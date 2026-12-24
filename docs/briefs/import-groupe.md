@@ -41,7 +41,8 @@ Choisir plusieurs photos de la galerie, laisser l'app reconnaître les cartes, v
 - `labo/empreintes.json` déplacé avec les autres tables et refait par la tâche de nuit : sinon les nouvelles promos ne seraient jamais reconnues.
 - Fin : `tests/trouver_mesure.py --only reco` donne les mêmes chiffres ; l'ouverture de l'app ne télécharge rien de plus.
 
-**15c. L'écran d'import.** Maquette à montrer à l'utilisateur avant de coder.
+**15c. L'écran d'import.** Maquette du 24 déc. (4 écrans) : https://claude.ai/artifact/Y8bSsS9WNjcpC4z7GgaQAa
+- Montrée à l'utilisateur, qui n'a pas demandé de changement. **Deux choix de Claude à lui faire confirmer avant de coder** : la même carte vue sur 2 photos part d'une quantité 2 (avec « Vue sur 2 photos »), et non 1 ; les cartes « À régler » ne bloquent pas l'ajout des cartes sûres.
 - Entrée dans Ajouter, Pokémon : « Importer plusieurs photos ». Téléchargement annoncé avant le premier usage.
 - Pendant : avancement, « Arrêter » (les cartes déjà reconnues restent dans la liste).
 - Liste à vérifier : photo et image officielle côte à côte, nom, numéro, extension, langue, version, quantité − / +, « déjà dans ta Collection × 2 », case pour retirer la ligne.
