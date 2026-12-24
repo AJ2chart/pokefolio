@@ -139,12 +139,21 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 
 - **14a faite le 23 déc.**, pas publiée (rien de visible ; publication prévue en 14d) : chiffres du banc identiques, détail dans le RETEX du brief.
 - **14b faite le 23 déc.**, pas publiée (rien de visible) : marge ± calculée par le nouveau moteur, aucune des 68 mesures du banc hors de sa marge ; détail dans le RETEX du brief.
-- **14c coupée en deux. 14c-1 faite le 23 déc.**, pas publiée : depuis une fiche Pokémon, la photo donne le centrage sans coins ni lignes, l'ancien parcours en secours. **14c-2 faite le 23 déc.**, pas publiée : même mesure avec les photos du vendeur (Wishlist), et le blanc imprimé de la carte n'est plus pris pour un reflet ; détail dans le RETEX du brief. **14d : v-198 publiée le 23 déc.** (contrôle complet à 0 point ; photo automatique du verso corrigée). **Reste à l'utilisateur** : essai sur son téléphone, 5 à 10 cartes dont le Psykokwak, 3 s par photo au plus ; le lot 14 se termine quand il le valide.
+- **14c coupée en deux. 14c-1 faite le 23 déc.**, pas publiée : depuis une fiche Pokémon, la photo donne le centrage sans coins ni lignes, l'ancien parcours en secours. **14c-2 faite le 23 déc.**, pas publiée : même mesure avec les photos du vendeur (Wishlist), et le blanc imprimé de la carte n'est plus pris pour un reflet ; détail dans le RETEX du brief. **14d : v-198 publiée le 23 déc.** (contrôle complet à 0 point ; photo automatique du verso corrigée). **Reste à l'utilisateur** : essai sur son téléphone, 5 à 10 cartes dont le Psykokwak, 3 s par photo au plus ; le lot 14 se termine quand il le valide. **Essai du labo le 24 déc.** (détail dans le RETEX du brief) : 20 cartes sur 20, mais sur les photos du banc ; restent des cartes nouvelles, des versos et la caméra de l'app.
 - **Préparé le 22 déc. à la demande de l'utilisateur.** À faire avant les lots 12 et 13. **Accord donné par l'utilisateur le 23 déc.** : OpenCV dans l'app, ≈ 4 Mo téléchargés une seule fois, à la première vérification.
 - **Objectif** : depuis une fiche, trouver la carte par son illustration et mesurer son centrage sans placer coins ni lignes à la main, bordures argentées et étuis compris.
 - **Brief** : `docs/briefs/moteur-dans-app.md` (à lire en entier), et le RETEX des lots 10a, 10b, 10d dans `docs/briefs/tri-gradation.md`.
 - **Étapes** (une session chacune) : 14a le moteur dans l'app, sans rien changer à l'écran ; 14b la marge ± ; 14c le parcours ; 14d essai sur le téléphone puis publication.
 - **Critère de fin** : seuils du brief tenus sur les 36 photos du banc, ancien moteur en secours dans tous les cas prévus, essai validé par l'utilisateur, contrôle complet à 0 point.
+
+## 15. Import groupé : reconnaître plusieurs cartes d'un coup
+
+- **Préparé le 24 déc. à la demande de l'utilisateur**, après son essai du labo (20 photos importées ensemble, 20 cartes reconnues).
+- **Objectif** : choisir plusieurs photos, vérifier la liste des cartes reconnues, tout ajouter à la Collection en un appui.
+- **Brief** : `docs/briefs/import-groupe.md` (à lire en entier).
+- **Étapes** (une session chacune) : 15a « Tout reconnaître » dans le labo (peut se faire tout de suite, sert aux essais du lot 14) ; 15b la reconnaissance dans l'app, rien de visible ; 15c l'écran d'import, maquette d'abord ; 15d essai puis publication.
+- **Ne pas commencer 15b avant** : lot 14 validé par l'utilisateur, et son accord pour utiliser OpenCV (≈ 4 Mo) hors de la gradation.
+- **Critère de fin** : seuils du brief tenus, aucune carte ajoutée sans validation, « Annuler » défait tout le lot, essai validé par l'utilisateur, contrôle complet à 0 point.
 
 ## 13. Gradation : estimer les seuils de centrage de CCC
 

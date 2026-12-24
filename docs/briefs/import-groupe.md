@@ -1,0 +1,83 @@
+# Gleamvault — brief « Import groupé : reconnaître plusieurs cartes d'un coup » (lot 15)
+
+Écrit le 24 déc. 2026, après l'essai du labo par l'utilisateur sur son téléphone : 20 photos importées ensemble, 20 cartes reconnues. « L'ajout global comme ça c'est incroyable. »
+
+## Objectif
+
+Choisir plusieurs photos de la galerie, laisser l'app reconnaître les cartes, vérifier la liste, puis tout ajouter à la Collection en un appui. D'abord un bouton « Tout reconnaître » dans le labo, utile tout de suite pour les essais du lot 14.
+
+## Ce qui existe
+
+- `labo/reconnaitre.js` : reconnaissance sans rien taper (`lqFind`), une photo à la fois ; bouton par ligne (`lqRun`). Tables : `hashes/pk-fr.json` et `labo/empreintes.json` (cartes FR sans image TCGdex, promos MEP comprises).
+- `labo/labo.js` : import de plusieurs photos (`lbAdd`), lignes traitées l'une après l'autre.
+- `js/trouver.js` : preuve par l'illustration (`lfFind`), OpenCV à la demande (`lfLoad`).
+- `js/scan.js` : `entryFromDetail` (crée l'exemplaire) et `quickAdd` (ajoute ou augmente la quantité, avec « Annuler »). **Même règle de regroupement pour l'import groupé : la mettre en commun, ne pas la recopier.**
+
+| Mesures de départ | Reconnues | Fausse carte annoncée | Temps par photo |
+|---|---|---|---|
+| Banc, 36 photos | 33 | 0 | ≈ 1,2 s (serveur) |
+| Téléphone de l'utilisateur, 20 photos en étui (celles du banc, en 3000 × 4000) | 20 | 0 | 1,7 s en médiane, 3,9 s au pire |
+
+## Limites à respecter dans l'écran
+
+- **La langue n'est pas reconnue** : l'illustration est la même en FR, EN et JA. Elle est choisie pour tout le lot, modifiable carte par carte.
+- **La version n'est pas reconnue** (normale, reverse, holo) : version par défaut de `entryFromDetail`, modifiable avant l'ajout.
+- **Réimpressions à la même illustration** : montrer les autres cartes possibles (`aussi`) et demander de choisir avec le numéro.
+- Une carte par photo. Pokémon seulement (One Piece : images illisibles par le navigateur ; Magic : pas au banc).
+- Une carte japonaise à illustration propre n'est pas dans les tables : « non reconnue ».
+
+## Étapes (une session chacune)
+
+**15a. « Tout reconnaître » dans le labo.** L'app ne change pas. Peut se faire avant la fin du lot 14.
+- Un bouton en haut : traite l'une après l'autre les photos pas encore reconnues, avec « 7 / 20 » et « Arrêter ».
+- Une photo en erreur n'arrête pas les autres ; un second appui reprend celles qui manquent.
+- Bilan en haut : reconnues, non reconnues, temps médian.
+- Afficher la marge ± du nouveau moteur (`lfEdges` la donne déjà dans `u`) à côté de « Vrai bord », et l'ajouter à l'export : elle manque pour juger les essais du lot 14.
+- Fin : 20 photos traitées en un appui, arrêt et reprise testés, mêmes résultats que le bouton de chaque ligne.
+
+**15b. La reconnaissance dans l'app, rien de visible.** Pas avant que l'utilisateur ait validé le lot 14.
+- **Accord à demander d'abord** : OpenCV (≈ 4 Mo, une seule fois) a été accepté le 23 déc. « pour la gradation seulement ». Ici il servirait aussi à l'import groupé, avec ≈ 0,5 Mo d'empreintes.
+- Partie calcul de `labo/reconnaitre.js` déplacée dans `js/`, partie écran laissée dans `labo/` : un seul moteur, aucune copie (comme en 14a).
+- `labo/empreintes.json` déplacé avec les autres tables et refait par la tâche de nuit : sinon les nouvelles promos ne seraient jamais reconnues.
+- Fin : `tests/trouver_mesure.py --only reco` donne les mêmes chiffres ; l'ouverture de l'app ne télécharge rien de plus.
+
+**15c. L'écran d'import.** Maquette à montrer à l'utilisateur avant de coder.
+- Entrée dans Ajouter, Pokémon : « Importer plusieurs photos ». Téléchargement annoncé avant le premier usage.
+- Pendant : avancement, « Arrêter » (les cartes déjà reconnues restent dans la liste).
+- Liste à vérifier : photo et image officielle côte à côte, nom, numéro, extension, langue, version, quantité − / +, « déjà dans ta Collection × 2 », case pour retirer la ligne.
+- La même carte sur plusieurs photos : une seule ligne, quantité additionnée, avec toutes ses photos visibles (ce peut être deux fois la même photo, ou un recto repris).
+- Non reconnue : « Chercher à la main » ou « Ignorer ». Un verso est ignoré et le dit.
+- **Rien n'est ajouté avant « Ajouter les N cartes ».** Ensuite, un seul « Annuler » défait tout le lot.
+- Mémoire : une seule photo décodée à la fois ; ne garder que des vignettes. 50 photos au plus par lot (à ajuster après mesure), avec un message clair au-delà.
+- Hors ligne ou réseau coupé en route : le dire, garder ce qui est déjà reconnu, proposer « Réessayer ».
+
+**15d. Essai et publication.**
+- Essai de l'utilisateur sur son téléphone avec au moins 20 cartes **jamais photographiées**, en étui et hors étui.
+- Contrôle complet à 0 point, puis accord avant `git push` sur `main`.
+
+## Contraintes
+
+- Aucune photo gardée ni envoyée.
+- Aucune donnée existante ne change de forme : import, synchro, export et `MIN_VERSION` inchangés.
+- Le scan d'une carte et l'ajout rapide ne changent pas de comportement.
+- Textes FR et EN, 320 / 412 / 1366 px, Mode Safe (aucun montant).
+
+## Critères de fin
+
+| Mesure | Seuil |
+|---|---|
+| Cartes reconnues sur le banc | ≥ 33 sur 36 |
+| Mauvaise carte annoncée | 0 |
+| Temps par photo sur le téléphone | ≤ 3 s en médiane, hors premier téléchargement |
+| 50 photos de 3000 × 4000 à la suite | sans plantage |
+| « Annuler » | Collection identique à celle d'avant |
+
+Un test permanent par règle de la liste (regroupement, déjà possédée, réimpression, verso, arrêt, réseau coupé, annulation).
+
+## Hors du lot
+
+Le scan à la caméra garde son moteur. Y brancher cette reconnaissance (cartes en étui, full art) serait un lot à part, à décider après la 15b.
+
+## RETEX
+
+(à remplir)
