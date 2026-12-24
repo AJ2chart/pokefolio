@@ -126,10 +126,34 @@ async function lqRun(i){
     await say(LF_CV&&LQ_T?'Recherche de la carte…':'Premier chargement (environ 5 Mo, une seule fois)…');
     await Promise.all([lfLoad(),lqLoad()]);await say('Recherche de la carte…');
     const p=await lbPixels(R.file);if(p.err)throw new Error('photo illisible');
-    const st={},r=await lqFind(p.o,R.q,st),auto={par:st.par,ms:st.ms,n:st.n};
+    const st={},r=await lqFind(p.o,R.q,st),auto={par:st.par,ms:st.ms,n:st.n,ko:st.ko||0};
     R.find=r?{card:{id:r.card.id,name:r.card.name},low:r.card.low||r.card.url,aussi:r.aussi,auto,...r.F,bord:lfEdges(p.o,r.F.H,r.bord)}:{card:null,err:'inconnue',auto};
   }catch(e){R.find={card:null,err:'panne',msg:typeof e==='number'?'erreur OpenCV':e.message}}
-  R.reco=null;if(LB.rows[i]===R)lbRow(i);
+  R.reco=null;if(LB.rows[i]===R){lbRow(i);lbSum()}
+}
+/* ---------- « Tout reconnaître » (lot 15a, 24 déc. 2026) : le bouton de chaque ligne, appuyé pour toutes les photos l'une après l'autre ---------- */
+let LQ_RUN=null;   // en cours : {k, n, stop, load} ; null sinon
+// reste à faire : jamais essayée, ou en erreur (réseau…) ; une photo illisible ou vraiment non reconnue donnerait la même réponse
+const lqTodo=R=>!!R.a&&(!R.find||!!R.find.err&&!/^(read|heic)$/.test(R.a.err||'')&&(R.find.err!=='inconnue'||R.find.auto.ko>0));
+async function lqAllRun(){
+  if(LQ_RUN){LQ_RUN.stop=true;lqBar();return}
+  if(LB.busy)return;
+  const L=LB.rows.filter(lqTodo),n=LB.rows.length,done=n-L.length,run=LQ_RUN={k:0,n,stop:false,load:false};
+  for(const[j,R]of L.entries()){
+    const i=LB.rows.indexOf(R);if(run.stop||i<0)break;   // « Arrêter », ou « Tout effacer » en route
+    if(R.reco||!lqTodo(R))continue;   // déjà lancée ou trouvée par sa ligne entre-temps
+    run.k=done+j+1;run.load=!(LF_CV&&LQ_T);lqBar();await lqRun(i);
+  }
+  LQ_RUN=null;lqBar();
+}
+// bouton et avancement, changés sur place : redessinés, un appui sur « Arrêter » au changement de photo se perdrait
+function lqBar(){
+  const b=document.querySelector('[data-lqall]'),st=document.getElementById('lqSt');if(!b)return;
+  const r=LQ_RUN,n=LB.rows.filter(lqTodo).length,again=LB.rows.some(R=>R.find);
+  b.textContent=r?'⏹ Arrêter':'🎯 Tout reconnaître';b.disabled=r?r.stop:LB.busy||!n;
+  st.textContent=r?`${r.k} / ${r.n} · ${r.stop?'arrêt après cette photo…'
+    :r.load?'premier chargement (environ 5 Mo, une seule fois)…':'recherche de la carte…'}`
+    :n&&again&&!LB.busy?`Reste ${n} photo${n>1?'s':''} à reconnaître : un nouvel appui sur « Tout reconnaître » reprend ici.`:'';
 }
 const lqBtns=R=>R.reco?`<p class="small" role="status"><span class="spin"></span> ${esc(R.reco)}</p>`
   :`<div class="lb-v"><button type="button" class="btn btn-sm" data-lqgo>🎯 Reconnaître la carte</button>

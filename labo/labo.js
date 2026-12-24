@@ -34,8 +34,10 @@ function lbShell(){
       LB.mode===k?'on':''}" data-lbmode="${k}" aria-pressed="${LB.mode===k}">${l}</button>`).join('')}</div>
     <input type="file" accept="image/*" multiple id="lbFiles" hidden>
     <button type="button" class="btn primary" data-lbadd>➕ Importer des photos</button>
+    <button type="button" class="btn" data-lqall disabled>🎯 Tout reconnaître</button>
     <button type="button" class="btn" data-lbexp disabled>⬇️ Exporter (JSON)</button>
     <button type="button" class="linkbtn" data-lbclear>Tout effacer</button></div>
+    <p class="small lq-st" id="lqSt" role="status"></p>
     <p class="small muted lb-drop" id="lbDrop">Sur ordinateur : glisse les photos ici. Le mode choisi s'applique aux photos importées ensuite.</p>
     <section id="lbSum" class="lb-sum" aria-live="polite"></section>
     <ol id="lbList" class="lb-list"></ol>
@@ -45,7 +47,7 @@ function lbShell(){
   inp.onchange=()=>{lbAdd([...inp.files]);inp.value=''};
   m.querySelectorAll('[data-lbmode]').forEach(b=>b.onclick=()=>{LB.mode=b.dataset.lbmode;
     m.querySelectorAll('[data-lbmode]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)})});
-  m.querySelector('[data-lbexp]').onclick=lbExport;
+  m.querySelector('[data-lbexp]').onclick=lbExport;m.querySelector('[data-lqall]').onclick=lqAllRun;
   m.querySelector('[data-lbclear]').onclick=()=>{if(LB.busy)return;LB.rows=[];lbList();lbSum()};
   document.addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('lb-over')});
   document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('lb-over')});
@@ -234,13 +236,19 @@ async function lbFix(i,from){
 }
 
 /* ---------- bilan et export ---------- */
+// cartes reconnues sans rien taper : essayées, reconnues, non reconnues, en erreur, trouvées à la main, temps médian de la recherche
+function lbReco(F){
+  const ms=F.filter(f=>f.auto).map(f=>f.auto.ms),ok=F.filter(f=>!f.err);
+  return{rN:F.length,rOk:ok.filter(f=>f.auto).length,rMain:ok.filter(f=>!f.auto).length,rErr:F.filter(f=>f.err==='panne').length,
+    rKo:F.filter(f=>f.err&&f.err!=='panne').length,rMs:ms.length?Math.round(cgMedian(ms)):null};
+}
 function lbStats(){
   const rs=LB.rows.filter(R=>R.a),c=rs.filter(R=>R.v.c!=null),l=rs.filter(R=>R.v.l!=null),g=rs.map(lbGap).filter(x=>x!=null);
   const gl=rs.filter(R=>lbGap(R)!=null);
   return{n:LB.rows.length,done:rs.length,cOk:c.filter(R=>R.v.c).length,cN:c.length,lOk:l.filter(R=>R.v.l).length,lN:l.length,
     gap:g.length?g.reduce((a,b)=>a+b,0)/g.length:null,gapN:g.length,
     gLr:gl.length?gl.reduce((a,R)=>a+Math.abs(R.a.lr-R.ref.lr)/10,0)/gl.length:null,gTb:gl.length?gl.reduce((a,R)=>a+Math.abs(R.a.tb-R.ref.tb)/10,0)/gl.length:null,
-    err:rs.filter(R=>R.a.err).length};
+    err:rs.filter(R=>R.a.err).length,...lbReco(rs.map(R=>R.find).filter(Boolean))};
 }
 function lbSum(){
   const s=lbStats(),el=document.getElementById('lbSum');if(!el)return;
@@ -249,9 +257,12 @@ function lbSum(){
     <div><span class="small muted">Contours justes</span><b data-lbs="c">${s.cOk}/${s.cN}</b></div>
     <div><span class="small muted">Lignes justes</span><b data-lbs="l">${s.lOk}/${s.lN}</b></div>
     <div><span class="small muted">Écart moyen auto ↔ référence</span><b data-lbs="gap">${s.gap==null?'—':lbN(s.gap)+' pt'}</b>${
-      s.gap==null?'':`<span class="small muted">G/D ${lbN(s.gLr)} · H/B ${lbN(s.gTb)} · ${s.gapN} photo${s.gapN>1?'s':''}</span>`}</div></div>`
+      s.gap==null?'':`<span class="small muted">G/D ${lbN(s.gLr)} · H/B ${lbN(s.gTb)} · ${s.gapN} photo${s.gapN>1?'s':''}</span>`}</div>${s.rN?`
+    <div><span class="small muted">Cartes reconnues</span><b data-lbs="reco">${s.rOk}/${s.rN}</b><span class="small muted" data-lbs="recod">${[
+      `${s.rKo} non reconnue${s.rKo>1?'s':''}`,s.rErr?`${s.rErr} en erreur`:'',s.rMain?`${s.rMain} à la main`:'',
+      s.rMs==null?'':`${lbN(s.rMs/1000)} s par photo (médiane)`].filter(Boolean).join(' · ')}</span></div>`:''}</div>`
     :'<p class="small muted">Aucune photo pour l\'instant.</p>';
-  const ex=document.querySelector('[data-lbexp]');if(ex)ex.disabled=!s.done||LB.busy;
+  const ex=document.querySelector('[data-lbexp]');if(ex)ex.disabled=!s.done||LB.busy;lqBar();
 }
 const lbR=x=>x==null?null:Math.round(x*1000)/1000;
 const lbQ=C=>C?C.map(p=>p.map(lbR)):null;
@@ -265,7 +276,7 @@ function lbData(){
       verdict:{contour:R.v.c,lignes:R.v.l},
       reference:R.ref?{coins:lbQ(R.ref.C),lignes:lbL(R.ref.L),lr:R.ref.lr,tb:R.ref.tb,main:R.ref.manual,coinsMain:!!R.ref.mc,lignesMain:!!R.ref.ml}:null,ecart:lbR(lbGap(R)),
       trouver:R.find?{carte:R.find.card?.id||null,auto:R.find.auto?{par:R.find.auto.par,ms:R.find.auto.ms,verifiees:R.find.auto.n||0}:null,err:R.find.err||null,coins:lbQ(R.find.C),points:R.find.n2??null,ressemblance:R.find.like??null,ms:R.find.ms??null,
-        bord:R.find.bord?{lr:R.find.bord.lr,tb:R.find.bord.tb,ms:R.find.bord.ms,cotes:Object.fromEntries(LE_S.map(k=>{const c=R.find.bord.cotes[k];
+        bord:R.find.bord?{lr:R.find.bord.lr,tb:R.find.bord.tb,u:R.find.bord.u,ms:R.find.bord.ms,cotes:Object.fromEntries(LE_S.map(k=>{const c=R.find.bord.cotes[k];
           return[k,{vu:c.vu,why:c.why||null,ecart:lbR(c.e),net:lbR(c.s),bordure:lbR(c.w)}]}))}:null}:null}})};
 }
 function lbExport(){

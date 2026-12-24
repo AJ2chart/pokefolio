@@ -81,4 +81,10 @@ Le scan à la caméra garde son moteur. Y brancher cette reconnaissance (cartes 
 
 ## RETEX
 
-(à remplir)
+### 15a — « Tout reconnaître » dans le labo (24 déc. 2026)
+- **Fait** : un bouton en haut du labo appelle le bouton de chaque ligne (`lqRun`), une photo après l'autre (`lqAllRun`, `labo/reconnaitre.js`) ; aucune recherche recopiée. « 7 / 20 », « Arrêter » (la photo en cours se termine), bilan « Cartes reconnues ».
+- **Reprise** : un nouvel appui refait les photos jamais essayées ou en erreur (réseau), et celles « non reconnues » dont des images officielles manquaient. Une vraie « non reconnue » ou un fichier illisible n'est pas refait : la réponse serait la même.
+- **Marge ±** de `lfEdges` affichée à côté de « Vrai bord » et exportée (`trouver.bord.u`) ; bilan exporté aussi (`rOk`, `rKo`, `rErr`, `rMain`, `rMs`).
+- **Mesuré** sur les 20 photos d'étuis, vrai moteur, arrêt après la 3e puis reprise : 20 / 20, mêmes cartes, coins, centrages et marges que ligne par ligne ; 2,1 s de recherche par photo en médiane (serveur, deux navigateurs à la fois).
+- **Pour la 15c** : le bouton est modifié sur place, jamais redessiné, sinon un appui sur « Arrêter » au changement de photo se perd. Le verso est « reconnu » comme « Dos Pokémon » : c'est ainsi que l'écran d'import pourra l'ignorer.
+- Tests : `labo_t.py --only tout` (simulé, 8 sabotages), `trouver_mesure.py --only tout` (vrai moteur).

@@ -31,15 +31,15 @@ async function lfRun(i,card){
     try{R.find={card:{id:card.id,name:card.name},...lfFind(p.o,ref)};if(!R.find.err)R.find.bord=lfEdges(p.o,R.find.H,ref.bord)}
     finally{lfFree(ref)}
   }catch(e){R.find={card:{id:card.id,name:card.name},err:'panne',msg:typeof e==='number'?'erreur OpenCV':e.message}}
-  if(LB.rows[i]===R)lbRow(i);
+  if(LB.rows[i]===R){lbRow(i);lbSum()}
 }
 const lfText=F=>F.err?`<b class="gc-ko">${esc(F.msg||LF_ERR[F.err])}</b>`:`<b class="lb-fok">trouvée</b>`;
 const lfHtml=R=>R.find?`<p class="small lb-ref">🎯 ${R.find.card?`${esc(R.find.card.name)} <span class="muted">(${esc(R.find.card.id)})</span> : `:''}${lfText(R.find)}${
   R.find.ms!=null?` <span class="muted">· ${R.find.ms} ms · ${R.find.n2||0} points · ressemblance ${R.find.like??'—'}</span>`:''}</p>${lqHtml(R)}${lfBordHtml(R.find.bord)}`:'';
 // centrage mesuré sur le vrai bord ; un bord non visible : aucun chiffre dans ce sens, et lequel
 function lfBordHtml(b){
-  if(!b)return'';const no=LE_S.filter(k=>!b.cotes[k].vu).map(k=>LE_NOM[k]),nf=LE_S.some(k=>b.cotes[k].vu&&b.cotes[k].w==null);
-  return `<p class="small lb-ref">📐 Vrai bord : G/D <b>${lbPct(b.lr)}</b> · H/B <b>${lbPct(b.tb)}</b> <span class="muted">(essai · ${b.ms} ms)</span>${
+  if(!b)return'';const pm=k=>b[k]==null?'':` <span class="gc-pm">${gcPm(b.u[k])}</span>`,no=LE_S.filter(k=>!b.cotes[k].vu).map(k=>LE_NOM[k]),nf=LE_S.some(k=>b.cotes[k].vu&&b.cotes[k].w==null);
+  return `<p class="small lb-ref">📐 Vrai bord : G/D <b>${lbPct(b.lr)}</b>${pm('lr')} · H/B <b>${lbPct(b.tb)}</b>${pm('tb')} <span class="muted">(essai · ${b.ms} ms)</span>${
     no.length?`<br><b class="gc-ko">Bord non visible : ${no.join(', ')}</b> <span class="muted">(à placer à la main, aucun chiffre)</span>`:''}${
     nf?'<br><span class="muted">Pas de cadre imprimé sur cette carte : centrage non mesurable</span>':''}</p>`;
 }

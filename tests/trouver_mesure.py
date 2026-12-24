@@ -17,7 +17,9 @@
 #   app     : (lot 14c) chaque photo par l'écran de l'app (index.html, protection CSP active), avec le vrai moteur : carte trouvée sans coins ni
 #             lignes (carte en main, puis photos du vendeur, lot 14c-2), même centrage que js/bord.js seul ; photo refusée (floue, reflet) seulement si elle est dans APP_KO ; temps complet
 #   labo    : par les vrais boutons, avec la protection CSP active : chercher, choisir, résultat affiché et exporté ; dos Pokémon
-#   python3 tests/trouver_mesure.py [--only bonnes|fausses|synth|reco|comparer|marge|app|labo] [--selftest]     (≈ 2,5 min, 4 navigateurs à la fois)
+#   tout    : (lot 15a) les 20 photos d'étuis reconnues en un appui sur « Tout reconnaître », arrêt et reprise compris : mêmes réponses que le
+#             bouton de chaque ligne, dans une autre page
+#   python3 tests/trouver_mesure.py [--only bonnes|fausses|synth|reco|comparer|marge|app|labo|tout] [--selftest]     (≈ 2,5 min, 4 navigateurs à la fois)
 import base64, collections, functools, hashlib, http.server, io, json, os, re, subprocess, sys, tarfile, threading, urllib.error, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); DIR = f'{HERE}/photos/retex2'
 CACHE = os.environ.get('GV_TROUVER', '/tmp/gv-trouver'); A = sys.argv[1:]
@@ -358,6 +360,27 @@ def ui(check):
         check(not pg.errs, 'labo: aucune erreur ni blocage CSP ' + ' | '.join(pg.errs)[:400])
         if '--shot' in A: pg.click('[data-lbcancel]'); pg.screenshot(path=arg('--shot'), full_page=True)
 
+def batch(k):   # les mêmes photos par le bouton de chaque ligne (0) ou par « Tout reconnaître » (1), avec un arrêt après la 3e
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        pg = page(pw, csp=True, net=True); F = sorted(f for f in CARDS if f.startswith('etuis/'))
+        pg.set_input_files('#lbFiles', [f'{DIR}/{f}' for f in F]); pg.wait_for_function(f'LB.rows.length==={len(F)}&&LB.rows.every(r=>r.a)&&!LB.busy', timeout=120000)
+        cut = None
+        if k:
+            pg.click('[data-lqall]'); pg.wait_for_function('LB.rows[2].reco', timeout=60000); pg.click('[data-lqall]'); pg.wait_for_function('!LQ_RUN', timeout=60000)
+            cut = pg.evaluate('LB.rows.filter(R=>R.find).length'); pg.click('[data-lqall]'); pg.wait_for_function('!LQ_RUN', timeout=180000)
+        else:
+            for i in range(len(F)): pg.click(f'[data-lbi="{i}"] [data-lqgo]'); pg.wait_for_function(f'LB.rows[{i}].find&&!LB.rows[{i}].reco', timeout=60000)
+        if k and '--shot' in A: pg.screenshot(path=arg('--shot'))
+        R = pg.evaluate("LB.rows.map(({find:f})=>({c:f.card&&f.card.id,err:f.err||null,msg:f.msg,ko:f.auto&&f.auto.ko,C:f.C,lr:f.bord&&f.bord.lr,tb:f.bord&&f.bord.tb,u:f.bord&&f.bord.u}))")
+        print('@@' + json.dumps({'F': F, 'R': R, 'cut': cut, 'tile': pg.inner_text('[data-lbs="reco"]') + ' ' + pg.inner_text('[data-lbs="recod"]'), 'errs': pg.errs}))
+
+def judge_batch(L, check):
+    a, b = L
+    for f, x, y in zip(a['F'], a['R'], b['R']): check(x == y and y['c'] == CARDS[f], f"tout: {f} · {y['c'] or y['err']} {y['msg'] or ''} (attendu {CARDS[f]}) · " + ('comme sa ligne' if x == y else f'par sa ligne : {x}'))
+    check(len(b['F']) == 20 and b['cut'] == 3, f"tout: {len(b['F'])} photos, arrêt après la 3e ({b['cut']}) puis reprise")
+    check(b['tile'].startswith('20/20') and not a['errs'] + b['errs'], f"tout: bilan {b['tile']} " + ' | '.join(a['errs'] + b['errs'])[:300])
+
 def main():
     fails = []; only = arg('--only')
     def check(ok, what):
@@ -389,6 +412,10 @@ def main():
             if p.returncode or '@@' not in o: check(False, 'app: un navigateur du banc a échoué : ' + o[-300:])
             else: L += json.loads(o.split('@@')[1])
         for m in 'uw' if L else '': judge_app([r for r in L if r['m'] == m], check, {'u': 'app', 'w': 'app vendeur'}[m])
+    if only in (None, 'tout'):
+        L = [p.communicate()[0] for p in [subprocess.Popen([sys.executable, __file__, '--batchpart', str(i)] + A, stdout=subprocess.PIPE, text=True) for i in range(2)]]
+        if all('@@' in o for o in L): judge_batch([json.loads(o.split('@@')[1]) for o in L], check)
+        else: check(False, 'tout: un navigateur du banc a échoué : ' + ' '.join(o[-300:] for o in L))
     if only in (None, 'comparer'):
         L = []
         for p in [subprocess.Popen([sys.executable, __file__, '--comppart', str(i)] + A, stdout=subprocess.PIPE, text=True) for i in range(4)]:
@@ -396,7 +423,7 @@ def main():
             if p.returncode or '@@' not in o: check(False, 'comparer: un navigateur du banc a échoué : ' + o[-300:])
             else: L += json.loads(o.split('@@')[1])
         versus(L, check)
-    if only not in ('synth', 'reco', 'labo', 'comparer', 'marge', 'app'):
+    if only not in ('synth', 'reco', 'labo', 'comparer', 'marge', 'app', 'tout'):
         ps = [subprocess.Popen([sys.executable, __file__, '--part', str(i)] + A, stdout=subprocess.PIPE, text=True) for i in range(4)]
         L = []
         for p in ps:
@@ -429,6 +456,7 @@ if '--part' in A: part(int(arg('--part')), 4)
 elif '--comppart' in A: compare(int(arg('--comppart')), 4)
 elif '--margepart' in A: marge(int(arg('--margepart')), 4)
 elif '--apppart' in A: appli(int(arg('--apppart')), 4)
+elif '--batchpart' in A: batch(int(arg('--batchpart')))
 elif '--recopart' in A: reco(int(arg('--recopart')), 4)
 elif '--selftest' in A:   # chaque faute de SABOTE doit être vue par la partie qui la surveille
     from concurrent.futures import ThreadPoolExecutor   # deux fautes à la fois (4 navigateurs chacune) : au-delà, la mémoire manque

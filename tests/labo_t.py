@@ -5,6 +5,8 @@
 #   export  : fichier JSON (verdicts, références, mesures), aucune image dedans
 #   egalite : chaque photo, dans les deux modes (photos du vendeur, carte en main), donne exactement les mêmes chiffres dans le labo
 #             et dans « Vérifier pour la gradation » de l'app (coins, lignes, marge, erreur)
+#   tout    : « Tout reconnaître » (lot 15a), recherche simulée (sans réseau ; la vraie : trouver_mesure.py --only tout) : photos l'une après
+#             l'autre, avancement, erreur qui n'arrête pas les autres, arrêt et reprise, bilan, effacement en route, marge ± affichée et exportée
 #   sw      : avec l'app installée (service worker), labo.html montre le labo, pas l'app
 #   python3 tests/labo_t.py [--only <partie>] [--selftest] [--slow]
 import glob, json, os, re, sys
@@ -15,6 +17,7 @@ PHOTOS = sorted(f for f in glob.glob(f'{ROOT}/tests/photos/retex2/*') if re.sear
 LABO = ORIGIN + '/labo.html'
 WAIT = 180000 if SLOW else 60000
 LB_JS = open(f'{ROOT}/labo/labo.js', encoding='utf-8').read()
+CODE = {'labo': LB_JS, **{k: open(f'{ROOT}/labo/{k}.js', encoding='utf-8').read() for k in ('reconnaitre', 'trouver')}}
 
 def labo(s, vw=1100, vh=900):
     """Le labo ouvert, avec le sabotage éventuel de labo/labo.js (s.patch['labo'])."""
@@ -23,15 +26,15 @@ def labo(s, vw=1100, vh=900):
     pg = ctx.new_page(); pg.errs = []; pg.miss = []
     pg.on('pageerror', lambda e: pg.errs.append(str(e)))
     pg.on('response', lambda r: pg.miss.append(r.url) if r.status >= 400 else None)
-    for a, _ in s.patch.get('labo', []):
-        n = LB_JS.count(a)
+    for a, n in [(a, src.count(a)) for k, src in CODE.items() for a, _ in s.patch.get(k, [])]:
         if n != 1: s.fails.append(f'run: sabotage not found exactly once in the code files ({n}×): ' + a[:70])
     def router(route):
         u = route.request.url
         if not u.startswith(ORIGIN): return route.abort()
-        if s.patch.get('labo') and '/labo/labo.js' in u:
+        k = next((k for k in CODE if s.patch.get(k) and f'/labo/{k}.js' in u), None)
+        if k:
             r = route.fetch(); body = r.text()
-            for a, z in s.patch['labo']: body = body.replace(a, z, 1)
+            for a, z in s.patch[k]: body = body.replace(a, z, 1)
             return route.fulfill(response=r, body=body)
         return route.continue_()
     pg.route('**/*', router)
@@ -93,7 +96,68 @@ def body(s, only):
         s.check(not pg.errs and not [u for u in pg.miss if 'favicon' not in u], 'labo: aucune erreur de script ni fichier manquant ' + ' | '.join(pg.errs + pg.miss)[:300])
         ctx.close()
     if only in (None, 'egalite'): egalite(s, rows)
+    if only in (None, 'tout'): tout(s)
     if only in (None, 'sw'): sw(s)
+
+# recherche simulée : LQF[n] = réponse de la n-ième recherche ('ok', 'ko' non reconnue, 'panne', 'images' = non reconnue faute d'images) ;
+# GATE : chaque recherche attend qu'on la laisse finir, pour agir pendant une photo
+FAKE = """()=>{window.CALLS=[];window.LQF=[];window.NOW=0;window.MAXI=0;window.GATE=null;LF_CV={};LQ_T=Promise.resolve({});
+  lfLoad=async()=>{};lqLoad=async()=>({});
+  const S={vu:true,why:null,e:0,s:1,w:3,bord:[[0,0],[1,1]],cadre:null};
+  lfEdges=()=>({cotes:{l:S,r:S,t:S,b:{...S,vu:false,w:null}},lr:553,tb:null,u:{lr:1.4,tb:null},ms:5});
+  lqFind=async(o,q,st)=>{const n=CALLS.length,k=LQF[n]||'ok';CALLS.push(o.w+'x'+o.h);MAXI=Math.max(MAXI,++NOW);
+    if(GATE)await new Promise(r=>GATE.push(r));else await new Promise(r=>setTimeout(r,5));NOW--;
+    if(k==='panne')throw new Error('réseau coupé');st.ms=1000*(n+1);st.n=3;st.par='contour';
+    if(k==='ko'||k==='images'){st.par=null;st.ko=k==='images'?2:0;return null}
+    return{card:{id:'x-'+n,name:'Carte '+n,url:'icons/icon-192.png'},F:{H:null,C:null,like:.9,n2:200,ms:9},bord:null,aussi:[]}}}"""
+
+def tout(s):
+    ctx, pg = labo(s, 412, 915); T = 60000 if SLOW else 10000; pg.set_default_timeout(T)   # court : un blocage se voit vite
+    btn, st = '[data-lqall]', '#lqSt'
+    s.check(pg.is_disabled(btn), 'tout: sans photo, « Tout reconnaître » est inactif')
+    import tempfile   # 5 photos et un fichier illisible
+    tmp = tempfile.NamedTemporaryFile(prefix='labo-illisible-', suffix='.jpg'); tmp.write(b'pas une image'); tmp.flush()
+    files = PHOTOS[:5] + [tmp.name]
+    def load():
+        pg.set_input_files('#lbFiles', files)
+        pg.wait_for_function('LB.rows.length===6&&LB.rows.every(r=>r.a)&&!LB.busy', timeout=T)
+    load(); pg.evaluate(FAKE)
+    s.check(pg.is_enabled(btn) and pg.inner_text(st) == '' and not pg.locator('[data-lbs="reco"]').count(), 'tout: photos analysées → bouton actif, pas encore de bilan')
+    idle = lambda: pg.wait_for_function('!LQ_RUN', timeout=T)
+    F = lambda: pg.evaluate("LB.rows.map(R=>R.find?(R.find.err||'ok'):null)")
+    tile = lambda: (pg.inner_text('[data-lbs="reco"]'), pg.inner_text('[data-lbs="recod"]'))
+    # 1. arrêt pendant la 2e photo : elle se termine, les autres attendent
+    pg.evaluate("GATE=[];1"); pg.click(btn); pg.wait_for_function('GATE.length===1')
+    s.check(pg.inner_text(btn).endswith('Arrêter') and pg.inner_text(st).startswith('1 / 6'), f'tout: avancement et « Arrêter » pendant la recherche ({pg.inner_text(st)})')
+    pg.evaluate('window.B=document.querySelector("[data-lqall]");GATE.shift()()'); pg.wait_for_function('CALLS.length===2&&GATE.length===1')
+    s.check(pg.inner_text(st).startswith('2 / 6') and pg.evaluate('B===document.querySelector("[data-lqall]")'), 'tout: 2 / 6 à la photo suivante, bouton « Arrêter » jamais redessiné')
+    pg.click(btn); s.check('arrêt' in pg.inner_text(st) and pg.is_disabled(btn), 'tout: arrêt demandé, affiché tout de suite')
+    pg.evaluate('GATE.shift()()'); idle()
+    s.check(F() == ['ok', 'ok', None, None, None, None] and 'Reste 4 photos' in pg.inner_text(st), f'tout: arrêt après la photo en cours ({F()} ; {pg.inner_text(st)})')
+    # 2. reprise : seulement celles qui manquent, une photo en erreur n'arrête pas les autres
+    pg.evaluate("GATE=null;LQF=[,,'panne','ko','images'];1"); pg.evaluate("window.VU=[];new MutationObserver(()=>VU.push(document.getElementById('lqSt').textContent)).observe(document.getElementById('lqSt'),{childList:true});1")
+    pg.click(btn); idle()
+    s.check(F() == ['ok', 'ok', 'panne', 'inconnue', 'inconnue', 'panne'] and pg.evaluate('CALLS.length') == 5, f'tout: la reprise fait les 4 restantes, erreurs comprises ({F()})')
+    seen = list(dict.fromkeys(x.split(' ·')[0] for x in pg.evaluate('VU') if ' / ' in x))
+    s.check(seen == ['3 / 6', '4 / 6', '5 / 6', '6 / 6'], f'tout: la reprise continue le compte ({seen})')
+    s.check(pg.evaluate('MAXI') == 1, 'tout: jamais deux recherches à la fois')
+    a = tile(); s.check(a == ('2/6', '2 non reconnues · 2 en erreur · 4 s par photo (médiane)'), f'tout: bilan, reconnues, non reconnues, en erreur, temps médian ({a})')
+    # 3. nouvel appui : l'erreur de réseau et la recherche sans images, pas la vraie « non reconnue » ni la photo illisible
+    s.check('Reste 2 photos' in pg.inner_text(st), f'tout: reste 2 photos ({pg.inner_text(st)})')
+    pg.click(btn); idle()
+    s.check(F() == ['ok', 'ok', 'ok', 'inconnue', 'ok', 'panne'] and pg.evaluate('CALLS.length') == 7 and pg.is_disabled(btn) and pg.inner_text(st) == '',
+            f'tout: un nouvel appui reprend les photos en erreur seulement ({F()})')
+    # 4. même recherche que le bouton de la ligne, bilan mis à jour par la ligne aussi
+    pg.click('[data-lbi="3"] [data-lqgo]'); pg.wait_for_function('CALLS.length===8&&!LB.rows[3].reco'); s.check(tile()[0] == '5/6', f'tout: bilan à jour après le bouton d\'une ligne ({tile()})')
+    # 5. marge ± du nouveau moteur, affichée et exportée ; rien pour un sens sans chiffre
+    x = pg.inner_text('[data-lbi="0"]').split('Vrai bord')[1].split('\n')[0]
+    s.check('55,3/44,7 ± 1,4 ·' in x and x.count('±') == 1, f'tout: marge ± à côté de « Vrai bord » ({x})')
+    d = pg.evaluate('lbData()'); s.check(d['photos'][0]['trouver']['bord']['u'] == {'lr': 1.4, 'tb': None} and d['bilan']['rOk'] == 5, 'tout: marge ± et bilan dans l\'export')
+    s.check(pg.evaluate('document.documentElement.scrollWidth-innerWidth') <= 0, 'tout: rien ne dépasse de l\'écran (412 px)')
+    # 6. « Tout effacer » pendant une recherche : pas d'erreur, liste vide
+    pg.click('[data-lbclear]'); load(); pg.evaluate('GATE=[];1'); pg.click(btn); pg.wait_for_function('GATE.length===1'); pg.click('[data-lbclear]')
+    pg.evaluate('GATE.shift()()'); idle(); s.check(pg.evaluate('LB.rows.length') == 0 and pg.evaluate('CALLS.length') == 9 and pg.is_disabled(btn), 'tout: effacer en route arrête tout')
+    s.check(not pg.errs, 'tout: aucune erreur de script ' + ' | '.join(pg.errs)[:300]); ctx.close()
 
 # l'app installée (service worker actif) ne remplace pas le labo : sans l'exception de sw.js, labo.html affichait l'app
 def sw(s):
@@ -240,6 +304,14 @@ def egalite(s, rows):
     ctx.close()
 
 SABOTAGES = {
+    'tout arrêt':  {'reconnaitre': [("if(run.stop||i<0)break;", "if(i<0)break;")], 'only': 'tout'},
+    'tout effacer': {'reconnaitre': [("if(run.stop||i<0)break;", "if(run.stop)break;")], 'only': 'tout'},
+    'tout reprise': {'reconnaitre': [("const L=LB.rows.filter(lqTodo),n=", "const L=[...LB.rows],n="), ("if(R.reco||!lqTodo(R))continue;", "if(R.reco)continue;")], 'only': 'tout'},
+    'tout images': {'reconnaitre': [("(R.find.err!=='inconnue'||R.find.auto.ko>0)", "R.find.err!=='inconnue'")], 'only': 'tout'},
+    'tout ensemble': {'reconnaitre': [("lqBar();await lqRun(i);", "lqBar();lqRun(i);")], 'only': 'tout'},
+    'tout bilan':  {'labo': [("rErr:F.filter(f=>f.err==='panne').length", "rErr:0")], 'only': 'tout'},
+    'tout marge':  {'trouver': [("b[k]==null?'':", "true?'':")], 'only': 'tout'},
+    'tout export': {'labo': [("tb:R.find.bord.tb,u:R.find.bord.u,", "tb:R.find.bord.tb,")], 'only': 'tout'},
     'coins bouges':  {'labo': [("mc:lbMoved(m.C,R.a.C)", "mc:true")], 'only': 'bilan'},
     'verdict lignes': {'labo': [("if(ml)R.v.l=false;", "")], 'only': 'bilan'},
     'export main':  {'labo': [(",coinsMain:!!R.ref.mc,lignesMain:!!R.ref.ml}", "}")], 'only': 'export'},

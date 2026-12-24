@@ -6,6 +6,8 @@ body.labo{min-height:100vh}
 .lb-mode{display:flex;gap:6px;flex-wrap:wrap}
 .lb-bar .btn[disabled]{opacity:.45;cursor:default}
 .lb-drop{margin:4px 0 10px}
+.lq-st{margin:4px 0}
+.lq-st:empty{display:none}
 body.lb-over .lb-main{outline:3px dashed var(--accent);outline-offset:-6px}
 .lb-sum{margin:8px 0 14px}
 .lb-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
