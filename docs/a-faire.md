@@ -162,6 +162,19 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 - **Étapes** : 3 ou 4 cartes pour vérifier que le moteur du labo mesure à travers un boîtier CCC, puis 10 à 15 pour voir si une limite se dessine, puis environ 30 par sous-note.
 - **Règles proposées** : « seuil estimé » écrit dans l'app, jamais « Non » sur une estimation ; dans le dépôt, seulement les mesures, pas les photos d'autres personnes.
 
+## 16. Revue d'interface : à corriger d'abord
+
+- **Objectif** : ne plus perdre une saisie en modifiant un exemplaire, et corriger trois défauts de la Collection (recherche sans résultat, pastille illisible en clair, vignettes inaccessibles au clavier).
+- **Brief** : `docs/briefs/revue-ui-1.md` (à lire en entier ; la cause du premier point y est déjà vérifiée).
+- **Fichiers probables** : `styles.css`, `js/fiche.js`, `js/collection.js`, `js/interface.js`, `js/scelle.js`, `i18n.js`.
+- **Critère de fin** : les 4 points corrigés, un test permanent par point, contrôle complet à 0 point, accord de l'utilisateur.
+
+## 17. Revue d'interface : améliorations et finitions
+
+- **Après le lot 16.** Deux sessions : 17a (en-tête sur tablette, filtre Gradation sur une ligne, numéro de carte entier, boutons plus grands), puis 17b (icônes à la place des emojis, drapeaux à 320 px, wishlist vide).
+- **Brief** : `docs/briefs/revue-ui-2.md`.
+- **Critère de fin** : captures avant / après montrées à l'utilisateur, un test permanent par point, contrôle complet à 0 point, accord de l'utilisateur.
+
 ## 8. Plus tard (à cadrer un par un)
 
 - **Détection de la carte sur une photo importée** dans la gradation. Piste : aligner `gcFind` (`js/gradation.js`) sur la détection de l'import du scan.
