@@ -116,4 +116,14 @@ Le scan à la caméra garde son moteur. Y brancher cette reconnaissance (cartes 
 - **À prévoir en 15b** : les trois Mew ont le même dessin en rouge, vert et bleu, et tout est comparé en noir et blanc (empreintes R et G à 12 bits l'une de l'autre). Il faut départager par la couleur ou la lettre, sinon demander de choisir comme pour les réimpressions.
 - Centrage placé à la main par l'utilisateur : G/D 51,9/48,1, H/B 53/47.
 - **Dans l'app (essai de l'utilisateur, 25 déc.)** : la carte existe, son bord est trouvé, pas le cadre intérieur. Pas de bordure imprimée ; seulement deux traits fins, un vert et un blanc décalé en haut à gauche du vert. Lus à l'œil sur sa photo : le vert donne G/D 56/44 et H/B 42/58, le blanc 44/56 et 36/64. **Aucun centrage fiable au recto sans savoir comment ces traits sont placés sur l'image officielle.** À prévoir : dire clairement « pas de cadre fiable sur cette carte » et mesurer le verso seul, plutôt que demander de placer les lignes.
+- **Comparé à trois exemplaires gradés** (captures envoyées par l'utilisateur, lues à l'œil, trait vert, ± 2 à 3 points ; bords brouillés par les boîtiers) :
+
+| Exemplaire R/RGB | G/D | H/B |
+|---|---|---|
+| Celui de l'utilisateur | 56/44 | 42/58 |
+| PSA 9 (FR) | 58/42 | 40/60 |
+| CCC 10, sous-note centrage 9 (FR) | 60/40 | 45/55 |
+| AOG 10 (EN) | 63/37 | 45/55 |
+
+  Les quatre ont plus de marge à gauche et en bas : le dessin n'est sans doute pas centré. Les seuils habituels appliqués à ce trait seraient donc faux. Piste : pour une carte sans bordure, mesurer le décalage par rapport à la position normale du dessin (image officielle ou moyenne d'exemplaires), pas un rapport G/D.
 - **Photo : ne pas la demander ni la mettre dans le dépôt public** (carte de grande valeur).
