@@ -26,6 +26,25 @@ Choisir plusieurs photos de la galerie, laisser l'app reconnaître les cartes, v
 - Une carte par photo. Pokémon seulement (One Piece : images illisibles par le navigateur ; Magic : pas au banc).
 - Une carte japonaise à illustration propre n'est pas dans les tables : « non reconnue ».
 
+## Cartes particulières (demande de l'utilisateur, 25 déc. 2026)
+
+À traiter comme des cas à part, avec un test permanent chacun ; liste à compléter à chaque nouveau cas. Recherche faite le 25 déc. dans les empreintes du dépôt (19 322 cartes) ; les nombres sont ceux de ce jour-là.
+
+| Cas | Cartes concernées | Attendu |
+|---|---|---|
+| **Pas d'image dans « Chercher à la main » du labo** | 33, toutes de la 30ᵉ : Mew R, G, B et les 30 de la Collection Classique. Pour les 2 019 autres cartes sans image française, l'adresse est la même que dans l'app. | corrigé en 15a-2 |
+| **Pas de numéro chiffré** | 7 : Mew R/RGB, G/RGB, B/RGB ; HeartGold SoulSilver `hgss1-ONE`, `hgss2-TWO`, `hgss3-THREE`, `hgss4-FOUR` | la lecture du numéro ne peut pas aider : reconnaître la lettre ou le mot, sinon demander |
+| **Même dessin, autre couleur** | Mew R et G (12 bits d'écart sur 128 ; B est plus loin) ; énergies de base `sve` et `mee` | départager par la couleur (tout est comparé en noir et blanc aujourd'hui), sinon demander |
+| **Cartes presque identiques** (12 bits d'écart au plus) | 1 087 cartes en 498 groupes : surtout des réimpressions d'une extension à l'autre (`me02.5` avec `sv10`, `sv01` avec `sv04.5`, `sv06` avec `sv08.5`, Collection Classique avec les originaux) et des énergies | montrer les cartes possibles et demander de choisir avec le numéro |
+| **Holo et non holo, deux numéros dans la même extension** | anciennes séries, par exemple `neo2-2` et `neo2-21`, `base3-13` et `base3-28`, `ecard1-4` et `ecard1-37` (ressemblances repérées par les empreintes, à confirmer) | lire le numéro, sinon demander : le prix peut être très différent |
+| **Pas de bordure imprimée** | Mew R/G/B, et sans doute une partie des full art ; non comptées (images officielles nécessaires). Les Futuristic rare 157 et 158 de la 30ᵉ sont à vérifier. | pas de centrage recto inventé, verso mesuré |
+| **Empreinte anglaise seulement** | 1 163 cartes (`ecard3`, `bw11`, `gym1`, `gym2`, `base4`, `lc`, `ex7`, `pl4`…), absentes de la table utilisée | « non reconnue » aujourd'hui ; ajouter `pk-en` si l'utilisateur importe des cartes anglaises |
+| **Holo à fort reflet** | Sulfura 130, Dracaufeu OBF | lecture du numéro en secours, sinon « non reconnue » |
+
+- Une empreinte proche ne prouve pas une confusion : c'est la liste des cartes à essayer en priorité.
+- **À faire en 15b, liste des cartes sans bordure** : passer chaque image officielle dans `leRef` (tâche de nuit) ; un cadre `F` absent veut dire « pas de bordure ».
+- Règle commune : dans le doute, demander ; jamais annoncer une autre carte. Le scan à la caméra a les mêmes cas : reprendre cette liste s'il reçoit un jour cette reconnaissance.
+
 ## Étapes (une session chacune)
 
 **15a. « Tout reconnaître » dans le labo.** L'app ne change pas. Peut se faire avant la fin du lot 14.
@@ -96,3 +115,16 @@ Le scan à la caméra garde son moteur. Y brancher cette reconnaissance (cartes 
 - **Numéro lisible** : carte redressée avec les bords placés à l'œil, zone du numéro seule, Tesseract lit « 130/128 » avec certains réglages (bloc de texte, gris ou inversé), rien avec d'autres. Pas essayé avec un contour faux : il faudra d'abord trouver le bord. Même piste que pour le Dracaufeu OBF (« 215/197 », lot 10c).
 - Non vérifié : si Sulfura serait acceptée par l'illustration une fois candidate (images officielles non accessibles pendant l'essai).
 - **Photo temporaire (demande de l'utilisateur, 25 déc.)** : `sulfura-130-toploader.jpg`, seule sur la branche `photos-15b-sulfura`. La lire dans un dossier temporaire (`git fetch origin photos-15b-sulfura`, puis `git show FETCH_HEAD:sulfura-130-toploader.jpg > /tmp/sulfura.jpg`). **Ne jamais la fusionner ni la copier dans `main`** ou une autre branche. **Une fois la 15b finie, ou la piste du numéro abandonnée, supprimer la branche** (`git push origin --delete photos-15b-sulfura`) et le dire à l'utilisateur.
+
+### Mew R/RGB (`30th-R`), diagnostic du 25 déc. (v-198)
+- **Défaut sûr** : dans « Chercher à la main » du labo, « image officielle illisible ». `lfSearch` appelle `lfCard(c)` sans identifiant Scrydex, et `lfScrydex` renvoie `null` pour toute la 30ᵉ. Correction : utiliser la table `u` de `labo/empreintes.json` (`30th-R` → `me55-R`), comme `lqCard`.
+- **Pas encore su : pourquoi « Reconnaître la carte » échoue aussi.** Elle passe bien par `me55-R`. Rejouée hors navigateur, `30th-G` est 1re (22) et `30th-R` 2e (28), donc parmi les 6 premières vérifiées. Soit l'image ne s'est pas chargée, soit la comparaison a refusé la carte (surface métallique ?). L'export ne le dit pas : y ajouter les candidates vérifiées (points, ressemblance) et le nombre d'images non chargées (`ko`).
+- **Centrage** : pas de bordure imprimée, seulement deux traits fins, un vert et un blanc décalé en haut à gauche du vert. Trois exemplaires gradés vus en ligne, lus à l'œil sur le trait vert (± 2 à 3 points, bords brouillés par les boîtiers) :
+
+| Exemplaire R/RGB | G/D | H/B |
+|---|---|---|
+| PSA 9 (FR) | 58/42 | 40/60 |
+| CCC 10, sous-note centrage 9 (FR) | 60/40 | 45/55 |
+| AOG 10 (EN) | 63/37 | 45/55 |
+
+  Tous ont plus de marge à gauche et en bas : le dessin n'est sans doute pas centré, et les seuils habituels appliqués à ce trait seraient faux. Piste : pour une carte sans bordure, mesurer le décalage par rapport à la position normale du dessin (image officielle ou moyenne d'exemplaires), pas un rapport G/D.

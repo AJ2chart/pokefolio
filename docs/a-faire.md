@@ -153,6 +153,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 - **Objectif** : choisir plusieurs photos, vérifier la liste des cartes reconnues, tout ajouter à la Collection en un appui.
 - **Brief** : `docs/briefs/import-groupe.md` (à lire en entier).
 - **Étapes** (une session chacune) : 15a « Tout reconnaître » dans le labo (peut se faire tout de suite, sert aux essais du lot 14) ; 15b la reconnaissance dans l'app, rien de visible ; 15c l'écran d'import, maquette d'abord ; 15d essai puis publication.
+- **15a-2, petite session, faisable tout de suite** : labo, images absentes de « Chercher à la main » pour 33 cartes de la 30ᵉ (Mew R/G/B, Collection Classique), et export plus précis quand une carte n'est pas reconnue. Détail dans le RETEX du brief, « Mew R/RGB ». Fin : les trois Mew et une Collection Classique s'affichent et se cherchent à la main, test permanent.
 - **Ne pas commencer 15b avant** : lot 14 validé par l'utilisateur, et son accord pour utiliser OpenCV (≈ 4 Mo) hors de la gradation.
 - **15a faite le 24 déc.**, **labo en ligne le 24 déc.** : « Tout reconnaître », arrêt et reprise, bilan, marge ± à côté de « Vrai bord » ; 20 photos sur 20, mêmes résultats que ligne par ligne ; détail dans le RETEX du brief. Reste à l'utilisateur : essai sur son téléphone, avec des cartes jamais photographiées si possible.
 - **Critère de fin** : seuils du brief tenus, aucune carte ajoutée sans validation, « Annuler » défait tout le lot, essai validé par l'utilisateur, contrôle complet à 0 point.
