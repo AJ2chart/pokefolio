@@ -128,6 +128,26 @@ const SCAN_STILL=500;   // ms of a steady outline before the automatic shot
 // et au moins 3 analyses stables d'affilée (Contrôle béton du 3 déc. : sur un téléphone lent, la ½ s ne comptait parfois que 2 images,
 // et une carte qui bougeait pouvait tomber deux fois au même endroit)
 const SCAN_STILL_N=3;
+/* La carte bouge-t-elle ? (lot 14f, 25 déc. 2026) Jugé sur l'image de la carte, plus sur le contour : il saute tout seul d'une
+   image à l'autre (saut médian 2 % sur les étuis du banc, carte immobile), et la photo automatique ne partait presque jamais carte en main.
+   SCAN_MOVE : vitesse permise, en % du petit côté de l'image par seconde (le tremblement d'une main reste au-dessous) ;
+   SCAN_GAP : au-delà de ce temps (ms) entre deux analyses (téléphone lent), la tolérance n'augmente plus. */
+const SCAN_MOVE=20,SCAN_GAP=200,SCAN_CELL=4;
+// aperçu réduit en gris (cases de SCAN_CELL px) : efface le grain de la caméra
+function scanGrid(o){
+  const c=SCAN_CELL,w=Math.floor(o.w/c),h=Math.floor(o.h/c),g=new Float32Array(w*h);
+  for(let y=0;y<h*c;y++)for(let x=0;x<w*c;x++){const i=(y*o.w+x)*4;g[Math.floor(y/c)*w+Math.floor(x/c)]+=(0.299*o.d[i]+0.587*o.d[i+1]+0.114*o.d[i+2])/(c*c)}
+  return{g,w,h};
+}
+// déplacement de la carte (contour C, en px de l'aperçu) entre deux aperçus, en % du petit côté : différence des images rapportée à leurs
+// dégradés ; exact pour un petit déplacement, sous-estimé mais toujours grand pour un grand
+function scanShift(A,B,C){
+  const X=C.map(p=>p[0]/SCAN_CELL),Y=C.map(p=>p[1]/SCAN_CELL),w=A.w,cl=(v,m)=>Math.max(1,Math.min(m-1,Math.round(v)));
+  const x0=cl(Math.min(...X),w),x1=cl(Math.max(...X),w),y0=cl(Math.min(...Y),A.h),y1=cl(Math.max(...Y),A.h);
+  let n=0,s=0,ss=0,gg=0;
+  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const i=y*w+x,d=B.g[i]-A.g[i];n++;s+=d;ss+=d*d;gg+=((A.g[i+1]-A.g[i-1])**2+(A.g[i+w]-A.g[i-w])**2)/4}
+  return n&&gg?100*Math.sqrt(2*Math.max(0,ss-s*s/n)/gg)/Math.min(w,A.h):0;   // s : changement de lumière d'ensemble, pas un mouvement
+}
 // taille de l'aperçu analysé : 360 px (320 avant le 3 déc. 2026) ; mesuré sur 102 photos de test, cartes trouvées en direct : 320 px → 69,
 // 360 px → 74 (import : 72), car à 320 px la bande de plastique d'un étui ne fait que 4 à 5 px et la règle de l'étui ne la voit plus ;
 // 32 ou 48 droites au lieu de 16 : 69, nouvel essai à 640 px : 69 à 71 (point B1 du brief scan-retex-1)
@@ -216,11 +236,13 @@ async function scanLive(input,run,opt={}){
     if(ok){const w=cgWarp(o,f.corners,126,176);q=w&&cgQuality(w,2);const h=w&&opt.hot?opt.hot(w):null;
       if(h!=null){gz=h?'carte':'';if(!h)q.glare=0}
       else{gz=w?scanGlareZone(w,game):'';if(opt.anyGlare&&!gz&&q&&q.glare>SCAN_GLARE)gz='carte'}}
-    const tol=Math.min(o.w,o.h)*0.015,steady=ok&&last&&last.C&&f.corners.every((p,i)=>Math.hypot(p[0]-last.C[i][0],p[1]-last.C[i][1])<tol);
-    // bouge = contour différent du précédent ; sans contour précédent (1re analyse) rien n'a bougé (Contrôle béton du 15 déc.)
+    const g0=scanGrid(o),shift=ok&&last&&last.C?scanShift(last.g,g0,f.corners):0,steady=ok&&!!(last&&last.C)&&shift<SCAN_MOVE*Math.min(SCAN_GAP,now-last.at)/1000;
+    // coins donnés avec la photo seulement si le contour est le même que juste avant ; sinon cherchés sur la photo entière (scanStart)
+    const tol=Math.min(o.w,o.h)*0.015,same=steady&&f.corners.every((p,i)=>Math.hypot(p[0]-last.C[i][0],p[1]-last.C[i][1])<tol);
+    // bouge = image de la carte différente de la précédente ; sans contour précédent (1re analyse) rien n'a bougé (Contrôle béton du 15 déc.)
     const moved=!steady&&!!(last&&last.C);
     if(!steady){stableAt=now;still=0}else still++;
-    last={C:ok?f.corners:null,o};miss=ok?0:miss+1;
+    last={C:ok?f.corners:null,o,g:g0,at:now};miss=ok?0:miss+1;
     draw(f,ok,vw/o.w);
     if(!ok){scanReason(S,f.why==='cut'?'carte_coupee':f.why==='small'?'trop_petite':f.ratio?'proportions':'pas_de_contour',now);
       say(f.why==='cut'?'scan_live_cut':now-t0>4000&&miss>8?'scan_live_bg':'scan_live_closer');return}
@@ -231,7 +253,7 @@ async function scanLive(input,run,opt={}){
     const sharp=!!q&&q.sharp>=SCAN_SHARP;
     scanReason(S,moved?'carte_bouge':!sharp?'flou':'',now);
     say(q&&q.glare>SCAN_GLARE?'scan_glare_warn':'scan_live_still');   // reflet ailleurs : la photo part quand même
-    if(now-stableAt>=SCAN_STILL&&still>=SCAN_STILL_N&&sharp){S.auto=true;take(f.corners.map(([x,y])=>[x/o.w,y/o.h]))}
+    if(now-stableAt>=SCAN_STILL&&still>=SCAN_STILL_N&&sharp){S.auto=true;take(same?f.corners.map(([x,y])=>[x/o.w,y/o.h]):null)}
   }
   // outline drawn over the picture (video shown whole, « contain »): green = a card is found, grey = nothing reliable
   function draw(f,ok,s){

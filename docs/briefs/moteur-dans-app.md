@@ -166,3 +166,17 @@ Lot 12 : supprimer les règles de l'ancien moteur devenues inutiles. Lot 13 : se
 - **Noctali abîmé** : l'ancienne image donnait trois H/B faux de 4,7 à 4,9 points pour ± 2,2 à 2,7 ; maintenant marge large (± 7,4) ou mesure refusée. L'exception `MARGE_KO` est supprimée. En échange, la partie `marge` compare à 0,1 point près, comme la partie `app` : G/D du Noctali terni, 1,73 pour ± 1,7.
 - **Fragile** : à 3 px le bas du Noctali est mal placé, à 5 px il est refusé. Ne pas retoucher ce rognage sans relancer `comparer` et `marge`.
 - Tests : `trouver_mesure.py`, partie `comparer` (versos chiffrés en H/B, ± 4,5 au plus) et `synth` (dos fabriqué à la découpe connue ; le liseré blanc usé du scan y est recouvert, sinon il fait un second bord).
+
+### 14f — photo automatique, carte en main (25 déc. 2026, v-200)
+- **Retour de l'utilisateur sur la v-199** : la photo du recto ne part pas toute seule. Son journal : « carte_bouge » pendant 6 et 10 s.
+- **Cause** : le mouvement était jugé sur le contour, qui saute tout seul d'une image à l'autre (saut médian 2 % sur les étuis, carte immobile ; tolérance 1,5 %).
+- **Correction** (`js/scan.js`, donc aussi le scan normal) : mouvement jugé sur l'image de la carte (`scanGrid`, `scanShift`), en vitesse (`SCAN_MOVE`, 20 % du petit côté par seconde, plafonnée à `SCAN_GAP` sur un téléphone lent). Contour qui saute au moment de la photo : coins non transmis, le scan les cherche sur la photo entière ; la gradation ne les utilisait déjà pas. Flou, reflet, placement, ½ s et 3 analyses : inchangés.
+
+| 20 étuis du banc, fausse caméra, 5 s | Avant | Après |
+|---|---|---|
+| Carte posée : photo partie seule | 8 | 12 |
+| Tenue en main (tremblement simulé) | 3 | 13 |
+| Carte qui glisse ou qui bouge | 0 | 0 |
+
+- **Restent bloquées** : 4 cartes « Incline moins » (Psykokwak, Victini, Élekable, Kyogre : photos réellement penchées de 7,7 à 8,5° pour 8° permis, l'aperçu en voit un peu plus) et 3 cartes au contour mal vu sur fond sombre (Méga-Lucario, les 2 Méga-Dracolosse) : la caméra utilise encore l'ancien moteur. Le déclencheur marche toujours.
+- Tests : `scan_document_t.py --only direct` (tenue en main avec contour qui saute, carte qui glisse, téléphone lent) ; sabotages `main-contour`, `main-glisse`, `main-coins`.

@@ -83,7 +83,10 @@ if(navigator.mediaDevices)navigator.mediaDevices.getUserMedia=async c=>{__cam.ca
   const cv=document.createElement('canvas');cv.width=720;cv.height=960;const x=cv.getContext('2d');
   // carte qui bouge : ±60 px dans les deux sens (Contrôle béton du 15 déc. : ±40 px sur un seul axe retombait parfois 3 fois de suite au
   // même endroit, à moins de la tolérance de l'app, et la photo partait à bon droit ; il faut ici un vrai mouvement)
-  const draw=()=>{const mv=__cam.mode==='move',dx=mv?(Math.random()-.5)*120:0,dy=mv?(Math.random()-.5)*120:0;
+  // main : tremblement d'une carte tenue en main (≈ ± 1 % de la largeur) ; glisse : la carte se promène sans arrêt (≈ 45 % par seconde)
+  const draw=()=>{const q=performance.now()/1000,mo=__cam.mode,mv=mo==='move';let dx=mv?(Math.random()-.5)*120:0,dy=mv?(Math.random()-.5)*120:0;
+    if(mo==='main'){dx=4.3*Math.sin(6.9*q)+1.1*Math.sin(44*q)+5.8*Math.sin(1.9*q);dy=4.3*Math.cos(5.8*q)+1.1*Math.sin(39*q+1)+5.8*Math.sin(1.6*q+2)}
+    if(mo==='glisse'){dx=54*Math.cos(6*q);dy=54*Math.sin(6*q)}
     x.fillStyle='#000';x.fillRect(0,0,720,960);if(__cam.img)x.drawImage(__cam.img,dx,dy,720,960)};
   draw();setInterval(draw,40);const s=cv.captureStream(25);__cam.tracks.push(...s.getTracks());return s};
 """
@@ -700,6 +703,19 @@ def direct(s):
     pg.evaluate('closeModal()'); pg.wait_for_timeout(200)
     s.check(tracks_ended(pg), 'direct : fenêtre fermée → caméra arrêtée')
     s.errors(pg, 'direct bouge'); ctx.close()
+    # lot 14f (25 déc. 2026, carte en main de l'utilisateur : « carte_bouge » 10 s de suite) : le contour saute tout seul (ici ± 3 %), l'image
+    # presque pas → photo seule, et coins sauteurs pas repris (cherchés sur la photo) ; carte qui glisse → jamais, même sur un téléphone lent
+    for mode, slow, want in (('main', 0, 1), ('main', 250, 1), ('glisse', 0, 0), ('glisse', 250, 0)):
+        ctx, pg = open_add(s); cam_img(pg, b_ok); spy_run(pg, 'pk')
+        pg.evaluate("""([m,w])=>{__cam.mode=m;let n=0;const f=window.cgDetect;window.cgDetect=(...a)=>{const t=performance.now();while(performance.now()-t<w);
+          const r=f(...a);if(m==='main'&&r&&r.corners&&!r.why){const e=(n++%2?1:-1)*0.03*Math.min(a[0].w,a[0].h);r.corners=r.corners.map((p,i)=>i?p:[p[0]+e,p[1]])}return r}}""", [mode, slow])
+        tap_scan(pg)
+        try: pg.wait_for_function('window.__shots.length', timeout=15000 if want else 5000)
+        except Exception: pass
+        sh = pg.evaluate('window.__shots'); lab = f"direct : carte {'tenue en main, contour qui saute' if want else 'qui glisse'}{', téléphone lent' if slow else ''}"
+        s.check(len(sh) == want, f"{lab} → {'photo prise seule' if want else 'pas de photo'} ({str(sh)[:90]})")
+        if want and sh: s.check(sh[0]['C'] is None, f'{lab} → coins cherchés sur la photo, pas ceux qui sautent ({str(sh)[:90]})')
+        s.errors(pg, f'{lab}'); ctx.close()
     # option coupée : pas de photo seule, conseil « appuie sur le déclencheur », le déclencheur prend la photo avec les coins
     ctx, pg = open_add(s, extra={'autoScan': False}); cam_img(pg, b_ok); spy_run(pg, 'pk')
     tap_scan(pg); pg.wait_for_timeout(3000)
@@ -882,6 +898,9 @@ SABOTAGES = {
     'loupe': {'js': [('  function showLoupe(i){', '  function showLoupe(i){return;')], 'only': 'coins_main'},
     'recentrer': {'js': [("box.querySelector('[data-cgreset]').onclick=()=>{C=cgDefault(o.w,o.h);z=1;", "box.querySelector('[data-cgreset]').onclick=()=>{z=1;")], 'only': 'coins_main'},
     'stable': {'js': [('    if(!steady){stableAt=now;still=0}else still++;\n', '    still++;\n')], 'only': 'direct'},
+    'main-contour': {'js': [("shift=ok&&last&&last.C?scanShift(last.g,g0,f.corners):0,", "shift=ok&&last&&last.C?100*Math.max(...f.corners.map((p,i)=>Math.hypot(p[0]-last.C[i][0],p[1]-last.C[i][1])))/Math.min(o.w,o.h):0,")], 'only': 'direct'},
+    'main-glisse': {'js': [('const SCAN_MOVE=20,', 'const SCAN_MOVE=2000,')], 'only': 'direct'},
+    'main-coins': {'js': [('take(same?f.corners', 'take(ok?f.corners')], 'only': 'direct'},
     'images-stables': {'js': [('&&still>=SCAN_STILL_N&&', '&&')], 'only': 'direct'},
     'trop-tot': {'js': [('const SCAN_STILL=500;', 'const SCAN_STILL=0;')], 'only': 'direct'},
     'camera-ouverte': {'js': [('const stop=()=>{alive=false;cancelAnimationFrame(raf);scanCamStop();', 'const stop=()=>{alive=false;cancelAnimationFrame(raf);')], 'only': 'direct'},
