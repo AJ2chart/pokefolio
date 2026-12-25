@@ -131,8 +131,17 @@ const SCAN_STILL_N=3;
 /* La carte bouge-t-elle ? (lot 14f, 25 déc. 2026) Jugé sur l'image de la carte, plus sur le contour : il saute tout seul d'une
    image à l'autre (saut médian 2 % sur les étuis du banc, carte immobile), et la photo automatique ne partait presque jamais carte en main.
    SCAN_MOVE : vitesse permise, en % du petit côté de l'image par seconde (le tremblement d'une main reste au-dessous) ;
-   SCAN_GAP : au-delà de ce temps (ms) entre deux analyses (téléphone lent), la tolérance n'augmente plus. */
-const SCAN_MOVE=20,SCAN_GAP=200,SCAN_CELL=4;
+   SCAN_GAP : au-delà de ce temps (ms) entre deux analyses (téléphone lent), la tolérance n'augmente plus
+   (2,4 % : sur une carte peu contrastée, le mouvement mesuré plafonne vers 3 %, même si elle glisse vite). */
+const SCAN_MOVE=20,SCAN_GAP=120,SCAN_CELL=4;
+/* recherche du dessin en direct (lot 14g, 25 déc. 2026, option find) : le contour reste introuvable sur certaines cartes (étui, fond sombre ;
+   55 s d'attente chez l'utilisateur). wait : ms de caméra avant la 1re recherche ; still : aperçus immobiles d'affilée ; gap : pause mini entre deux ;
+   hold : durée d'affichage du conseil qu'elle donne ; fill : cadre montré, part de l'image */
+const SCAN_SEEK={wait:1200,still:2,gap:700,hold:1500,fill:0.7};
+function scanFrame(w,h){
+  const k=SCAN_SEEK.fill*Math.min(Math.min(w,h)/63,Math.max(w,h)/88,h/88),a=63*k/2,b=88*k/2;
+  return[[-a,-b],[a,-b],[a,b],[-a,b]].map(([x,y])=>[w/2+x,h/2+y]);
+}
 // aperçu réduit en gris (cases de SCAN_CELL px) : efface le grain de la caméra
 function scanGrid(o){
   const c=SCAN_CELL,w=Math.floor(o.w/c),h=Math.floor(o.h/c),g=new Float32Array(w*h);
@@ -181,13 +190,15 @@ function scanSessEnd(){
   const S=scanSess;if(!S)return;scanSess=null;const now=performance.now();if(S.at)S.time[S.cur]=(S.time[S.cur]||0)+now-S.at;
   const top=Object.entries(S.time).filter(e=>e[0]).sort((a,b)=>b[1]-a[1])[0];
   logErr(`scan fin : ${((now-S.t0)/1000).toFixed(1)} s · ${S.mode} · raison la plus fréquente : ${top?top[0]:'aucune'} · photo auto : ${
-    S.auto?'oui':'non'} · coins à la main : ${S.manual?'oui':'non'}`,'scan');
+    S.auto?'oui':'non'} · coins à la main : ${S.manual?'oui':'non'}${
+    S.seek?` · dessin : ${S.seek} essai(s), ${S.seekMs} ms${S.seekOk?', trouvé':''}`:''}`,'scan');
 }
 let scanCam=null;   // the open camera stream (one at a time), stopped on close and when the app goes to the background
 function scanCamStop(){if(scanCam){try{scanCam.getTracks().forEach(k=>k.stop())}catch(_){}scanCam=null}}
 // opt (gradation) : host = élément où afficher la caméra (dans la fenêtre déjà ouverte, au lieu d'une nouvelle), game, mode (journal),
 // max (taille de la photo), anyGlare (tout reflet sur la carte bloque la photo automatique), title, onImport, onCancel,
 // hot (carte redressée → true : reflet, false : seulement du blanc imprimé, null : image officielle pas là, règles habituelles),
+// find (gradation) : recherche de la carte par son dessin, {ready, look (photo → '' : photo bonne, clé d'un conseil, null : pas trouvée), end},
 // guide (contour, largeur, hauteur → clé du conseil de placement, '' si bien placée ; la photo automatique attend)
 async function scanLive(input,run,opt={}){
   const html=`<div class="scl"><h2 class="scl-h">📷 ${t(opt.title||'scan_live_title')}</h2>
@@ -198,11 +209,12 @@ async function scanLive(input,run,opt={}){
     opt.host?`<button type="button" class="linkbtn scl-cancel" data-sclcancel>${t('cancel')}</button>`:''}</div>`;
   const m=opt.host?(opt.host.innerHTML=html,opt.host):openModal(html,'sm scanlive');
   const video=m.querySelector('.scl-v'),ov=m.querySelector('.scl-o'),hint=m.querySelector('.scl-hint'),shot=m.querySelector('[data-sclshot]');
-  const say=k=>{const s=t(k);if(hint.textContent!==s)hint.textContent=s};
+  const say=k=>{const s=t(performance.now()<hold.until?hold.k:k);if(hint.textContent!==s)hint.textContent=s};
   let alive=true,raf=0,next=0,last=null,stableAt=0,still=0,miss=0,t0=0,starting=false,seen=null,shotTaken=false;
+  let calm=0,seekAt=0;const hold={k:'',until:0};   // recherche du dessin (opt.find)
   const game=opt.game||SCAN_GAME[input&&input.id]||'pk',S=scanSessStart(opt.mode||'direct');
   // fermée sans photo : le scan s'arrête là (résumé dans le journal) ; avec une photo, il continue dans scanStart
-  const stop=()=>{alive=false;cancelAnimationFrame(raf);scanCamStop();document.removeEventListener('visibilitychange',vis);mo.disconnect();
+  const stop=()=>{alive=false;cancelAnimationFrame(raf);scanCamStop();opt.find?.end();document.removeEventListener('visibilitychange',vis);mo.disconnect();
     if((!shotTaken||opt.host)&&scanSess===S)scanSessEnd()};
   const mo=new MutationObserver(()=>{if(!m.isConnected)stop()});mo.observe(document.getElementById('modalRoot'),{childList:true,subtree:!!opt.host});
   // retour dans l'appli : la caméra n'est rouverte que si elle a vraiment été arrêtée (jamais deux à la fois)
@@ -242,10 +254,11 @@ async function scanLive(input,run,opt={}){
     // bouge = image de la carte différente de la précédente ; sans contour précédent (1re analyse) rien n'a bougé (Contrôle béton du 15 déc.)
     const moved=!steady&&!!(last&&last.C);
     if(!steady){stableAt=now;still=0}else still++;
+    if(opt.find&&settings.autoScan!==false&&seek(o,g0,now))return;
     last={C:ok?f.corners:null,o,g:g0,at:now};miss=ok?0:miss+1;
     draw(f,ok,vw/o.w);
     if(!ok){scanReason(S,f.why==='cut'?'carte_coupee':f.why==='small'?'trop_petite':f.ratio?'proportions':'pas_de_contour',now);
-      say(f.why==='cut'?'scan_live_cut':now-t0>4000&&miss>8?'scan_live_bg':'scan_live_closer');return}
+      say(opt.find?.ready()?'gc_live_aim':f.why==='cut'?'scan_live_cut':now-t0>4000&&miss>8?'scan_live_bg':'scan_live_closer');return}
     if(gz){stableAt=now;still=0;scanReason(S,'reflet_'+gz,now);say(gz==='nom'?'scan_live_glare_name':gz==='carte'?'gc_live_glare':'scan_live_glare_num');return}
     const g=opt.guide&&opt.guide(f.corners,o.w,o.h);
     if(g){stableAt=now;still=0;scanReason(S,g.replace('gc_','').replace('_guide',''),now);say(g);return}
@@ -255,21 +268,33 @@ async function scanLive(input,run,opt={}){
     say(q&&q.glare>SCAN_GLARE?'scan_glare_warn':'scan_live_still');   // reflet ailleurs : la photo part quand même
     if(now-stableAt>=SCAN_STILL&&still>=SCAN_STILL_N&&sharp){S.auto=true;take(same?f.corners.map(([x,y])=>[x/o.w,y/o.h]):null)}
   }
+  // image immobile et nette au milieu : la carte est cherchée par son dessin sur une vraie photo, gardée si elle est bonne (true)
+  function seek(o,g,now){
+    const F=scanFrame(o.w,o.h);
+    calm=last&&scanShift(last.g,g,F)<SCAN_MOVE*Math.min(SCAN_GAP,now-last.at)/1000?calm+1:0;
+    if(calm<SCAN_SEEK.still||now-t0<SCAN_SEEK.wait||now<seekAt||!opt.find.ready())return false;
+    const w=cgWarp(o,F,126,176);if(!w||cgQuality(w,2).sharp<SCAN_SHARP)return false;
+    const a=performance.now(),px=cgPixels(video,opt.max||2400),k=opt.find.look(px),b=performance.now();
+    S.seek=(S.seek||0)+1;S.seekMs=Math.round(b-a);seekAt=b+Math.max(SCAN_SEEK.gap,2*(b-a));next=b+100;
+    if(k===''){S.auto=S.seekOk=true;take(null,false,px);return true}
+    if(k){hold.k=k;hold.until=b+SCAN_SEEK.hold}
+    return false;
+  }
   // outline drawn over the picture (video shown whole, « contain »): green = a card is found, grey = nothing reliable
   function draw(f,ok,s){
     const r=ov.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1),vw=video.videoWidth,vh=video.videoHeight;
     if(ov.width!==Math.round(r.width*dpr)){ov.width=Math.round(r.width*dpr);ov.height=Math.round(r.height*dpr)}
     const x=ov.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,ov.width,ov.height);
-    const C=f.corners;if(!C||!vw)return;
+    const aim=opt.find&&!ok,C=aim?scanFrame(vw/s,vh/s):f.corners;if(!C||!vw)return;   // aim : cadre où placer la carte
     const k=Math.min(r.width/vw,r.height/vh),ox=(r.width-vw*k)/2,oy=(r.height-vh*k)/2;
-    x.setTransform(dpr,0,0,dpr,0,0);x.lineWidth=ok?4:2;x.strokeStyle=ok?'#2ee66b':'rgba(200,200,200,.8)';x.lineJoin='round';
+    x.setTransform(dpr,0,0,dpr,0,0);x.lineWidth=ok?4:2;x.strokeStyle=ok?'#2ee66b':aim?'rgba(255,255,255,.9)':'rgba(200,200,200,.8)';x.setLineDash(aim?[10,8]:[]);x.lineJoin='round';
     x.beginPath();C.forEach(([px,py],i)=>{const X=ox+px*s*k,Y=oy+py*s*k;i?x.lineTo(X,Y):x.moveTo(X,Y)});x.closePath();x.stroke();
   }
   // the photo itself: the full picture of the camera (corners found on the small copy, given as fractions)
   // manual : déclencheur (jamais bloqué par un reflet) ; seen : dernier contour vu, pour placer les coins à la main
-  function take(frac,manual){
+  function take(frac,manual,px){
     if(!alive)return;
-    const o=cgPixels(video,opt.max||2400),sn=seen&&seen.C.map(([x,y])=>[x/seen.o.w*o.w,y/seen.o.h*o.h]);shotTaken=true;stop();if(!opt.host)closeModal();
+    const o=px||cgPixels(video,opt.max||2400),sn=seen&&seen.C.map(([x,y])=>[x/seen.o.w*o.w,y/seen.o.h*o.h]);shotTaken=true;stop();if(!opt.host)closeModal();
     run({pixels:o,corners:frac&&frac.map(([a,b])=>[a*o.w,b*o.h]),seen:sn,manual:!!manual});
   }
   shot.onclick=()=>take(last&&last.C?last.C.map(([x,y])=>[x/last.o.w,y/last.o.h]):null,true);

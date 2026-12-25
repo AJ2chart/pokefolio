@@ -494,6 +494,23 @@ function gcLiveHot(e,f){
   return w=>{if(!img)return null;const a=w.w/LF.W,b=w.h/LF.H;
     return Math.min(gcHot(w,[a,0,0,0,b,0,0,0,1],img),gcHot(w,[-a,0,w.w,0,-b,w.h,0,0,1],img))>GC_HOT};
 }
+// caméra (lot 14g) : la carte cherchée par son dessin, sans attendre son contour. look : '' = photo bonne à garder (carte entière, bien placée,
+// nette, sans reflet, mêmes règles que le contour), sinon le conseil à donner ; null = carte pas trouvée. null si aucune image officielle
+function gcLiveFind(e,f){
+  const L=gcRefs(e,f);if(!L.length)return null;
+  let R=null,done=false;
+  (async()=>{await gcCv();for(const u of L)try{const r=await gcLate(lfRefFrom(u),GC_WAIT.img);if(done)lfFree(r);else R=r;return}catch(_){}})().catch(()=>{});
+  return{ready:()=>!!R,end:()=>{done=true;if(R)lfFree(R);R=null},look:o=>{
+    try{
+      const x=lfFind(o,R);if(x.err)return null;
+      const C=[[0,0],[LF.W,0],[LF.W,LF.H],[0,LF.H]].map(p=>lfApply(x.H,p[0],p[1]));
+      if(C.some(p=>p[0]<0||p[1]<0||p[0]>o.w||p[1]>o.h))return 'scan_live_cut';
+      const g=gcGuide(C,o.w,o.h);if(g)return g;
+      if(gcHot(o,x.H,R.img)>GC_HOT)return 'gc_live_glare';
+      const w=cgWarp(o,C,GC_W,GC_H);return w&&cgQuality(w,GC_K).sharp>=GC_SHARP?'':'scan_live_still';
+    }catch(_){return null}
+  }};
+}
 async function gcNeo(e,f,o){
   const L=gcRefs(e,f);if(!L.length)return null;
   let R=null;
@@ -943,6 +960,7 @@ function gcBind(box){
   const cam=q('#gcCam');
   if(cam&&!cam.firstChild){const step=GC.step;scanLive(null,src=>{if(!GC)return;GC.cam=false;gcPhoto(step,null,src.pixels)},{host:cam,game:'pk',mode:'gradation',max:GC_MAXPX,
     anyGlare:true,hot:gcLiveHot(collection.find(x=>x.uid===GC.uid),f),guide:gcGuide,
+    find:gcLiveFind(collection.find(x=>x.uid===GC.uid),f),
     title:step==='f'?'gc_photo_f':'gc_photo_b',onImport:()=>{GC.cam=false;gcDraw();document.getElementById('gcGal')?.click()},onCancel:()=>{GC.cam=false;gcDraw()}})}
   const gal=q('#gcGal'),gb=q('[data-gcgal]');
   if(gb&&gal){gb.onclick=()=>{pre();gal.click()};gal.onchange=()=>{const fl=gal.files?.[0];if(fl)gcPhoto(GC.step,fl)}}

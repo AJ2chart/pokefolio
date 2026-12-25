@@ -180,3 +180,20 @@ Lot 12 : supprimer les règles de l'ancien moteur devenues inutiles. Lot 13 : se
 
 - **Restent bloquées** : 4 cartes « Incline moins » (Psykokwak, Victini, Élekable, Kyogre : photos réellement penchées de 7,7 à 8,5° pour 8° permis, l'aperçu en voit un peu plus) et 3 cartes au contour mal vu sur fond sombre (Méga-Lucario, les 2 Méga-Dracolosse) : la caméra utilise encore l'ancien moteur. Le déclencheur marche toujours.
 - Tests : `scan_document_t.py --only direct` (tenue en main avec contour qui saute, carte qui glisse, téléphone lent) ; sabotages `main-contour`, `main-glisse`, `main-coins`.
+
+### 14g — la caméra cherche la carte par son dessin (25 déc. 2026, v-201)
+- **Retour de l'utilisateur sur la v-200** : photo partie seule, mais au bout de 55 s, raison la plus fréquente « pas_de_contour ».
+- **Correction** : dès 1,2 s de caméra, si l'image est immobile et nette, la carte est cherchée par son dessin (`gcLiveFind`, `js/gradation.js` ; option `find` de `scanLive`, réglages `SCAN_SEEK`). La photo part seulement si c'est la bonne carte, entière, bien placée, nette et sans reflet, aux mêmes seuils qu'avant ; sinon le conseil vient de sa vraie position. Contour non vu : cadre en pointillés et « Place la carte dans le cadre et ne bouge plus ». Le contour, quand il est trouvé, déclenche toujours comme avant.
+- **Sans image officielle ou hors ligne** (Magic, One Piece, verso japonais) : comme avant. Scan normal : pas concerné.
+- **`SCAN_GAP` 200 → 120 ms** (scan normal aussi) : sur une carte peu contrastée, le mouvement mesuré plafonne vers 3 % ; sur un téléphone lent, une carte qui glisse pouvait passer pour immobile en v-200.
+- **Journal** : « dessin : N essai(s), durée du dernier, trouvé ».
+
+| 20 étuis du banc, fausse caméra, 5 s, tenue en main | Partie seule | Délai médian | Pire |
+|---|---|---|---|
+| v-200 | 13 | 0,7 s | 4,4 s |
+| v-201 | 18 | 1,9 s | 3,1 s |
+| v-201, téléphone lent simulé | 19 | 2,5 s | 4,0 s |
+
+- Carte qui glisse ou qui bouge : 0 photo. Encore bloquées : photos penchées au-delà de 8° (Psykokwak, Kyogre). Règle des 8° inchangée ; elle date de l'ancien moteur, à revoir si l'utilisateur est encore gêné.
+- Délais mesurés sur le serveur : à confirmer sur le téléphone.
+- Tests : `gradation_t.py --only neuf` (contour jamais vu, autre carte, penchée, reflet, glissement, hors ligne, mémoire rendue ; sabotages `neuf dessin …`).

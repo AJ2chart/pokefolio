@@ -605,7 +605,7 @@ HTMLInputElement.prototype.click=function(){if(this.type==='file'){window.__pick
 window.__cam={img:null,calls:0,tracks:[]};
 if(navigator.mediaDevices)navigator.mediaDevices.getUserMedia=async c=>{__cam.calls++;
   const cv=document.createElement('canvas');cv.width=1500;cv.height=1900;const x=cv.getContext('2d');   // la taille d'une photo de téléphone
-  const draw=()=>{x.fillStyle='#000';x.fillRect(0,0,1500,1900);if(__cam.img)x.drawImage(__cam.img,0,0,1500,1900)};
+  const draw=()=>{x.fillStyle='#000';x.fillRect(0,0,1500,1900);const q=__cam.glisse?performance.now()/170:0;if(__cam.img)x.drawImage(__cam.img,q&&110*Math.cos(q),q&&110*Math.sin(q),1500,1900)};
   draw();setInterval(draw,40);const s=cv.captureStream(25);__cam.tracks.push(...s.getTracks());return s};
 """
 def cam_set(pg, png):
@@ -974,6 +974,7 @@ NEO = r"""async L=>{window.NEO={urls:[],load:0,H:null,err:null};const px=async b
   lfRefFrom=async u=>{NEO.urls.push(u);if(NEO.noimg)throw new Error('image');return{bord:R[u.includes('dos-')?'b':'f'],img:NEO.img||I[u.includes('dos-')?'b':'f'],desc:{delete(){NEO.free=(NEO.free||0)+1}},g:{delete(){}}}};
   lfPix=async u=>{if(NEO.off)throw new Error('hors ligne');return NEO.img||I[u.includes('dos-')?'b':'f']};
   lfFind=()=>NEO.err?{err:NEO.err}:{H:NEO.H}}"""
+def T_(pg, k): return pg.evaluate('k=>t(k)', k)
 def neo_on(pg):   # images officielles : la carte et le dos, parfaitement centrés
     def b64(im): b = io.BytesIO(); im.convert('RGB').save(b, 'PNG'); return base64.b64encode(b.getvalue()).decode()
     pg.evaluate(NEO, [b64(card_img(seed=31)[0]), b64(card_img(border=(28, 60, 150), seed=32)[0]), b64(card_img(seed=31, glare=True)[0])])   # la 3ᵉ : grand blanc imprimé
@@ -1075,6 +1076,26 @@ def neuf(s):
         else:
             pg.wait_for_function("k=>document.querySelector('#gcCam .scl-hint')?.textContent===t(k)", arg='gc_live_glare', timeout=wait); pg.wait_for_timeout(9000 if SLOW else 2500)
             s.check(pg.locator('#gcCam').count() == 1, f'neuf: caméra, {lab} → pas de photo automatique, consigne du reflet')
+    # lot 14g (25 déc. 2026 : 55 s d'attente chez l'utilisateur, « pas_de_contour ») : contour jamais vu → la carte est cherchée par son dessin,
+    # et la photo ne part que si c'est elle, entière, bien placée, sans reflet et immobile ; mémoire rendue en fermant
+    pg.evaluate("window.__det=cgDetect;cgDetect=()=>{const t=performance.now();while(performance.now()-t<(__cam.lent||0));return{corners:null,why:'none'}}")
+    for lab, js, k, want in (('contour jamais vu', '', {}, None), ('autre carte', "NEO.err='autre'", {}, 'gc_live_aim'), ('penchée', '', {'persp': 0.16}, 'gc_guide_tilt'),
+                             ('vrai reflet', '', {'glare': True}, 'gc_live_glare'), ('carte qui glisse', '__cam.glisse=true', {}, 'gc_live_aim'),
+                             ('carte qui glisse, téléphone lent', '__cam.glisse=true;__cam.lent=80', {}, 'gc_live_aim'), ('hors ligne', 'NEO.off=true', {}, 'scan_live_closer')):
+        pg.evaluate('closeModal()'); pg.wait_for_timeout(200)   # la mémoire de la fenêtre d'avant est rendue juste après sa fermeture
+        pg.evaluate("js=>{Object.assign(NEO,{img:null,off:false,err:null,free:0});__cam.glisse=false;__cam.lent=0;eval(js)}", js)
+        cam_set(pg, neo_shot(pg, 50, 50, rot=1, **k)); open_check(s, pg, 'u1'); pg.click('[data-gcphoto]')
+        if not want:
+            try: pg.wait_for_selector('#gcFd,#gcCorners .cg-cv,.gc-err', timeout=wait); got = pg.locator('#gcFd').count() == 1
+            except Exception: got = False
+            s.check(got, f'neuf: dessin, {lab} → photo automatique, carte mesurée')
+            s.check(any('photo auto : oui' in m and 'trouvé' in m for m in pg.evaluate("JSON.parse(localStorage.getItem('pf_errlog')||'[]').map(r=>r.m)")), 'neuf: dessin, noté dans le journal du scan')
+            continue
+        hints = set()
+        for _ in range(40 if SLOW else 14): pg.wait_for_timeout(250); hints.add(pg.evaluate("document.querySelector('#gcCam .scl-hint')?.textContent||''"))
+        s.check(pg.locator('#gcCam .scl-view').count() == 1 and T_(pg, want) in hints, f'neuf: dessin, {lab} → pas de photo, « {T_(pg, want)} » ({hints})')
+        if lab == 'penchée': pg.evaluate('closeModal()'); pg.wait_for_timeout(200); s.check(pg.evaluate('NEO.free') == 1, 'neuf: dessin, fenêtre fermée → mémoire rendue')
+    pg.evaluate('cgDetect=__det;0')
     pg.evaluate('closeModal()'); s.errors(pg, 'neuf caméra'); ctx.close()
 
 def parcours(s, only):
@@ -1548,6 +1569,11 @@ SABOTAGES = {
     'fourchette cachée':  {'js': [(' <span class="gc-pm">${gcPm(gcU(m))}</span>`:extra}', '`:extra}')], 'only': 'camera'},
     'neuf sans vendeur': {'js': [("const gcRefs=(e,f)=>!e||", "const gcRefs=(e,f)=>!e||GC?.mode!=='main'||")], 'only': 'neuf'},
     'neuf blanc imprimé': {'js': [("&&!white(x,y))hot++", ")hot++")], 'only': 'neuf'},
+    'neuf dessin absent': {'js': [("find:gcLiveFind(collection.find(x=>x.uid===GC.uid),f),", "")], 'only': 'neuf'},
+    'neuf dessin sans placement': {'js': [("const g=gcGuide(C,o.w,o.h);if(g)return g;", "")], 'only': 'neuf'},
+    'neuf dessin sans reflet': {'js': [("if(gcHot(o,x.H,R.img)>GC_HOT)return 'gc_live_glare';", "")], 'only': 'neuf'},
+    'neuf dessin qui bouge': {'js': [("if(calm<SCAN_SEEK.still||", "if(")], 'only': 'neuf'},
+    'neuf dessin mémoire': {'js': [("end:()=>{done=true;if(R)lfFree(R);R=null}", "end:()=>{done=true;R=null}")], 'only': 'neuf'},
     'neuf aperçu sans image': {'js': [("hot:gcLiveHot(collection.find(x=>x.uid===GC.uid),f),", "")], 'only': 'neuf'},
     'neuf aperçu à l\'endroit': {'js': [("gcHot(w,[-a,0,w.w,0,-b,w.h,0,0,1],img)", "1")], 'only': 'neuf'},
     'neuf aperçu aveugle': {'js': [("gz=h?'carte':''", "gz=''")], 'only': 'neuf'},
