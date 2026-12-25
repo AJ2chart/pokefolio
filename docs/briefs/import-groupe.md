@@ -39,6 +39,7 @@ Choisir plusieurs photos de la galerie, laisser l'app reconnaître les cartes, v
 - **Accord à demander d'abord** : OpenCV (≈ 4 Mo, une seule fois) a été accepté le 23 déc. « pour la gradation seulement ». Ici il servirait aussi à l'import groupé, avec ≈ 0,5 Mo d'empreintes.
 - Partie calcul de `labo/reconnaitre.js` déplacée dans `js/`, partie écran laissée dans `labo/` : un seul moteur, aucune copie (comme en 14a).
 - `labo/empreintes.json` déplacé avec les autres tables et refait par la tâche de nuit : sinon les nouvelles promos ne seraient jamais reconnues.
+- **Secours à essayer : lire le numéro** quand aucune candidate n'est prouvée (voir RETEX, essai du 25 déc.), puis vérifier la carte par l'illustration comme les autres. À garder seulement s'il ajoute des cartes au banc sans mauvaise carte annoncée ; à couper en une session à part si c'est trop long.
 - Fin : `tests/trouver_mesure.py --only reco` donne les mêmes chiffres ; l'ouverture de l'app ne télécharge rien de plus.
 
 **15c. L'écran d'import.** Maquette du 24 déc. (4 écrans) : https://claude.ai/artifact/Y8bSsS9WNjcpC4z7GgaQAa
@@ -88,3 +89,10 @@ Le scan à la caméra garde son moteur. Y brancher cette reconnaissance (cartes 
 - **Mesuré** sur les 20 photos d'étuis, vrai moteur, arrêt après la 3e puis reprise : 20 / 20, mêmes cartes, coins, centrages et marges que ligne par ligne ; 2,1 s de recherche par photo en médiane (serveur, deux navigateurs à la fois).
 - **Pour la 15c** : le bouton est modifié sur place, jamais redessiné, sinon un appui sur « Arrêter » au changement de photo se perd. Le verso est « reconnu » comme « Dos Pokémon » : c'est ainsi que l'écran d'import pourra l'ignorer.
 - Tests : `labo_t.py --only tout` (simulé, 8 sabotages), `trouver_mesure.py --only tout` (vrai moteur).
+
+### Essai de l'utilisateur sur son téléphone (25 déc. 2026)
+- « Tout reconnaître » sur 16 photos, 10 cartes jamais au banc : 15 reconnues, 0 mauvaise carte signalée ; 2,2 s en médiane, 8,5 s pour la photo ratée. Les deux ressemblances les plus faibles (Collection Classique 005 : 0,61 ; 018 : 0,63) sont confirmées justes par l'utilisateur.
+- **Ratée : Sulfura 130/128 (`30th-130`)**, en toploader avec pochette noire, reflet holo, lumière orange. Elle est dans `hashes/pk-fr.json`, mais jamais vérifiée. Rejoué hors navigateur sur la photo (réduite à 1659 × 2212) : contour posé sur le toploader → 18e candidate (6 vérifiées) ; bords placés à l'œil → 75e ; recherche partout → 142e. Vérifier un peu plus de candidates ne suffit donc pas.
+- **Numéro lisible** : carte redressée avec les bords placés à l'œil, zone du numéro seule, Tesseract lit « 130/128 » avec certains réglages (bloc de texte, gris ou inversé), rien avec d'autres. Pas essayé avec un contour faux : il faudra d'abord trouver le bord. Même piste que pour le Dracaufeu OBF (« 215/197 », lot 10c).
+- Non vérifié : si Sulfura serait acceptée par l'illustration une fois candidate (images officielles non accessibles pendant l'essai).
+- Photo à demander à l'utilisateur pour le banc (accord pour la mettre dans le dépôt public).
