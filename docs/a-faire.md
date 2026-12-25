@@ -144,6 +144,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 - **Objectif** : depuis une fiche, trouver la carte par son illustration et mesurer son centrage sans placer coins ni lignes à la main, bordures argentées et étuis compris.
 - **Brief** : `docs/briefs/moteur-dans-app.md` (à lire en entier), et le RETEX des lots 10a, 10b, 10d dans `docs/briefs/tri-gradation.md`.
 - **Étapes** (une session chacune) : 14a le moteur dans l'app, sans rien changer à l'écran ; 14b la marge ± ; 14c le parcours ; 14d essai sur le téléphone puis publication.
+- **Prochaine : 14e** (ajoutée le 25 déc.), calage de l'image du dos : un verso bien visible est refusé parce que notre image du dos est trop haute d'environ 0,8 mm ; diagnostic et essai dans le RETEX du brief. Le lot 14 ne se termine pas avant.
 - **Critère de fin** : seuils du brief tenus sur les 36 photos du banc, ancien moteur en secours dans tous les cas prévus, essai validé par l'utilisateur, contrôle complet à 0 point.
 
 ## 15. Import groupé : reconnaître plusieurs cartes d'un coup

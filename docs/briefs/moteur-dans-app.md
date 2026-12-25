@@ -136,4 +136,19 @@ Lot 12 : supprimer les règles de l'ancien moteur devenues inutiles. Lot 13 : se
 - **Essai du labo sur le téléphone de l'utilisateur (24 déc., v-198)** : ses 20 photos sont celles du banc `etuis/`, en 3000 × 4000 au lieu de 1659 × 2212. 20 reconnues sur 20, 39 centrages chiffrés sur 40 (bas du Chochodile « non visible », comme au banc). Écart avec `centrage.json` (36 mesures) : médian 0,8 point, 35 à 3 points ou moins, pire 3,7 (Victini, G/D). Temps : reconnaissance et bord 1,7 s en médiane, 3,9 s au pire ; carte déjà connue, calcul seul 0,3 à 0,9 s.
 - **Pas encore prouvé** : le moteur a été réglé sur ces photos. Restent 5 cartes jamais photographiées (recto et verso, hors étui si possible, Psykokwak sans toploader) et, dans l'app, la photo automatique du verso et le temps complet.
 - **2e essai du labo (25 déc., 16 photos, 10 cartes jamais au banc, rectos)** : 15 reconnues, toutes confirmées par l'utilisateur ou cohérentes, 30 centrages sur 30 chiffrés ; mesure seule 0,3 à 0,9 s ; marge ± 4,6 en médiane, 6,9 au pire. Ancien moteur : 8 refus, 8 « sans bordure ». Aucune mesure à l'œil pour juger la justesse ; deux cartes prises deux fois (MEP 101, 30ᵉ n° 132) : 1,3 point d'écart au plus. MEP 032 : 5 exemplaires différents, donc centrages différents.
-- **Restent pour valider le lot** : des versos, le Psykokwak sans toploader, et dans l'app la photo automatique du verso et le temps complet.
+- **Psykokwak sans toploader (25 déc., encore en pochette noire)** : G/D 47,5/52,5 et H/B 53,5/46,5, marge ± 2,2. Avec toploader : 48,3/51,7 et 53,0/47,0. Écart de 0,8 et 0,5 point : sur cette carte, le toploader ne fausse pas la mesure.
+- **Verso en toploader (25 déc.)** : dos reconnu (ressemblance 0,92), G/D chiffré, mais **haut refusé (« taille ») alors qu'il est net** : pas de H/B, donc ancien parcours dans l'app. Cause et correction en 14e.
+- **Restent pour valider le lot** : la 14e, puis dans l'app la photo automatique du verso et le temps complet.
+
+### 14e — calage de l'image du dos (à faire, diagnostic du 25 déc. 2026)
+- **Cause** : `icons/dos-pokemon.webp` (600 × 825) est tirée d'une vraie carte usée ; reportée sur 63 × 88 mm, elle est trop haute. Somme des écarts haut + bas : + 1,20 mm sur le verso de l'utilisateur, + 0,75, + 0,54 et + 0,79 sur les trois versos du banc ; gauche + droite : entre − 0,09 et + 0,37. `LE.sum` refuse au-delà de 1 mm : la moitié de la tolérance est déjà mangée, et la marge ± du sens H/B est gonflée pour rien (± 4,9 à 7).
+- **Essai (vrai moteur, hors navigateur)** : image rognée de quelques pixels en haut et en bas.
+
+| Rogné, haut et bas | Verso de l'utilisateur | OBF | Noctali | Pikachu ASC |
+|---|---|---|---|---|
+| 0 px (aujourd'hui) | refusé | ± 6,6 | ± 4,9 | ± 7 |
+| 3 px (0,32 mm) | mesuré, ± 5,2 | ± 1,8 | ± 6,6, bas mal placé | ± 2,1 |
+| 4 px (0,43 mm) | mesuré, ± 4,1 | ± 2,2 | ± 3,6 | ± 1,6 |
+
+- **À faire** : caler le dos (rognage ou facteur vertical) sur les versos du banc, sans toucher à `LE.sum` ; vérifier contre `centrage.json` (H/B lus à l'œil : OBF 51,0, Noctali 53,6, Pikachu ASC 52,6) ; ajouter le verso de l'utilisateur au banc s'il donne son accord, avec 2 ou 3 autres dos récents. Le dos sert aussi au contrôle des reflets (`gcHot`) : le revérifier.
+- **Critère de fin** : verso de l'utilisateur chiffré dans les deux sens, aucun verso du banc hors de sa marge, rectos inchangés, contrôle complet à 0 point.
