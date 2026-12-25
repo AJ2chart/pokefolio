@@ -26,6 +26,18 @@ Choisir plusieurs photos de la galerie, laisser l'app reconnaître les cartes, v
 - Une carte par photo. Pokémon seulement (One Piece : images illisibles par le navigateur ; Magic : pas au banc).
 - Une carte japonaise à illustration propre n'est pas dans les tables : « non reconnue ».
 
+## Cartes particulières (demande de l'utilisateur, 25 déc. 2026)
+
+À traiter comme des cas à part, avec un test permanent chacun ; liste à compléter à chaque nouveau cas rencontré.
+
+| Cas | Ce qui sort de la règle | Attendu |
+|---|---|---|
+| Mew R/G/B de la 30ᵉ (`30th-R`, `30th-G`, `30th-B`) | pas de numéro chiffré, même dessin en trois couleurs, pas de bordure imprimée | la bonne couleur, sinon demander de choisir ; pas de centrage recto inventé, verso mesuré |
+| Réimpressions (Collection Classique de la 30ᵉ, Célébrations) | même illustration que l'original, numéro d'origine imprimé | montrer les cartes possibles et demander de choisir |
+| Holo à fort reflet (Sulfura 130, Dracaufeu OBF) | l'empreinte ne la fait pas remonter | lecture du numéro en secours, sinon « non reconnue » |
+
+Règle commune : dans le doute, demander ; jamais annoncer une autre carte. Le scan à la caméra a les mêmes cas : reprendre cette liste s'il reçoit un jour cette reconnaissance.
+
 ## Étapes (une session chacune)
 
 **15a. « Tout reconnaître » dans le labo.** L'app ne change pas. Peut se faire avant la fin du lot 14.
