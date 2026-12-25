@@ -95,4 +95,4 @@ Le scan à la caméra garde son moteur. Y brancher cette reconnaissance (cartes 
 - **Ratée : Sulfura 130/128 (`30th-130`)**, en toploader avec pochette noire, reflet holo, lumière orange. Elle est dans `hashes/pk-fr.json`, mais jamais vérifiée. Rejoué hors navigateur sur la photo (réduite à 1659 × 2212) : contour posé sur le toploader → 18e candidate (6 vérifiées) ; bords placés à l'œil → 75e ; recherche partout → 142e. Vérifier un peu plus de candidates ne suffit donc pas.
 - **Numéro lisible** : carte redressée avec les bords placés à l'œil, zone du numéro seule, Tesseract lit « 130/128 » avec certains réglages (bloc de texte, gris ou inversé), rien avec d'autres. Pas essayé avec un contour faux : il faudra d'abord trouver le bord. Même piste que pour le Dracaufeu OBF (« 215/197 », lot 10c).
 - Non vérifié : si Sulfura serait acceptée par l'illustration une fois candidate (images officielles non accessibles pendant l'essai).
-- Photo à demander à l'utilisateur pour le banc (accord pour la mettre dans le dépôt public).
+- Photo pour le banc : l'utilisateur l'enverra une fois les essais terminés (25 déc.).

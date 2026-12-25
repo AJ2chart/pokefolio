@@ -150,5 +150,5 @@ Lot 12 : supprimer les règles de l'ancien moteur devenues inutiles. Lot 13 : se
 | 3 px (0,32 mm) | mesuré, ± 5,2 | ± 1,8 | ± 6,6, bas mal placé | ± 2,1 |
 | 4 px (0,43 mm) | mesuré, ± 4,1 | ± 2,2 | ± 3,6 | ± 1,6 |
 
-- **À faire** : caler le dos (rognage ou facteur vertical) sur les versos du banc, sans toucher à `LE.sum` ; vérifier contre `centrage.json` (H/B lus à l'œil : OBF 51,0, Noctali 53,6, Pikachu ASC 52,6) ; ajouter le verso de l'utilisateur au banc s'il donne son accord, avec 2 ou 3 autres dos récents. Le dos sert aussi au contrôle des reflets (`gcHot`) : le revérifier.
+- **À faire** : caler le dos (rognage ou facteur vertical) sur les versos du banc, sans toucher à `LE.sum` ; vérifier contre `centrage.json` (H/B lus à l'œil : OBF 51,0, Noctali 53,6, Pikachu ASC 52,6) ; ajouter le verso de l'utilisateur au banc, avec 2 ou 3 autres dos récents (il enverra les photos une fois les essais terminés : les lui demander à ce moment-là, ne pas l'attendre pour commencer). Le dos sert aussi au contrôle des reflets (`gcHot`) : le revérifier.
 - **Critère de fin** : verso de l'utilisateur chiffré dans les deux sens, aucun verso du banc hors de sa marge, rectos inchangés, contrôle complet à 0 point.
