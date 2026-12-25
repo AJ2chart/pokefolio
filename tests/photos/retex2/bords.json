@@ -1,11 +1,11 @@
 {
- "note": "Vrai bord de chaque côté (l gauche, r droite, t haut, b bas) : distance en mm entre le dessin de la carte et la découpe, + = vers l'intérieur ; null = bord non visible. Mesuré par labo/bord.js puis contrôlé à l'œil par Claude sur un agrandissement de chaque côté (22 déc. 2026), à valider par l'utilisateur.",
+ "note": "Vrai bord de chaque côté (l gauche, r droite, t haut, b bas) : distance en mm entre le dessin de la carte et la découpe, + = vers l'intérieur ; null = bord non visible. Mesuré par labo/bord.js puis contrôlé à l'œil par Claude sur un agrandissement de chaque côté (22 déc. 2026), à valider par l'utilisateur. Versos : haut et bas décalés de 0,43 mm le 25 déc. 2026, avec l'image du dos rognée de 4 px (lot 14e) ; mêmes bords sur la photo.",
  "photos": {
   "dracaufeu-151-recto-toploader.jpg": {"l": -0.36, "r": 0.1, "t": -0.4, "b": 0.02},
   "dracaufeu-mew-recto-toploader-capture.jpg": {"l": -0.27, "r": 0.18, "t": -0.32, "b": 0.06},
   "dracaufeu-obf-recto-toploader-capture.jpg": {"l": 0.14, "r": -0.32, "t": 0.06, "b": -0.4},
   "dracaufeu-obf-recto-toploader.webp": {"l": 0.14, "r": -0.27, "t": 0.06, "b": -0.4},
-  "dracaufeu-obf-verso-capture.jpg": {"l": 0.02, "r": -0.07, "t": 0.27, "b": 0.48},
+  "dracaufeu-obf-verso-capture.jpg": {"l": 0.02, "r": -0.07, "t": -0.16, "b": 0.05},
   "dracolosse-asc-recto-fond-blanc-capture.jpg": {"l": 0.18, "r": 0.06, "t": 0.31, "b": -0.19},
   "dracolosse-asc-recto-fond-sombre-capture.jpg": {"l": 0.23, "r": -0.11, "t": 0.31, "b": -0.32},
   "dracolosse-asc-recto-plein-cadre-capture.jpg": {"l": 0.14, "r": -0.15, "t": -0.11, "b": -0.11},
@@ -32,10 +32,10 @@
   "etuis/19-kyogre-toploader.jpg": {"l": -0.07, "r": 0.14, "t": -0.02, "b": 0.1},
   "etuis/20-pikachu-ex-2-toploader.jpg": {"l": 0.27, "r": -0.07, "t": 0.06, "b": 0.1},
   "noctali-recto-scan-capture.jpg": {"l": 0.06, "r": 0.02, "t": -0.19, "b": 0.02},
-  "noctali-verso-scan-capture.jpg": {"l": 0.06, "r": 0.06, "t": 0.02, "b": 0.52},
+  "noctali-verso-scan-capture.jpg": {"l": 0.06, "r": 0.06, "t": -0.41, "b": 0.09},
   "pharamp-cri-recto-capture.jpg": {"l": -0.19, "r": -0.23, "t": -0.15, "b": 0.02},
   "pikachu-asc-recto-biais-capture.jpg": {"l": -0.52, "r": 0.6, "t": -0.19, "b": 0.23},
   "pikachu-asc-recto-capture.jpg": {"l": -0.44, "r": 0.68, "t": 0.02, "b": 0.27},
-  "pikachu-asc-verso-capture.jpg": {"l": 0.85, "r": -0.94, "t": 0.27, "b": 0.52}
+  "pikachu-asc-verso-capture.jpg": {"l": 0.85, "r": -0.94, "t": -0.16, "b": 0.09}
  }
 }

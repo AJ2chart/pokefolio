@@ -89,7 +89,7 @@ Lot 12 : supprimer les règles de l'ancien moteur devenues inutiles. Lot 13 : se
 | Bas des étuis 02, 03, 06 (illisibles) | ± 8,3, ± 5,1, ± 6,7 | jamais serrée |
 | Mêmes photos réduites, sombres ou ternes | 250 mesures : 3 hors marge, toutes sur le bas du verso du Noctali | |
 
-- **Limite connue** (`MARGE_KO` dans le test) : sur ce scan abîmé, le vrai bord disparaît et seule reste son ombre, 0,7 mm plus loin. Rien sur la photo ne le trahit : erreur de 4,7 à 4,9 points pour ± 2,2 à 2,7. Une photo très floue (essai à part, flou de 3 px) sort aussi de sa marge sur un Méga-Dracolosse : le contrôle « photo floue » de l'app reste donc nécessaire en 14c.
+- **Limite connue** (`MARGE_KO` dans le test ; levée par la 14e) : sur ce scan abîmé, le vrai bord disparaît et seule reste son ombre, 0,7 mm plus loin. Rien sur la photo ne le trahit : erreur de 4,7 à 4,9 points pour ± 2,2 à 2,7. Une photo très floue (essai à part, flou de 3 px) sort aussi de sa marge sur un Méga-Dracolosse : le contrôle « photo floue » de l'app reste donc nécessaire en 14c.
 - **Ce que ça donne pour le verdict** : sur les 33 rectos, 3 « compatibles » PSA 10 et 26 à 29 « en limite » (selon le seuil 55/45 ou 60/40 encore à confirmer). C'est surtout la marge des étuis. À avoir en tête en 14c : la 2ᵉ photo (moyenne) et le conseil « sors la carte de l'étui » deviennent le vrai moyen d'obtenir une réponse nette.
 - **Pour la 14c** : marge d'une face = `gcUcap(Math.max(u.lr, u.tb))` (garder une marge par sens ne change aucun résultat du banc, donc pas de changement des données). Reste à écrire la raison d'une marge large à l'écran (`gcWhy`).
 - Tests : `python3 tests/trouver_mesure.py`, parties `comparer`, `marge` et `synth` ; fautes volontaires `accord` et `rival`.
@@ -140,7 +140,7 @@ Lot 12 : supprimer les règles de l'ancien moteur devenues inutiles. Lot 13 : se
 - **Verso en toploader (25 déc.)** : dos reconnu (ressemblance 0,92), G/D chiffré, mais **haut refusé (« taille ») alors qu'il est net** : pas de H/B, donc ancien parcours dans l'app. Cause et correction en 14e.
 - **Restent pour valider le lot** : la 14e, puis dans l'app la photo automatique du verso et le temps complet.
 
-### 14e — calage de l'image du dos (à faire, diagnostic du 25 déc. 2026)
+### 14e — calage de l'image du dos (faite le 25 déc. 2026, v-199)
 - **Cause** : `icons/dos-pokemon.webp` (600 × 825) est tirée d'une vraie carte usée ; reportée sur 63 × 88 mm, elle est trop haute. Somme des écarts haut + bas : + 1,20 mm sur le verso de l'utilisateur, + 0,75, + 0,54 et + 0,79 sur les trois versos du banc ; gauche + droite : entre − 0,09 et + 0,37. `LE.sum` refuse au-delà de 1 mm : la moitié de la tolérance est déjà mangée, et la marge ± du sens H/B est gonflée pour rien (± 4,9 à 7).
 - **Essai (vrai moteur, hors navigateur)** : image rognée de quelques pixels en haut et en bas.
 
@@ -153,3 +153,16 @@ Lot 12 : supprimer les règles de l'ancien moteur devenues inutiles. Lot 13 : se
 - **À faire** : caler le dos (rognage ou facteur vertical) sur les versos du banc, sans toucher à `LE.sum` ; vérifier contre `centrage.json` (H/B lus à l'œil : OBF 51,0, Noctali 53,6, Pikachu ASC 52,6) ; vérifier aussi sur le verso de l'utilisateur, et sur 2 ou 3 autres dos récents s'il en envoie. Le dos sert aussi au contrôle des reflets (`gcHot`) : le revérifier.
 - **Photo temporaire (demande de l'utilisateur, 25 déc.)** : `dos-toploader.jpg`, seule sur la branche `photos-14e-dos`. La lire dans un dossier temporaire (`git fetch origin photos-14e-dos`, puis `git show FETCH_HEAD:dos-toploader.jpg > /tmp/dos-toploader.jpg`). **Ne jamais la fusionner ni la copier dans `main`** ou une autre branche. Test permanent : versos du banc et cas fabriqué, pas cette photo. **Une fois la 14e finie, supprimer la branche** (`git push origin --delete photos-14e-dos`) et le dire à l'utilisateur.
 - **Critère de fin** : verso de l'utilisateur chiffré dans les deux sens, aucun verso du banc hors de sa marge, rectos inchangés, contrôle complet à 0 point.
+- **Fait** : `icons/dos-pokemon.webp` rognée de 4 px en haut et en bas (600 × 817). `LE.sum` et le code du moteur inchangés. Cache `gleamvault-v23` : `sw.js` garde cette image, sans nouveau numéro les téléphones garderaient l'ancienne. Empreinte du dos recalculée (`labo/empreintes.json`), haut et bas des versos décalés de 0,43 mm dans `bords.json` (mêmes bords sur la photo).
+
+| H/B, mesuré (marge) | Avant | Après | Lu à l'œil |
+|---|---|---|---|
+| Verso de l'utilisateur | refusé | 47,1 (± 3,2) | — |
+| OBF | 52,1 (± 6,6) | 51,8 (± 2,2) | 51,0 |
+| Noctali | 54,1 (± 4,9) | 53,5 (± 3,3) | 53,6 |
+| Pikachu ASC | 52,4 (± 7) | 52,4 (± 1,6) | 52,6 |
+
+- **Dans l'écran de l'app**, verso de l'utilisateur : G/D 50,7/49,3, H/B 47,1/52,9, ± 4,8 (la marge affichée est celle de G/D, à cause du toploader). Rectos du banc identiques ligne par ligne ; `gcHot` revérifié (`neuf`, `app`).
+- **Noctali abîmé** : l'ancienne image donnait trois H/B faux de 4,7 à 4,9 points pour ± 2,2 à 2,7 ; maintenant marge large (± 7,4) ou mesure refusée. L'exception `MARGE_KO` est supprimée. En échange, la partie `marge` compare à 0,1 point près, comme la partie `app` : G/D du Noctali terni, 1,73 pour ± 1,7.
+- **Fragile** : à 3 px le bas du Noctali est mal placé, à 5 px il est refusé. Ne pas retoucher ce rognage sans relancer `comparer` et `marge`.
+- Tests : `trouver_mesure.py`, partie `comparer` (versos chiffrés en H/B, ± 4,5 au plus) et `synth` (dos fabriqué à la découpe connue ; le liseré blanc usé du scan y est recouvert, sinon il fait un second bord).

@@ -13,7 +13,7 @@
 #             l'aveugle (centrage.json) : coins, écart du bord en mm, centrage signé (côté gauche, côté haut) en points, temps ; tableau
 #             complet affiché, alerte si le nouveau moteur recule sous les niveaux du 22 déc. 2026 (COMP) ou ne bat plus l'ancien
 #             et marge ± (lot 14b) : aucune erreur de centrage au-delà d'elle, jamais serrée sur les 3 bas d'étui illisibles à l'œil
-#   marge   : (lot 14b) mêmes photos abîmées (VAR : réduites, sombres, ternes) : le centrage reste dans la marge ± annoncée, sauf MARGE_KO (connu)
+#   marge   : (lot 14b) mêmes photos abîmées (VAR : réduites, sombres, ternes) : le centrage reste dans la marge ± annoncée (à 0,1 point près, comme l'écran)
 #   app     : (lot 14c) chaque photo par l'écran de l'app (index.html, protection CSP active), avec le vrai moteur : carte trouvée sans coins ni
 #             lignes (carte en main, puis photos du vendeur, lot 14c-2), même centrage que js/bord.js seul ; photo refusée (floue, reflet) seulement si elle est dans APP_KO ; temps complet
 #   labo    : par les vrais boutons, avec la protection CSP active : chercher, choisir, résultat affiché et exporté ; dos Pokémon
@@ -160,9 +160,8 @@ def compare(i, n):   # un quart des photos, dans les deux moteurs ; coordonnées
               [f'tests/photos/retex2/{f}', f, base64.b64encode(open(path(CARDS[f]), 'rb').read()).decode()])})
     print('@@' + json.dumps(out))
 
-# photos abîmées : [taille, filtre, qualité JPEG] ; MARGE_KO : bas du scan du Noctali, le vrai bord y disparaît, son ombre (0,7 mm plus loin) reste
+# photos abîmées : [taille, filtre, qualité JPEG]
 VAR = {'demi': [.5, 'none', .85], 'tiers': [.3, 'none', .8], 'sombre': [1, 'brightness(.45)', .8], 'terne': [.6, 'contrast(.6) blur(1px)', .8]}
-MARGE_KO = {('noctali-verso-scan-capture.jpg', 'H/B')}
 def marge(i, n):   # un quart des photos, chacune abîmée de 4 façons
     from playwright.sync_api import sync_playwright
     out = []
@@ -192,7 +191,7 @@ def around(L, check):
         if r.get('err'): continue
         for e, u, x in spread(r, truth(REF[r['f']])):
             U.append(u); n += e is not None
-            if e is not None and e > u: (print(f"INFO marge: {r['f']} {x} {r['v']} · erreur {e:.1f}, marge {u} (connu)") if (r['f'], x) in MARGE_KO else bad.append(f"{r['f']} {x} {r['v']} {e:.1f} > {u}"))
+            if e is not None and e > u + .1: bad.append(f"{r['f']} {x} {r['v']} {e:.1f} > {u}")
     U.sort(); U = U or [None]; check(n >= 235 and not bad, f'marge: {n} mesures sur photos abîmées, aucune hors de sa marge ± (médiane {U[len(U) // 2]}) ' + ' ; '.join(bad)[:600])
 
 # photos du banc que l'app refuse, carte en main (raison) ; NB : le banc est fait de photos d'annonces et de captures d'écran
@@ -276,6 +275,8 @@ def versus(L, check):
     print(f"INFO marge ± : médiane {us[len(us) // 2]}, quart le plus net ≤ {us[len(us) // 4]}, max {us[-1]} ; au plus près : " + ', '.join(f'{f} {x} {e:.1f} pour ± {u}' for e, u, x, f in sorted((m for m in M_ if m[0] is not None), key=lambda m: -m[0] / m[1])[:3]))
     check(not out_, f'comparer: aucune erreur de centrage au-delà de la marge ± ({len(M_) - len(blind)} mesures) ' + ' ; '.join(out_))
     check(len(blind) == 3 and min(blind) >= 4, f'comparer: bas des étuis illisibles à l\'œil, jamais une marge serrée ({blind})')
+    dos = {f: u for _, u, x, f in M_ if x == 'H/B' and CARDS[f] == 'dos-pokemon'}   # image du dos trop haute (lot 14e) : marge de ± 4,9 à 7, verso net refusé
+    check(len(dos) == 3 and max(dos.values()) <= 4.5, f'comparer: image du dos à la bonne hauteur, versos chiffrés en H/B sans marge gonflée ({dos})')
     check(us[len(us) // 2] <= 4.5 and us[len(us) // 4] <= 3, 'comparer: marge ± encore utile sur les photos nettes')
     check(o['cotes'] >= COMP['cotes'] and o['med'] <= COMP['med'] and o['p3'] >= COMP['p3'], f"comparer: centrage du nouveau moteur au niveau du 22 déc. ({o['cotes']} mesures, médiane {o['med']:.2f}, ≤ 3 pt {o['p3']:.0%})")
     check(o['coins'] >= COMP['coins'] and o['mm'] <= COMP['mm'], f"comparer: position et bord au niveau du 22 déc. (coins {o['coins']:.0%}, bord {o['mm']:.2f} mm)")
@@ -293,6 +294,10 @@ def synth(check):   # découpe connue : l'image officielle glisse de (dx, dy) mm
     K = 14; W, H = 63 * K, 88 * K; M = 10 * K
     def photo(c, dx, dy, fond, effacer=False):
         im = Image.open(path(c)).convert('RGB').resize((W, H), Image.LANCZOS); card = Image.new('RGB', (W, H)); X, Y = round(dx * K), round(dy * K)
+        if c == 'dos-pokemon':   # scan d'une vraie carte : son liseré blanc usé serait un second bord, dans la carte ; recouvert par le bleu voisin
+            e = K * 8 // 10
+            for src, to in (((e, 0, e + 1, H), (0, 0, e, H)), ((W - e - 1, 0, W - e, H), (W - e, 0, W, H)), ((0, e, W, e + 1), (0, 0, W, e)), ((0, H - e - 1, W, H - e), (0, H - e, W, H))):
+                im.paste(im.crop(src).resize((to[2] - to[0], to[3] - to[1])), to[:2])
         for x, y in ((a, b) for a in (-1, 1, 0) for b in (-1, 1, 0)):   # bords étirés d'abord (couleur de la bordure à 0,8 mm), carte ensuite
             e = K * 8 // 10; src = im.crop((e if x < 0 else W - e - 1 if x > 0 else 0, e if y < 0 else H - e - 1 if y > 0 else 0,
                                              e + 1 if x < 0 else W - e if x > 0 else W, e + 1 if y < 0 else H - e if y > 0 else H))
@@ -305,7 +310,7 @@ def synth(check):   # découpe connue : l'image officielle glisse de (dx, dy) mm
         bg = bg.transform((w, h), Image.QUAD, [v for p in q for v in p], Image.BICUBIC).filter(ImageFilter.GaussianBlur(0.8))
         rnd = random.Random(7); n = Image.frombytes('L', (w, h), rnd.randbytes(w * h)).point(lambda v: v // 16); bg = Image.merge('RGB', [Image.blend(b, n, 0.06) for b in bg.split()])
         b = io.BytesIO(); bg.save(b, 'JPEG', quality=90); return 'data:image/jpeg;base64,' + base64.b64encode(b.getvalue()).decode()
-    cas = [(c, dx, dy, f, False) for c in ('me02.5-290', 'neo2-13') for dx, dy, f in ((0.6, -0.4, 'clair'), (-0.5, 0.5, 'sombre'), (0.4, 0.6, 'cadre'), (0, 0, 'clair'))] + [('me02.5-290', 0, 0, 'cadre', True)]
+    cas = [(c, dx, dy, f, False) for c in ('me02.5-290', 'neo2-13') for dx, dy, f in ((0.6, -0.4, 'clair'), (-0.5, 0.5, 'sombre'), (0.4, 0.6, 'cadre'), (0, 0, 'clair'))] + [('dos-pokemon', 0.5, -0.5, 'sombre', False), ('me02.5-290', 0, 0, 'cadre', True)]
     with sync_playwright() as pw:
         pg = page(pw)
         pg.evaluate("async()=>{await lfLoad();window.px=async u=>{const i=new Image();i.src=u;await i.decode();return cgPixels(i,GC_MAXPX)}}")
