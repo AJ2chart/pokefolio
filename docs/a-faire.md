@@ -145,6 +145,7 @@ Source unique des lots à faire. Quand l'utilisateur donne un numéro de lot, fa
 - **Brief** : `docs/briefs/moteur-dans-app.md` (à lire en entier), et le RETEX des lots 10a, 10b, 10d dans `docs/briefs/tri-gradation.md`.
 - **Étapes** (une session chacune) : 14a le moteur dans l'app, sans rien changer à l'écran ; 14b la marge ± ; 14c le parcours ; 14d essai sur le téléphone puis publication.
 - **14e faite le 25 déc., v-199 en ligne** : image du dos calée. **14f faite le 25 déc. (v-200)** : la photo automatique part aussi carte en main (l'app croyait que la carte bougeait) ; détail dans le RETEX du brief. **v-200 en ligne le 25 déc.**, mais 55 s d'attente chez l'utilisateur (contour non vu). **14g faite le 25 déc. (v-201)** : la caméra cherche la carte par son dessin. **Reste à l'utilisateur, une fois la v-201 en ligne** : photo automatique recto et verso, carte en main, et temps par photo (3 s au plus) ; le lot 14 se termine quand il le valide. Branche `photos-14e-dos` (photo de son verso) à supprimer par lui sur GitHub : refusé depuis une session.
+- **14h, petite session** (26 déc.) : un bord juste est refusé quand la carte est très décentrée dans un étui ; diagnostic et critère de fin dans le RETEX du brief.
 - **Critère de fin** : seuils du brief tenus sur les 36 photos du banc, ancien moteur en secours dans tous les cas prévus, essai validé par l'utilisateur, contrôle complet à 0 point.
 
 ## 15. Import groupé : reconnaître plusieurs cartes d'un coup

@@ -197,3 +197,11 @@ Lot 12 : supprimer les règles de l'ancien moteur devenues inutiles. Lot 13 : se
 - Carte qui glisse ou qui bouge : 0 photo. Encore bloquées : photos penchées au-delà de 8° (Psykokwak, Kyogre). Règle des 8° inchangée ; elle date de l'ancien moteur, à revoir si l'utilisateur est encore gêné.
 - Délais mesurés sur le serveur : à confirmer sur le téléphone.
 - Tests : `gradation_t.py --only neuf` (contour jamais vu, autre carte, penchée, reflet, glissement, hors ligne, mémoire rendue ; sabotages `neuf dessin …`).
+
+### 14h — bord juste refusé sur une carte décentrée en étui (à faire, diagnostic du 26 déc. 2026)
+- Essai de l'utilisateur dans le labo (v-199) : Dracaufeu de la Collection Classique (`30th-c-001`), en toploader, tenu en main. Bonne carte reconnue parmi les réimpressions (6,4 s, ressemblance 0,65), H/B 49,4/50,6 ± 2,3, mais **droite « non visible » (« cadre »)**, donc pas de G/D.
+- **Le moteur avait trouvé un bord à droite, à 0,82 mm hors du dessin. Lu à l'œil sur la capture, c'est le bon** : bordure d'environ 2,3 mm à gauche et 3,2 mm à droite, soit G/D ≈ 41/59 (± 2 à 3 points).
+- **Cause** : `leChoose` refuse tout bord à plus de 0,7 mm hors du dessin (`LE.far`) dès qu'un double bord (étui) est vu quelque part. Ici, le côté gauche est décalé dans l'autre sens (+ 0,48) : la somme n'est que de − 0,34 mm, donc la taille de la carte est juste. C'est la carte qui est décentrée, pas le bord de l'étui.
+- **Piste** : ne pas refuser quand le bord opposé confirme le décalage (somme proche de 0) et que le bord est net. À régler avec prudence : sur le Chochodile (`30th-147`), le bas est à − 0,82 et le haut à + 0,31, somme − 0,51, et doit rester refusé tant que rien ne prouve qu'il est bon.
+- **Effet dans l'app** : même règle, donc même refus depuis la fiche. Les cartes les plus décentrées sont justement celles qu'il faut mesurer.
+- **Critère de fin** : un cas fabriqué décentré de 0,8 mm avec cadre d'étui est chiffré ; aucun bord d'étui accepté sur les pièges existants ; les 69 centrages du banc inchangés ; contrôle complet à 0 point.
