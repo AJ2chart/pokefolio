@@ -128,3 +128,18 @@ Le scan à la caméra garde son moteur. Y brancher cette reconnaissance (cartes 
 | AOG 10 (EN) | 63/37 | 45/55 |
 
   Tous ont plus de marge à gauche et en bas : le dessin n'est sans doute pas centré, et les seuils habituels appliqués à ce trait seraient faux. Piste : pour une carte sans bordure, mesurer le décalage par rapport à la position normale du dessin (image officielle ou moyenne d'exemplaires), pas un rapport G/D.
+
+### Carte couchée sur la photo, diagnostic du 25 déc. (v-199)
+- Essai de l'utilisateur : recto et verso d'une carte posée à plat sur un tapis à motifs, photos en 4000 × 3000, carte couchée (haut de la carte à droite). Les deux « non reconnue » (11,5 et 7,6 s). Cas courant : téléphone tenu à plat au-dessus d'une table, l'orientation enregistrée peut être fausse.
+- **Cause** : `lqAll` ne cherche que des cartes droites, et `lqNear` suit l'ordre des coins du contour. Le contour automatique est faux aussi (cadre de l'illustration pris pour la carte, ou carte introuvable), à cause du tapis ; ce n'est pas lui qui bloque.
+- **Preuve** : `lqAll` rejouée hors navigateur sur les captures du labo (basse définition), sans autre changement que la rotation.
+
+| Photo | Couchée, comme envoyée | Redressée de 90° | Tournée de 180° ou 270° |
+|---|---|---|---|
+| Pikachu 58/102 | `base1-58` absente des 120 premières | 1re (20) | absente |
+| Dos | absent des 120 premières | 1er (12) | absent |
+
+- **Le moteur de centrage n'est pas touché** : `lfFind` et `lfEdges` donnent les mêmes chiffres sur un dos tourné de 0, 90, 180 et 270° (moins de 0,5 point d'écart). Depuis la fiche d'une carte, une photo couchée doit donc passer.
+- **À faire (15a-3)** : si rien n'est prouvé, essayer la photo tournée de 90° et 270° ; photo en largeur : commencer par ces deux sens (la recherche y est aussi 3 fois plus rapide sur serveur, 11 s contre 40 s sur la capture). 180° en dernier. Pour `lqNear`, essayer les 4 ordres de coins. Ne pas allonger le cas courant : une carte droite reconnue s'arrête comme aujourd'hui.
+- **Piège** : ce Pikachu est celui de la Collection Classique (`30th-c-014`, tampon 30), mais c'est l'original `base1-58` qui sort premier. Il faut proposer les deux, jamais annoncer l'original seul.
+- **Critère de fin** : les 36 photos du banc tournées de 90, 180 et 270° donnent le même nombre de cartes reconnues qu'à l'endroit, 0 mauvaise carte ; temps des photos droites inchangé à 10 % près ; un test permanent.
